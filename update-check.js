@@ -58,12 +58,12 @@
       const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
       const entries=scripts.map(x=>x[1].split("?")[0]);
       const styles=[...page.matchAll(/<link rel="stylesheet" href="((?!https?:)[^"]+)"/g)].map(x=>x[1].split("?")[0]);
-      const files=[...new Set([...entries,...styles,"apex-racing.html","iron-oath.html","phone-mirror.html"])];
+      const files=[...new Set([...entries,...styles,"apex-racing.html","phone-mirror.html"])];
       const content=new Map();let cursor=0;
       await Promise.all(Array.from({length:Math.min(6,files.length)},async()=>{while(cursor<files.length){const path=files[cursor++];content.set(path,await fetchText(path));}}));
       const actual=content.get("app.js")?.match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
       if(actual!==version||!entries.includes("update-check.js"))throw Error("App version mismatch");
-      for(const [file,marker] of [["apex-racing.html","apex-build"],["iron-oath.html","iron-build"]]){const game=content.get(file),build=game.match(new RegExp('name="'+marker+'" content="([^"]+)"'))?.[1];if(!build||!page.includes('name="'+marker+'" content="'+build+'"'))throw Error(file+" build mismatch");}
+      for(const [file,marker] of [["apex-racing.html","apex-build"]]){const game=content.get(file),build=game.match(new RegExp('name="'+marker+'" content="([^"]+)"'))?.[1];if(!build||!page.includes('name="'+marker+'" content="'+build+'"'))throw Error(file+" build mismatch");}
       for(let n=0;n<scripts.length;n++){const safe=content.get(entries[n]).replace(/<\/script/gi,"<\\/script").replace(/<!--/g,"<\\!--");page=page.replace(scripts[n][0],()=>"<script>"+safe+"</"+"script>")}
       return {version,ref:m.ref,page:page.replace("<head>",'<head><base href="'+base+'" data-discard-ref="'+m.ref+'">')};
     }finally{clearTimeout(deadline);abort.abort();}
