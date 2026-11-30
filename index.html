@@ -973,7 +973,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=5.8.1"></script>
+  <script src="app.js?v=5.8.2"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1020,7 +1020,7 @@
          const res=await fetch(url.href,{cache:value===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});
          if(!res.ok)throw Error("HTTP "+res.status);
          const t=await res.text();
-         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build" content="1.4.1"')||!t.includes('id="stage"'))throw Error("Invalid game file");
+         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build" content="1.4.2"')||!t.includes('id="stage"'))throw Error("Invalid game file");
          return t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');
        }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
      });
@@ -1028,7 +1028,7 @@
      if(run!==generation||signal.aborted)return;
      if(html){frame.srcdoc=html;loaded=true;status.style.display="none";frame.style.display="block";return;}
      // GitHub Pages can render the game directly even when cross-origin fetch fails.
-     frame.removeAttribute("srcdoc");frame.src=hosted+"?v=1.4.1";loaded=true;
+     frame.removeAttribute("srcdoc");frame.src=hosted+"?v=1.4.2";loaded=true;
      frame.style.display="block";status.style.display="block";message.textContent="Using direct game loading. If the frame is blank, retry.";retry.hidden=false;
    }catch(e){if(run===generation)showStatus("Couldn't load Apex Collision: "+(e?.message||"network error")+". Retry.",true);}
    finally{if(run===generation){loading=false;controller=null;}}
@@ -1049,9 +1049,9 @@
     async function load(){if(loaded||loading)return;loading=true;const run=++generation;controller=new AbortController();const signal=controller.signal;loadBox.style.display="grid";frame.style.display="none";retry.hidden=true;label.textContent="Loading Iron Oath…";
       const ref=document.querySelector("base[data-discard-ref]")?.dataset.discardRef,raw="https://raw.githubusercontent.com/helpmeid/Discard/",hosted="https://helpmeid.github.io/Discard/iron-oath.html",pinned=/^[a-f0-9]{40}$/.test(ref)?raw+ref+"/iron-oath.html":null,relative=new URL("iron-oath.html",document.baseURI).href;
       const urls=[...new Set([pinned,relative,raw+"main/iron-oath.html",hosted].filter(v=>v&&/^https?:/.test(v)))];
-      try{const source=await Promise.any(urls.map(async value=>{const req=new AbortController(),cancel=()=>req.abort(),timer=setTimeout(cancel,15000);signal.addEventListener("abort",cancel,{once:true});if(signal.aborted)cancel();try{const res=await fetch(value,{cache:value===pinned?"default":"no-store",credentials:"omit",signal:req.signal});if(!res.ok)throw Error("HTTP "+res.status);const html=await res.text();if(!html.includes('<meta name="iron-build" content="1.4.1">')||!html.includes("<title>Iron Oath</title>"))throw Error("Invalid game source");return html;}finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}}));
+      try{const source=await Promise.any(urls.map(async value=>{const req=new AbortController(),cancel=()=>req.abort(),timer=setTimeout(cancel,15000);signal.addEventListener("abort",cancel,{once:true});if(signal.aborted)cancel();try{const res=await fetch(value,{cache:value===pinned?"default":"no-store",credentials:"omit",signal:req.signal});if(!res.ok)throw Error("HTTP "+res.status);const html=await res.text();if(!html.includes('<meta name="iron-build" content="1.5.0">')||!html.includes("<title>Iron Oath</title>"))throw Error("Invalid game source");return html;}finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}}));
         if(run!==generation||signal.aborted)return;frame.removeAttribute("src");frame.srcdoc=source;frame.style.display="block";loadBox.style.display="none";loaded=true;
-      }catch(e){if(run!==generation||signal.aborted)return;frame.removeAttribute("srcdoc");frame.src=hosted+"?v=1.4.1";frame.style.display="block";label.textContent="Trying direct loading. If the game is blank, select Retry.";loadBox.style.display="block";retry.hidden=false;loaded=true;}finally{if(run===generation){loading=false;controller=null;}}}
+      }catch(e){if(run!==generation||signal.aborted)return;frame.removeAttribute("srcdoc");frame.src=hosted+"?v=1.5.0";frame.style.display="block";label.textContent="Trying direct loading. If the game is blank, select Retry.";loadBox.style.display="block";retry.hidden=false;loaded=true;}finally{if(run===generation){loading=false;controller=null;}}}
     window.openIronOath=function(){document.getElementById("gamesHub").classList.add("hidden");root.classList.remove("hidden");window.discardBrowserTabs?.open("iron");load()};
     window.closeIronOath=function(){generation++;controller?.abort();controller=null;loaded=loading=false;msg("iron:close");root.classList.add("hidden");frame.removeAttribute("srcdoc");frame.removeAttribute("src");frame.style.display="none";loadBox.style.display="grid"};
     document.getElementById("hubPlayIronOath").addEventListener("click",window.openIronOath);
