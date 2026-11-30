@@ -56,3 +56,4 @@
 @media (max-width:380px){#chatView .conversation-actions{flex-basis:100%}#chatView .composer .attach-button,#chatView .composer .send-button{width:32px;flex-basis:32px}#discardBrowser .db-tool{min-width:28px}}
 @media (pointer:coarse){#dbTabPreview{display:none!important}}
 @media (min-width:761px){#mobileChatBack{display:none!important}}
+@media (pointer:coarse){#discardBrowser button,#chatView button,#gamesHub button,#apexExit{ -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation } #discardBrowser .db-tab:hover:not([aria-selected=true]){filter:none}}
