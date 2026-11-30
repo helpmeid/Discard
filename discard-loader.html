@@ -15,7 +15,6 @@
     (async () => {
       const root = "https://raw.githubusercontent.com/helpmeid/Discard/";
       const cacheKey = "discard-loader-cache";
-      const knownKey = "discard-loader-verified-release-v2";
       const status = document.getElementById("status");
       const validRef = ref => typeof ref === "string" && /^[a-f0-9]{40}$/.test(ref);
       const versionParts = v => /^\d+\.\d+\.\d+$/.test(v || "") ? v.split(".").map(Number) : null;
@@ -29,23 +28,18 @@
       const get = (ref,name) => read(root+ref+"/"+name);
       const pageVersion = page => page.match(/<script src="app\.js\?v=(\d+\.\d+\.\d+)"><\/script>/)?.[1];
       let html,offlineReason="";
+      try{const pending=JSON.parse(sessionStorage.getItem("discard-prepared-release")||"null");sessionStorage.removeItem("discard-prepared-release");const saved=localStorage.getItem(cacheKey);if(pending&&validRef(pending.ref)&&versionParts(pending.version)&&saved&&saved.includes('data-discard-ref="'+pending.ref+'"')&&saved.includes('const APP_VERSION = "'+pending.version+'";')){document.open();document.write(saved);document.close();return;}}catch{}
       try{
-        let requested=null,known=null;
-        try{requested=sessionStorage.getItem("discard-loader-release-ref");known=JSON.parse(localStorage.getItem(knownKey)||"null");}catch{}
-        // Query the branch head and manifest in parallel. A valid commit SHA pins
+        let requested=null;
+        try{requested=sessionStorage.getItem("discard-loader-release-ref");}catch{}
+        // Read only the published manifest. A valid commit SHA pins
         // every file to one snapshot, avoiding CDN races between HTML and JS.
         const candidates=[];
         if(validRef(requested))candidates.push(requested);
-        if(validRef(known?.ref))candidates.push(known.ref);
-        const [head,manifest,apiManifest]=await Promise.allSettled([
-          read("https://api.github.com/repos/helpmeid/Discard/commits/main",true),
-          read(root+"main/release.json",true),
-          read("https://api.github.com/repos/helpmeid/Discard/contents/release.json?ref=main",true).then(m=>JSON.parse(atob(m.content.replace(/\s/g,""))))
-        ]);
-        if(head.status==="fulfilled"&&validRef(head.value.sha))candidates.push(head.value.sha);
-        for(const result of [manifest,apiManifest])if(result.status==="fulfilled"&&validRef(result.value.ref))candidates.push(result.value.ref);
-        candidates.push("main");
-        const pages=await Promise.all([...new Set(candidates)].map(async ref=>{try{const page=await get(ref,"index.html"),version=pageVersion(page);return version?{ref,page,version}:null}catch{return null}}));
+        const manifest=await read(root+"main/release.json",true).catch(()=>null);
+        if(manifest&&validRef(manifest.ref))candidates.push(manifest.ref);
+        if(!candidates.length)throw Error("Published release unavailable");
+        const pages=await Promise.all([...new Set(candidates)].map(async ref=>{try{const page=await get(ref,"index.html"),version=pageVersion(page);return version&&(!manifest||ref!==manifest.ref||version===manifest.version)?{ref,page,version}:null}catch{return null}}));
         const ordered=pages.filter(Boolean).sort((a,b)=>newer(a.version,b.version)?-1:newer(b.version,a.version)?1:a.ref==="main"?1:b.ref==="main"?-1:0);
         if(!ordered.length)throw Error("No release could be downloaded");
         let lastError;
@@ -54,14 +48,14 @@
             status.textContent="Loading Discard "+release.version+"…";
             let page=release.page;
             const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
-            const sources=new Array(scripts.length);let cursor=0;await Promise.all(Array.from({length:Math.min(6,scripts.length)},async()=>{while(cursor<scripts.length){const n=cursor++,path=scripts[n][1].split("?")[0];try{sources[n]=await get(release.ref,path)}catch{sources[n]=await get(release.ref,path)}}}));
+            const sources=await Promise.all(scripts.map(match=>get(release.ref,match[1].split("?")[0])));
             const appIndex=scripts.findIndex(match=>match[1].startsWith("app.js?v="));
             const actual=appIndex<0?"":sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
             if(actual!==release.version)throw Error("Downloaded version mismatch");
             scripts.forEach((match,index)=>{page=page.replace(match[0],()=>"<script>"+inline(sources[index])+"<"+"/script>");});
             // Keep asset paths stable; future update checks must use main, not the pinned snapshot.
             html=page.replace("<head>",'<head><base href="'+root+release.ref+'/" data-discard-ref="'+release.ref+'">');
-            try{const old=JSON.parse(localStorage.getItem(knownKey)||"null");if(old?.version&&newer(old.version,release.version)){const cached=localStorage.getItem(cacheKey);if(cached){html=cached;offlineReason="The latest verified release could not be retrieved";break;}}localStorage.setItem(cacheKey,html);if(validRef(release.ref))localStorage.setItem(knownKey,JSON.stringify({version:release.version,ref:release.ref}));}catch{}
+            try{localStorage.setItem(cacheKey,html);}catch{}
             break;
           }catch(e){lastError=e;}
         }
@@ -69,7 +63,7 @@
       }catch(error){
         offlineReason=error?.message||"The latest download failed";
         try{html=localStorage.getItem(cacheKey);}catch{}
-        if(!html){status.textContent="Could not load Discard. Check your internet connection and reload.";const retry=document.createElement("button");retry.textContent="Retry";retry.onclick=()=>location.reload();status.after(retry);return;}
+        if(!html){status.textContent="Could not load Discard. Check your internet connection and reload.";return;}
       }
       document.open();
       document.write(html);
