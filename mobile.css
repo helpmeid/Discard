@@ -2,7 +2,7 @@
 @media (max-width:760px){
   :root{--discard-mobile-height:100dvh}
   html,body{width:100%;max-width:100%;overflow-x:hidden}
-  body.db-ready #chatView:not(.hidden){grid-template-columns:minmax(0,1fr)!important;height:calc(var(--discard-mobile-height) - 88px)!important;max-height:calc(var(--discard-mobile-height) - 88px)!important}
+  body.db-ready #chatView:not(.hidden){grid-template-columns:minmax(0,1fr)!important;height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;max-height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important}
   body.db-ready.db-app-fullscreen #chatView:not(.hidden){height:var(--discard-mobile-height)!important;max-height:var(--discard-mobile-height)!important}
   #chatView:not([data-mobile-chat="open"])>.conversation{display:none}
   #chatView[data-mobile-chat="open"]>.sidebar{display:none}
@@ -57,3 +57,24 @@
 @media (pointer:coarse){#dbTabPreview{display:none!important}}
 @media (min-width:761px){#mobileChatBack{display:none!important}}
 @media (pointer:coarse){#discardBrowser button,#chatView button,#gamesHub button,#apexExit{ -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation } #discardBrowser .db-tab:hover:not([aria-selected=true]){filter:none}}
+
+@media(max-width:760px){
+  body.db-ready #gamesHub:not(.hidden),body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#brotatoRoot):not(.hidden):not(.db-away){height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;max-height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;bottom:auto!important}
+  body.db-ready.db-app-fullscreen #gamesHub:not(.hidden),body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#brotatoRoot):not(.hidden):not(.db-away){height:var(--discard-mobile-height)!important;max-height:var(--discard-mobile-height)!important}
+  #chatView .sidebar{min-height:0;overflow:hidden}
+  #chatView .chat-list{min-height:0;flex:1 1 auto}
+  #chatView .conversation{min-height:0;min-width:0;overflow:hidden}
+  #chatView .conversation-actions button,#chatView #mobileChatBack{min-height:44px;min-width:40px}
+  #chatView .composer .attach-button,#chatView .composer .send-button{width:42px;flex-basis:42px;height:44px}
+  #chatView .composer input{font-size:16px!important}
+  #chatView .composer-wrap{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  body.discard-keyboard-open #chatView .composer-wrap{padding-bottom:4px}
+  #gamesHub .profile-card.games-hub{width:100%;max-width:100%;max-height:100%;padding:14px;border-radius:16px;gap:12px;overscroll-behavior:contain}
+  #gamesHub .hub-library{gap:12px}
+  #gamesHub .hub-art{height:110px}
+  #gamesHub .hub-heading h3{font-size:27px}
+  #gamesHub .profile-btn{min-height:44px}
+  #chatView .settings-panel,#chatView .social-panel,#chatView .new-chat-form{max-height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px) - 90px)}
+  .profile-modal .profile-card{max-height:calc(var(--discard-mobile-height) - 20px)}
+  body.discard-keyboard-open #chatView .conversation-header{min-height:48px;padding-block:3px}
+}
