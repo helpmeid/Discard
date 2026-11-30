@@ -50,7 +50,7 @@ function hitTest(a,b,events){
  const A=blade(a),B=blade(b),w=weapons[a.weapon];let zone=null,closest=Infinity;
  for(const q of zones){const p=bodyPoint(b,q.x,q.y);let d=pointSegment(p,A.a,A.b);if(d<q.r+.065&&d/q.r<closest){closest=d/q.r;zone=q;}}
  const front=Math.abs(angle(Math.atan2(a.x-b.x,a.z-b.z)-b.yaw))<1.25;
- if((b.guard&&front&&dist(a,b)<w.reach+1.0)||(b.action&&b.swing>.22&&b.swing<.78&&segments(A.a,A.b,B.a,B.b)<.14)){
+ if((b.guard&&front&&zone&&dist(a,b)<w.reach+1.0)||(b.action&&b.swing>.22&&b.swing<.78&&segments(A.a,A.b,B.a,B.b)<.14)){
  a.hit=true;a.stun=.19;a.stamina=Math.max(0,a.stamina-.07);b.stamina=Math.max(0,b.stamina-.18/Math.max(.5,weapons[b.weapon].guard));if(b.stamina<.08)b.stun=.44;
  events.push({type:'clash',x:(A.b.x+B.b.x)*.5,y:1.3,z:(A.b.z+B.b.z)*.5,msg:b.guard?'GUARD CONTACT':'BLADE CLASH'});return;}
  if(!zone)return;a.hit=true;
@@ -90,10 +90,10 @@ function fighterModel(p){let root=new T.Group(),body=new T.Group();root.add(body
 }
 let models=[],fighters=[fresh(0),fresh(1)],mode='menu',localId=0,settings={arena:0,difficulty:1,pace:1,rounds:3},score=[0,0],roundTime=0,roundEnd=0,countdown=0,playing=false,menuOpen=false,view=0,lastNotice=0,aiSeq=0,aiNext=0,aiAction=neutral(),lastResult='',fx=[],lastFrame=performance.now(),acc=0,remote=neutral(),remoteAt=0,peer=null,conn=null,roomCode='',networkRole='',netAt=0,sendAt=0,guestReady=false,remoteSetup=null;
 function resetModels(){for(const m of models){dispose(m.root);dispose(m.bladeGroup);if(m.shield)dispose(m.shield)}models=fighters.map(fighterModel);}
-function poseModel(p,m){m.root.position.set(p.x,0,p.z);m.root.rotation.y=p.yaw;m.body.rotation.z=p.down?-p.fall*1.48:Math.sin(p.pose)*.025;m.body.position.y=p.down?-.06*p.fall:Math.sin(p.pose*2)*.017;
+function poseModel(p,m){m.root.position.set(p.x,0,p.z);m.root.rotation.y=p.yaw;m.root.updateMatrixWorld(true);m.body.rotation.z=p.down?-p.fall*1.48:Math.sin(p.pose)*.025;m.body.position.y=p.down?-.06*p.fall:Math.sin(p.pose*2)*.017;
  const pace=Math.min(1,Math.hypot(p.vx,p.vz)/2.5);for(let i=0;i<2;i++){let l=m.legs[i],v=Math.sin(p.pose+i*Math.PI)*.48*pace;l.leg.rotation.x=p.down?-.18:v;l.shin.rotation.x=p.down?.2:Math.max(0,-v*.72);}
  const b=blade(p),hand=V(b.a.x,b.a.y,b.a.z),tip=V(b.b.x,b.b.y,b.b.z);m.bladeGroup.position.copy(hand);m.bladeGroup.quaternion.setFromUnitVectors(V(0,1,0),tip.sub(hand).normalize());m.bladeGroup.visible=!p.down;
- const a=m.arms[1];a.shoulder.rotation.x=p.action?-1.1:p.guard?-.90:-.35;a.shoulder.rotation.z=p.action?Math.sin(p.swing*Math.PI*2)*.7:-.27;a.fore.rotation.x=p.guard?-1.25:-.55;const l=m.arms[0];l.shoulder.rotation.x=p.guard?-1.18:-.32;l.shoulder.rotation.z=.32;l.fore.rotation.x=-.65;
+ const a=m.arms[1],localHand=m.root.worldToLocal(hand.clone()),dir=localHand.sub(a.shoulder.position);a.shoulder.quaternion.setFromUnitVectors(V(0,-1,0),dir.normalize());a.fore.rotation.x=p.guard?-.55:-.2;const l=m.arms[0];l.shoulder.rotation.x=p.guard?-1.18:-.32;l.shoulder.rotation.z=.32;l.fore.rotation.x=-.65;
  if(m.shield){const q=bodyPoint(p,-.39,p.guard?1.39:1.10,p.guard?.50:.17);m.shield.position.set(q.x,q.y,q.z);m.shield.rotation.y=p.yaw;m.shield.rotation.x=p.guard?-.12:.22;m.shield.visible=!p.down;}
 }
 const keys=new Set();let sx=0,sy=0,guardTouch=false,attack='',seq=0,stickId=null,mouseStart=null;
@@ -106,7 +106,7 @@ function notify(e){lastNotice=performance.now();$('combatNotice').textContent=e.
 function updateHUD(){const p=fighters[localId],o=fighters[1-localId];$('ownCondition').textContent=condition(p);$('enemyCondition').textContent=condition(o);$('ownStamina').textContent=p.stamina>.72?'Breathing steady':p.stamina>.32?'Getting tired':'Exhausted';$('score').textContent=score[localId]+' – '+score[1-localId];$('callout').textContent=countdown>0?Math.ceil(countdown):roundEnd?'ROUND OVER':'';if(performance.now()-lastNotice>1400)$('combatNotice').textContent='';}
 function setup(){return{weapon:+$('weapon').value,armor:+$('armor').value}}
 function config(){return{arena:+$('arena').value,difficulty:+$('difficulty').value,pace:+$('pace').value,rounds:+$('rounds').value}}
-function beginRound(){fighters=[fresh(0,fighters[0].weapon,fighters[0].armor),fresh(1,fighters[1].weapon,fighters[1].armor)];resetModels();roundTime=0;roundEnd=0;countdown=2.8;aiSeq=0;aiNext=0;aiAction=neutral();seq=0;remote=neutral();remoteAt=0;clearInput();$('result').hidden=true;playing=true;menuOpen=false;$('menu').hidden=true;$('hud').hidden=false;$('touch').hidden=!touch;updateHUD();}
+function beginRound(){fighters=[fresh(0,fighters[0].weapon,fighters[0].armor),fresh(1,fighters[1].weapon,fighters[1].armor)];resetModels();roundTime=0;roundEnd=0;countdown=2.8;aiSeq=0;aiNext=0;aiAction=neutral();remote=neutral();remoteAt=0;clearInput();$('result').hidden=true;playing=true;menuOpen=false;$('menu').hidden=true;$('hud').hidden=false;$('touch').hidden=!touch;updateHUD();}
 function begin(kind,cfg,setups){mode=kind;settings={arena:clamp(cfg.arena|0,0,2),difficulty:clamp(cfg.difficulty|0,0,2),pace:cfg.pace===.65?.65:1,rounds:[1,3,5].includes(cfg.rounds)?cfg.rounds:3};score=[0,0];buildArena(settings.arena);fighters=[fresh(0,setups[0].weapon,setups[0].armor),fresh(1,setups[1].weapon,setups[1].armor)];beginRound();}
 function result(){playing=false;$('hud').hidden=true;$('touch').hidden=true;$('result').hidden=false;let win=score[localId]>score[1-localId];$('resultTitle').textContent=win?'Victory':'Defeat';$('resultText').textContent='Final score '+score[localId]+' – '+score[1-localId]+' · '+condition(fighters[localId]);$('again').hidden=networkRole==='guest';}
 function returnMenu(){playing=false;menuOpen=false;mode='menu';clearInput();$('menu').hidden=false;$('hud').hidden=true;$('touch').hidden=true;$('result').hidden=true;}
