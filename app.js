@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.8.9";
+const APP_VERSION = "5.9.0";
 const UPDATE_LOG = [
+  { version: "5.9.0", notes: ["Apex Collision: all 22 cars have individually shaped built-in 3D coachwork, separate windows and pillars, open wheel arches, detailed tires and rims, individual headlights and body trim."] },
   { version: "5.8.9", notes: ["Apex Collision: 22 cars, instant built-in models and fallback rendering, 14 new customization categories, wheel designs and size, body kits, cockpit performance and graphics recovery, scenery clearance on every circuit. Rumble: six arenas, moving hazards, improved combat and ground detection."] },
   { version: "5.8.8", notes: ["Rumble Rooftops: redesigned 3D party menu, six selectable costumes with live preview, mouse and keyboard tap/hold controls, controller support, sprinting, crouching, kicks, dropkicks and release-to-throw."] },
   { version: "5.8.7", notes: ["Rumble: contact-based strikes, better grabs and throws, dynamic camera, and Scrap Yard arena. Apex: detailed procedural 3D trees, richer circuit scenery, Autumn Valley, and refined driving and multiplayer wall prediction."] },
