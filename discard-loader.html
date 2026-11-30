@@ -13,47 +13,60 @@
     // Download only this file once. It fetches the newest Discard from GitHub on every open,
     // so updates arrive automatically. Keep using the same copy of this file so your data stays put.
     (async () => {
-      const base = "https://raw.githubusercontent.com/helpmeid/Discard/main/";
+      const root = "https://raw.githubusercontent.com/helpmeid/Discard/";
       const cacheKey = "discard-loader-cache";
       const status = document.getElementById("status");
-      const get = async name => {
-        // A fresh URL on every attempt bypasses cached raw file responses.
-        const url = base + name + "?update=" + Date.now() + "-" + Math.random().toString(36).slice(2);
-        const response = await fetch(url, { cache: "no-store", mode: "cors" });
-        if (!response.ok) throw new Error(name + " " + response.status);
-        return response.text();
+      const validRef = ref => typeof ref === "string" && /^[a-f0-9]{40}$/.test(ref);
+      const versionParts = v => /^\d+\.\d+\.\d+$/.test(v || "") ? v.split(".").map(Number) : null;
+      function newer(a,b){const x=versionParts(a),y=versionParts(b);if(!x||!y)return false;for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false;}
+      const read = async (url, json=false) => {
+        const u=new URL(url);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
+        if(!/^https:\/\/raw\.githubusercontent\.com\/helpmeid\/Discard\/[a-f0-9]{40}\//.test(u.href))u.searchParams.set("update",Date.now()+"-"+Math.random().toString(36).slice(2));
+        try{const response=await fetch(u.href,{cache:"no-store",mode:"cors",credentials:"omit",signal:controller.signal});if(!response.ok)throw new Error("HTTP "+response.status);return json?await response.json():await response.text();}finally{clearTimeout(timer);}
       };
       const inline = code => code.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
-
-      let html;
-      let offlineReason = "";
-      try {
-        // Retry when GitHub's edge servers briefly disagree about which
-        // version of index.html/app.js is current.
-        let page, scripts, sources, valid = false;
-        for (let attempt = 0; attempt < 3 && !valid; attempt++) {
-          page = await get("index.html");
-          scripts = [...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
-          sources = await Promise.all(scripts.map(match => get(match[1].split("?")[0])));
-          const appIndex = scripts.findIndex(match => match[1].startsWith("app.js?v="));
-          const expected = appIndex < 0 ? "" : scripts[appIndex][1].split("?v=")[1];
-          const version = appIndex < 0 ? "" : sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
-          valid = !!expected && version === expected;
-          if (!valid) status.textContent = "Checking the newest Discard version…";
+      const get = (ref,name) => read(root+ref+"/"+name);
+      const pageVersion = page => page.match(/<script src="app\.js\?v=(\d+\.\d+\.\d+)"><\/script>/)?.[1];
+      let html,offlineReason="";
+      try{
+        let requested=null;
+        try{requested=sessionStorage.getItem("discard-loader-release-ref");sessionStorage.removeItem("discard-loader-release-ref");}catch{}
+        // Query the branch head and manifest in parallel. A valid commit SHA pins
+        // every file to one snapshot, avoiding CDN races between HTML and JS.
+        const candidates=[];
+        if(validRef(requested))candidates.push(requested);
+        const [head,manifest]=await Promise.allSettled([
+          read("https://api.github.com/repos/helpmeid/Discard/commits/main",true),
+          read(root+"main/release.json",true)
+        ]);
+        if(head.status==="fulfilled"&&validRef(head.value.sha))candidates.push(head.value.sha);
+        if(manifest.status==="fulfilled"&&validRef(manifest.value.ref))candidates.push(manifest.value.ref);
+        candidates.push("main");
+        const pages=await Promise.all([...new Set(candidates)].map(async ref=>{try{const page=await get(ref,"index.html"),version=pageVersion(page);return version?{ref,page,version}:null}catch{return null}}));
+        const ordered=pages.filter(Boolean).sort((a,b)=>newer(a.version,b.version)?-1:newer(b.version,a.version)?1:a.ref==="main"?1:b.ref==="main"?-1:0);
+        if(!ordered.length)throw Error("No release could be downloaded");
+        let lastError;
+        for(const release of ordered){
+          try{
+            status.textContent="Loading Discard "+release.version+"…";
+            let page=release.page;
+            const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
+            const sources=await Promise.all(scripts.map(match=>get(release.ref,match[1].split("?")[0])));
+            const appIndex=scripts.findIndex(match=>match[1].startsWith("app.js?v="));
+            const actual=appIndex<0?"":sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
+            if(actual!==release.version)throw Error("Downloaded version mismatch");
+            scripts.forEach((match,index)=>{page=page.replace(match[0],()=>"<script>"+inline(sources[index])+"<"+"/script>");});
+            // Keep asset paths stable; future update checks must use main, not the pinned snapshot.
+            html=page.replace("<head>",'<head><base href="'+root+'main/">');
+            try{localStorage.setItem(cacheKey,html);}catch{}
+            break;
+          }catch(e){lastError=e;}
         }
-        if (!valid) throw new Error("Downloaded files have mismatched version numbers");
-        scripts.forEach((match, index) => {
-          page = page.replace(match[0], () => "<script>" + inline(sources[index]) + "<" + "/script>");
-        });
-        html = page.replace("<head>", `<head><base href="${base}">`);
-        try { localStorage.setItem(cacheKey, html); } catch {}
-      } catch (error) {
-        offlineReason = error?.message || "The latest download failed";
-        try { html = localStorage.getItem(cacheKey); } catch {}
-        if (!html) {
-          status.textContent = "Could not load Discard. Check your internet connection and reload.";
-          return;
-        }
+        if(!html)throw lastError||Error("No matching release");
+      }catch(error){
+        offlineReason=error?.message||"The latest download failed";
+        try{html=localStorage.getItem(cacheKey);}catch{}
+        if(!html){status.textContent="Could not load Discard. Check your internet connection and reload.";return;}
       }
       document.open();
       document.write(html);
