@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.7.9";
+const APP_VERSION = "5.8.0";
 const UPDATE_LOG = [
+  { version: "5.8.0", notes: ["Live typing indicators for direct messages and group chats, including chat list previews. Typing status expires automatically and draft text is never transmitted."] },
   { version: "5.7.9", notes: ["Restored lightweight loader. Update notifications now wait for verified startup files and matching game builds. Iron Oath: joint-driven standing skeleton, redesigned armored fighters, improved locomotion, and directional keyboard/controller combat."] },
   { version: "5.7.8", notes: ["Improved Chromebook HTML loader and update installation: verified release manifest fallback, remembered installed snapshot, limited concurrent downloads, per-file retry, installation progress and protection against loading an older cached version."] },
   { version: "5.7.7", notes: ["Apex Collision 1.4: four independently simulated tires, wheel inertia and slip, drivetrain torque, weight transfer, damped suspension, improved steering and braking, physical car-to-car impulses, independent wheel animation, and updated multiplayer vehicle state."] },
@@ -1373,12 +1374,109 @@ function addFriend(id, profile) {
   touchMeta();
 }
 
+// Live typing presence: ephemeral booleans, never draft text.
+const typingPeers = new Map();
+let typingLocal = null;
+const TYPING_IDLE = 3000, TYPING_EXPIRY = 5500, TYPING_HEARTBEAT = 1400;
+function typingChat(id) {
+  return state?.chats.find(c => c.id === id && c.members.includes(state.me.id) && (c.isGroup || c.members.some(m => m !== state.me.id && state.friends[m]))) || null;
+}
+function typingNames(chatId) {
+  const chat = typingChat(chatId), entries = typingPeers.get(chatId);
+  if (!chat || !entries) return [];
+  const now = Date.now();
+  return [...entries].filter(([id, until]) => until > now && chat.members.includes(id) && conns.get(id)?.conn.open).map(([id]) => viewPerson(id).displayName || "Someone");
+}
+function typingText(chatId) {
+  const names = typingNames(chatId);
+  if (!names.length) return "";
+  if (names.length === 1) return names[0] + " is typing";
+  if (names.length === 2) return names.join(" and ") + " are typing";
+  return names[0] + ", " + names[1] + " and " + (names.length - 2) + " more are typing";
+}
+function paintTyping() {
+  const indicator = document.getElementById("chatTyping");
+  const label = activeChatId ? typingText(activeChatId) : "";
+  if (indicator) {
+    indicator.hidden = !label;
+    const text = indicator.querySelector(".typing-label");
+    if (text && text.textContent !== label) text.textContent = label;
+  }
+  for (const item of chatList.querySelectorAll("[data-typing-chat]")) {
+    const value = typingText(item.dataset.typingChat), normal = item.querySelector(".chat-preview"), live = item.querySelector(".chat-typing-preview");
+    if (!normal || !live) continue;
+    normal.hidden = !!value; live.hidden = !value;
+    if (live.textContent !== (value ? value + "…" : "")) live.textContent = value ? value + "…" : "";
+  }
+}
+function receiveTyping(from, data) {
+  if (typeof data.chatId !== "string" || typeof data.on !== "boolean") return;
+  const chat = typingChat(data.chatId);
+  if (!chat || from === state.me.id || !chat.members.includes(from)) return;
+  let entries = typingPeers.get(chat.id);
+  if (data.on) {
+    if (!entries) typingPeers.set(chat.id, entries = new Map());
+    entries.set(from, Date.now() + TYPING_EXPIRY);
+  } else if (entries) {
+    entries.delete(from); if (!entries.size) typingPeers.delete(chat.id);
+  }
+  paintTyping();
+}
+function clearPeerTyping(from, chatId) {
+  for (const [id, entries] of typingPeers) {
+    if (chatId && chatId !== id) continue;
+    entries.delete(from); if (!entries.size) typingPeers.delete(id);
+  }
+  paintTyping();
+}
+function canTypeNow() {
+  return !!(currentUser && state && activeChatId && !document.hidden && !chatView.classList.contains("hidden") && !messageInput.closest(".composer-wrap")?.classList.contains("hidden") && (!window.discardBrowserTabs?.activeTab || window.discardBrowserTabs.activeTab() === "discard") && document.activeElement === messageInput && messageInput.value.trim());
+}
+function sendTypingPresence(chatId, on) {
+  const chat = typingChat(chatId);
+  if (!chat) return;
+  for (const id of chat.members) if (id !== state.me.id) sendTo(id, { t: "typing", chatId, on });
+}
+function stopTyping() {
+  if (!typingLocal) return;
+  const chatId = typingLocal.chatId; typingLocal = null;
+  sendTypingPresence(chatId, false);
+}
+function noteTyping() {
+  if (!canTypeNow()) { stopTyping(); return; }
+  const now = Date.now();
+  if (typingLocal && typingLocal.chatId !== activeChatId) stopTyping();
+  if (!typingLocal) typingLocal = { chatId: activeChatId, lastInput: now, sentAt: 0 };
+  typingLocal.lastInput = now;
+  if (now - typingLocal.sentAt >= TYPING_HEARTBEAT) {
+    sendTypingPresence(typingLocal.chatId, true); typingLocal.sentAt = now;
+  }
+}
+function typingTick() {
+  const now = Date.now();
+  if (typingLocal && (!canTypeNow() || typingLocal.chatId !== activeChatId || now - typingLocal.lastInput >= TYPING_IDLE)) stopTyping();
+  let changed = false;
+  for (const [chatId, entries] of typingPeers) {
+    const chat = typingChat(chatId);
+    for (const [id, until] of entries) if (!chat || !chat.members.includes(id) || !conns.get(id)?.conn.open || until <= now) { entries.delete(id); changed = true; }
+    if (!entries.size) typingPeers.delete(chatId);
+  }
+  if (changed) paintTyping();
+}
+messageInput.addEventListener("input", noteTyping);
+messageInput.addEventListener("blur", stopTyping);
+window.addEventListener("blur", stopTyping);
+window.addEventListener("pagehide", stopTyping);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopTyping(); });
+messageForm.addEventListener("submit", stopTyping);
+setInterval(typingTick, 400);
 function handleData(from, data) {
   if (!ownsAccountSession()) return;
   const entry = conns.get(from);
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
+  if (data.t === "typing") { receiveTyping(from, data); return; }
   if (data.t.startsWith("dz-")) { if(state?.friends?.[from]||publicDeadZonePeers.has(from)||data.t==='dz-join')window.deadZoneHandle?.(from,data); return; }
   if (data.t.startsWith("oak-")) {
     window.oakhavenHandle?.(from, data);
@@ -1621,6 +1719,7 @@ function handleData(from, data) {
       const file = msg.file ? sanitizeFile(msg.file) : null;
       const replyTo = typeof msg.replyTo === "string" && safeIdPattern.test(msg.replyTo) ? msg.replyTo : null;
       if (!text.trim() && !image && !file) return;
+      clearPeerTyping(from, chat.id);
       if (!chat.messages.some(message => message.id === msg.id)) {
         const createdAt = Number.isFinite(msg.createdAt) ? Math.min(Math.max(msg.createdAt, 0), Date.now()) : Date.now();
         chat.messages.push({ id: msg.id, sender: from, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt, pending: [] });
@@ -1820,6 +1919,7 @@ function allowSend() {
 }
 
 function sendMessageLocal(chat, text, image, file, replyTo) {
+  if (typingLocal?.chatId === chat.id) stopTyping();
   const recipients = chat.members.filter(id => id !== state.me.id);
   const message = { id: randomId(20), sender: state.me.id, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt: Date.now(), pending: [...recipients] };
   chat.messages.push(message);
@@ -2758,6 +2858,7 @@ async function refreshSnapshot() {
 }
 
 function showAuth() {
+  stopTyping(); typingPeers.clear(); paintTyping();
   currentUser = null;
   activeChatId = null;
   chatView.classList.add("hidden");
@@ -2997,6 +3098,7 @@ function renderChatList() {
     button.type = "button";
     button.className = `chat-item${chat.id === activeChatId ? " active" : ""}${chat.pinned ? " pinned" : ""}`;
     button.setAttribute("aria-label", `Open chat ${chat.name}`);
+    button.dataset.typingChat = chat.id;
     const avatar = document.createElement("span");
     avatar.className = "avatar";
     setAvatar(avatar, chat.name, chat.avatar);
@@ -3019,7 +3121,9 @@ function renderChatList() {
     preview.className = "chat-preview";
     preview.textContent = (chatLastMessage(chat) && messagePreview(chatLastMessage(chat))) || (chat.isGroup ? "Group chat" : "Start a conversation");
     titleRow.append(title, time);
-    summary.append(titleRow, preview);
+    const typingPreview = document.createElement("span");
+    typingPreview.className = "chat-typing-preview"; typingPreview.hidden = true;
+    summary.append(titleRow, preview, typingPreview);
     button.append(avatar, summary);
     if (chat.unread && chat.id !== activeChatId) {
       preview.classList.add("unread-text");
@@ -3037,7 +3141,7 @@ function renderChatList() {
       });
     }
     button.addEventListener("click", () => {
-      if (activeChatId !== chat.id) { clearReply(); setPlusMenu(false); }
+      if (activeChatId !== chat.id) { stopTyping(); clearReply(); setPlusMenu(false); }
       activeChatId = chat.id;
       renderChatList();
       renderConversation();
@@ -3045,9 +3149,12 @@ function renderChatList() {
     });
     chatList.append(button);
   });
+  paintTyping();
 }
 
 function renderConversation() {
+  if (typingLocal && typingLocal.chatId !== activeChatId) stopTyping();
+  paintTyping();
   const chat = snapshot.chats.find(item => item.id === activeChatId);
   const header = document.querySelector("#conversationHeader");
   const composer = document.querySelector("#composerWrap");
@@ -3120,7 +3227,7 @@ function renderConversation() {
   closeChat.title = "Close chat";
   closeChat.setAttribute("aria-label", "Close chat");
   closeChat.addEventListener("click", () => {
-    clearReply();
+    stopTyping(); clearReply();
     activeChatId = null;
     renderChatList();
     renderConversation();
