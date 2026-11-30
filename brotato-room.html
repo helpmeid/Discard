@@ -5,7 +5,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script></head>
 <body><header><img class="logo" src="https://cdn.akamai.steamstatic.com/steam/apps/1942280/header.jpg" alt="Brotato" onerror="this.hidden=true"><h1>Brotato</h1><p>Peer-to-peer local co-op bridge · authorized browser game files required for hosting.</p></header>
-<main><p>Host a compatible, authorized Godot HTML5 export installed at <code>brotato-game/index.html</code> alongside this page. The game itself is not included. Guests join the host with a code and do not download the game.</p>
+<main><div class="row"><a class="primary" href="https://portedtobrowser.com/games/brotato" target="_blank" rel="noopener noreferrer">Play unofficial browser port (solo, external)</a></div><p>The external port runs on a separate website and is not connected to this multiplayer bridge.</p><p>Host a compatible, authorized Godot HTML5 export installed at <code>brotato-game/index.html</code> alongside this page. The game itself is not included. Guests join the host with a code and do not download the game.</p>
 <div class="row"><button class="primary" id="host">Host game</button><input id="code" maxlength="5" placeholder="ABCDE" aria-label="Room code" autocomplete="off"><button id="join">Join game</button><button id="leave" disabled>Leave</button></div>
 <p id="status" role="status">Choose Host or Join. <a href="https://store.steampowered.com/app/1942280/Brotato/" target="_blank" rel="noopener">Official game</a></p><p id="network" aria-live="off"></p>
 <div id="stage" class="stage" hidden><iframe id="game" title="Brotato game" hidden></iframe><video id="video" autoplay playsinline hidden></video></div>
