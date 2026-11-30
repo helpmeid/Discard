@@ -105,7 +105,7 @@ function makeFighter(m,index){
  const a=index*2*Math.PI/Math.max(2,members.length),x=Math.sin(a)*3.6,z=Math.cos(a)*3.6,group=1<<(index+1);
  const f={id:m.id,name:m.name,index,bot:!!m.bot,costume:validStyle(m.costume),kickCool:0,kickHit:false,spaceHeld:0,headHeld:0,bodies:[],joints:[],grabs:[null,null],hp:100,ko:0,alive:true,angle:Math.atan2(-x,-z),cool:[0,0],headCool:0,jumpCool:0,throwCool:0,punch:[0,0],hit:[false,false],headHit:false,previous:0,botNext:0,botMask:0,botTarget:null};
  const offsets=[[0,0,0],[0,.94,0],[-.70,.05,0],[.70,.05,0],[-.26,-.87,0],[.26,-.87,0]];
- for(let i=0;i<6;i++){const p=offsets[i],mass=i===0?4.2:i===1?1.1:.72;const b=new C.Body({mass,position:V(x+p[0],1.75+p[1],z),linearDamping:.19,angularDamping:.35,collisionFilterGroup:group,collisionFilterMask:~group});
+ for(let i=0;i<6;i++){const p=offsets[i],mass=i===0?4.2:i===1?1.1:.72;const b=new C.Body({mass,position:V(x+p[0]*Math.cos(f.angle)+p[2]*Math.sin(f.angle),1.75+p[1],z-p[0]*Math.sin(f.angle)+p[2]*Math.cos(f.angle)),linearDamping:.19,angularDamping:.35,collisionFilterGroup:group,collisionFilterMask:~group});
   if(i===0)b.addShape(new C.Sphere(.46),V(0,.27,0)),b.addShape(new C.Sphere(.47),V(0,-.27,0));else if(i===1)b.addShape(new C.Sphere(.42));else b.addShape(new C.Sphere(.22),V(0,.18,0)),b.addShape(new C.Sphere(.24),V(0,-.18,0));
   b.allowSleep=false;b.quaternion.setFromAxisAngle(V(0,1,0),f.angle);world.addBody(b);f.bodies.push(b);
  }
@@ -144,12 +144,12 @@ function steer(f,mask,dt){
  const forward=V(Math.sin(f.angle),0,Math.cos(f.angle)),right=V(Math.cos(f.angle),0,-Math.sin(f.angle));
  let support=Math.abs(pos.x)<(mapID==="mill"?7:7.5)&&Math.abs(pos.z)<(mapID==="barge"?5:mapID==="roof"?6:7);
  const onGround=support&&pos.y<2.1&&pos.y>0.35&&b.velocity.y<2;
- f.spaceHeld=has(mask,"Space")?f.spaceHeld+dt:0;f.headHeld=has(mask,"KeyR")?f.headHeld+dt:0;const crouch=f.headHeld>.27,running=f.spaceHeld>.23&&len>.1&&!crouch;const speed=crouch?2.0:f.grabs.some(Boolean)?3.2:running?6.2:4.3;const vx=len?dx/len*speed:0,vz=len?dz/len*speed:0;
+ const oldSpace=f.spaceHeld;f.spaceHeld=has(mask,"Space")?f.spaceHeld+dt:0;f.headHeld=has(mask,"KeyR")?f.headHeld+dt:0;const crouch=f.headHeld>.27||(f.spaceHeld>.35&&len<.1),running=f.spaceHeld>.23&&len>.1&&!crouch;const speed=crouch?2.0:f.grabs.some(Boolean)?3.2:running?6.2:4.3;const vx=len?dx/len*speed:0,vz=len?dz/len*speed:0;
  const up=b.quaternion.vmult(V(0,1,0)),cross=up.cross(V(0,1,0));b.torque.vadd(V(cross.x*52-b.angularVelocity.x*7,0,cross.z*52-b.angularVelocity.z*7),b.torque);
  const facing=b.quaternion.vmult(V(0,0,1)),yaw=Math.atan2(facing.x,facing.z),dy=Math.atan2(Math.sin(f.angle-yaw),Math.cos(f.angle-yaw));b.torque.y+=dy*20-b.angularVelocity.y*4;
  const gain=onGround?26:4.5;b.force.x+=clamp((vx-b.velocity.x)*gain,-60,60);b.force.z+=clamp((vz-b.velocity.z)*gain,-60,60);
  if(onGround){b.force.y+=clamp(((crouch?1.22:1.72)-pos.y)*125-b.velocity.y*16+70,-25,155);}
- if(has(mask,"Space")&&!has(f.previous,"Space")&&onGround&&f.jumpCool===0){b.applyImpulse(V(0,26,0));f.jumpCool=.48;}
+ if(((f.bot&&has(mask,"Space")&&!has(f.previous,"Space"))||(!f.bot&&!has(mask,"Space")&&has(f.previous,"Space")&&oldSpace<.30))&&onGround&&f.jumpCool===0){b.applyImpulse(V(0,26,0));f.jumpCool=.48;}
  f.kickCool=Math.max(0,f.kickCool-dt);if(has(mask,"KeyM")&&!has(f.previous,"KeyM")&&f.kickCool===0){f.kickCool=.55;f.kickHit=false;if(!onGround)b.applyImpulse(V(forward.x*8,1.0,forward.z*8));}const t=match.elapsed*(running?15:11),walk=len&&onGround?Math.sin(t+f.index):0,lift=has(mask,"ShiftLeft");
  for(let i=1;i<6;i++){
   const limb=f.bodies[i];let x=0,y=0,z=0;
@@ -161,7 +161,7 @@ function steer(f,mask,dt){
  }
  for(let s=0;s<2;s++){
   const punch=s===0?"KeyJ":"KeyK",grab=s===0?"KeyQ":"KeyE",hand=f.bodies[s+2];
-  if(has(mask,punch)&&f.cool[s]===0&&!f.grabs[s]){f.cool[s]=.39;f.punch[s]=.26;f.hit[s]=false;hand.applyImpulse(V(forward.x*3.6,.25,forward.z*3.6));}
+  if(has(mask,punch)&&(!has(f.previous,punch)||f.bot)&&f.cool[s]===0&&!f.grabs[s]){f.cool[s]=.39;f.punch[s]=.26;f.hit[s]=false;hand.applyImpulse(V(forward.x*3.6,.25,forward.z*3.6));}
   if(f.punch[s]>.035&&f.punch[s]<.22&&!f.hit[s]){
    const tip=hand.position.vadd(forward.scale(.20));
    let victim=null,hitPart=0,best=.70;
@@ -210,10 +210,10 @@ function hud(s){if(!s)return;const m=s.match;$("rrTime").textContent="ROUND "+m.
  const banner=$("rrBanner");banner.hidden=m.phase==="fight";banner.textContent=m.phase==="countdown"?String(Math.max(1,Math.ceil(m.clock))):m.phase==="roundover"?(m.winner==="Draw"?"DRAW":m.winner+" WINS!"):m.phase==="finished"?m.winner+" WINS THE MATCH!":"";
 }
 function frame(now){renderID=requestAnimationFrame(frame);const dt=Math.min(.075,(now-(prev||now))/1000);prev=now;if(!renderer)return;const live=visible()&&!document.hidden;
- if(!live&&mode!=="host"&&mode!=="guest"){acc=0;return;}
+ if(!live&&mode!=="host"&&mode!=="guest"){acc=0;return;}if(live)pollGamepad();
  if(match&&mode!=="guest"){acc=Math.min(acc+dt,.13);while(acc>=1/60){sim(1/60);acc-=1/60;}netTick+=dt;if(mode==="host"&&netTick>=.05){netTick=0;broadcast(state());}}
  if(mode==="guest"&&match&&hostLink?.open){if(now-lastInput>33){lastInput=now;try{hostLink.send({type:"input",mask:live?inputMask():0});}catch{}}if(now-lastSnapshot>9000&&match.phase!=="finished"){leave("Host stopped responding. Rejoin the room.");}}
- if(!live)return;pollGamepad();const s=mode==="guest"?remoteState:match?state(false):null;
+ if(!live)return;const s=mode==="guest"?remoteState:match?state(false):null;
  if(!match&&!menu.hidden)drawPreview(now);if(s){drawState(s,dt,mode==="guest");uiTick+=dt;if(uiTick>.1){uiTick=0;hud(s);}}
  for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.t-=dt;e.m.position.addScaledVector(e.v,dt);if(e.t<=0){scene.remove(e.m);e.m.geometry.dispose();e.m.material.dispose();effects.splice(i,1);}}
  renderer.render(scene,camera);
@@ -221,7 +221,7 @@ function frame(now){renderID=requestAnimationFrame(frame);const dt=Math.min(.075
 function send(c,m){if(c?.open)try{c.send(m);}catch{}}
 function broadcast(m){for(const c of links.values())send(c,m);}
 function lobby(){menu.hidden=false;showPage(mode==="host"||mode==="guest"?"online":"main");$("rrHud").hidden=true;$("rrHelp").hidden=true;$("rrTouch").hidden=true;$("rrBanner").hidden=true;clearControls();}
-function roster(){const humans=members.filter(m=>!m.bot);$("rrRoom").hidden=!(mode==="host"||mode==="guest");$("rrCode").textContent=roomCode;$("rrStart").hidden=mode!=="host";$("rrCopy").hidden=!roomCode;$("rrMembers").textContent=humans.map(m=>m.name).join(" · ")+" ("+humans.length+"/6 players)";$("rrNet").textContent=mode==="host"?"Host · "+roomCode:mode==="guest"?"Guest · "+roomCode:"Offline";if(mode==="host")broadcast({type:"lobby",members:humans,map:$("rrMap").value});}
+function roster(){const humans=members.filter(m=>!m.bot);$("rrRoom").hidden=!(mode==="host"||mode==="guest");$("rrCode").textContent=roomCode;$("rrStart").hidden=mode!=="host";$("rrCopy").hidden=!roomCode;$("rrMembers").textContent=humans.map(m=>m.name).join(" · ")+" ("+humans.length+"/6 players)";$("rrNet").textContent=mode==="host"?"Host · "+roomCode:mode==="guest"?"Guest · "+roomCode:"Offline";$("rrMap").disabled=mode==="guest";$("rrBots").disabled=mode==="guest";$("rrWins").disabled=mode==="guest";if(mode==="host")broadcast({type:"lobby",members:humans,map:$("rrMap").value});}
 function shutdown(){roomToken++;clearTimeout(networkTimer);clearTimeout(joinRetry);connecting=false;const p=peer,c=hostLink,all=[...links.values()];peer=null;hostLink=null;links.clear();try{c?.close();}catch{}for(const l of all)try{l.close();}catch{}try{p?.destroy();}catch{}members=[];roomCode="";mode="idle";match=null;remoteSeq=-1;remoteState=null;inputs.clear();clearControls();if(scene)arena("roof",false);lobby();roster();controlsReady(!!renderer);}
 function leave(message="Choose solo play or create a friend room."){shutdown();status(message);}
 function host(){if(!renderer||typeof Peer!=="function"){status("Multiplayer library unavailable. Check internet and reload.");return;}shutdown();mode="host";showPage("online");localID="host-"+freshID();members=[{id:localID,name:"Host",costume}];roomCode=code();const token=roomToken;connecting=true;controlsReady(false);status("Creating room…");
@@ -263,8 +263,8 @@ function hand(i,source,on,cancel=false){const set=hands[i];if(on){if(!set.size)h
 function clearControls(){localKeys.clear();pulses.clear();hands.forEach(x=>x.clear());padButtons.clear();padMask=0;for(const el of root.querySelectorAll(".held"))el.classList.remove("held");}
 function key(e,on){if(!visible()||!menu.hidden||e.target?.matches("input,textarea,select"))return;const aliases={ControlLeft:"KeyR",ControlRight:"KeyR",ShiftRight:"ShiftLeft",ArrowUp:"KeyW",ArrowDown:"KeyS",ArrowLeft:"KeyA",ArrowRight:"KeyD"},k=aliases[e.code]||e.code;if(k==="Comma"||k==="Period"){if(!e.repeat)hand(k==="Comma"?0:1,e.code,on);}else if(keys.includes(k)){if(on){localKeys.add(k);if(!e.repeat&&["Space","KeyM","KeyR","KeyF","KeyJ","KeyK"].includes(k))pulse(k);}else localKeys.delete(k);}else return;e.preventDefault();e.stopImmediatePropagation();}
 window.addEventListener("keydown",e=>key(e,true),true);window.addEventListener("keyup",e=>key(e,false),true);
-stage.addEventListener("pointerdown",e=>{if(!menu.hidden||e.pointerType!=="mouse"||![0,2].includes(e.button)||e.target.closest("button"))return;e.preventDefault();hand(e.button===0?0:1,"mouse",true);});
-window.addEventListener("pointerup",e=>{if(e.pointerType==="mouse"&&[0,2].includes(e.button))hand(e.button===0?0:1,"mouse",false);});
+stage.addEventListener("mousedown",e=>{if(!menu.hidden||![0,2].includes(e.button)||e.target.closest("button"))return;e.preventDefault();hand(e.button===0?0:1,"mouse",true);});
+window.addEventListener("mouseup",e=>{if([0,2].includes(e.button))hand(e.button===0?0:1,"mouse",false);});
 stage.addEventListener("contextmenu",e=>{if(menu.hidden)e.preventDefault();});
 window.addEventListener("blur",clearControls);document.addEventListener("visibilitychange",clearControls);
 for(const b of root.querySelectorAll("[data-key]")){const k=b.dataset.key;const i=k==="HandL"?0:k==="HandR"?1:-1;b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(i>=0)hand(i,"touch"+e.pointerId,true);else{localKeys.add(k);if(["Space","KeyM","KeyR","KeyF"].includes(k))pulse(k);}b.classList.add("held");});const off=e=>{if(i>=0)hand(i,"touch"+e.pointerId,false,e.type!=="pointerup");else localKeys.delete(k);b.classList.remove("held");};b.addEventListener("pointerup",off);b.addEventListener("pointercancel",off);b.addEventListener("lostpointercapture",off);}
