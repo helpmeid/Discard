@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.9.8";
+const APP_VERSION = "5.9.9";
 const UPDATE_LOG = [
+  { version: "5.9.9", notes: ["Apex: restored pre-sprint build to address loading regression; reset repairs retained. Sprint routes temporarily withdrawn."] },
   { version: "5.9.8", notes: ["Apex: three new point-to-point sprint routes with independent start and finish lines, distance remaining, AI and multiplayer support."] },
   { version: "5.9.7", notes: ["Apex: resetting a car restores body and engine durability to 100%, removes dents and clears damage while keeping the existing reset penalty."] },
   { version: "5.9.6", notes: ["Apex: all 22 stock cars available in multiplayer, independent fallback geometry, safer model swaps and standard paint shading, upgraded engine, gearshift, tire, wind, turbo and crash audio."] },
