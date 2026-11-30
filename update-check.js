@@ -14,7 +14,7 @@
   const rawBase="https://raw.githubusercontent.com/helpmeid/Discard/";
   const localLoader=location.protocol==="file:"||document.baseURI.startsWith(rawBase);
   let releaseRef=null,lastIndexCheck=0,lastApiCheck=0;
-  let available=null, deferredVersion=null, deferredUntil=0, pending=false, lastCheck=0, controller=null, refreshing=false;
+  let prepared=null,available=null, deferredVersion=null, deferredUntil=0, pending=false, lastCheck=0, controller=null, refreshing=false;
   try{
     const saved=JSON.parse(sessionStorage.getItem("discard-update-snooze")||"null");
     if(saved&&newer(saved.version,current)&&Number.isFinite(saved.until)){deferredVersion=saved.version;deferredUntil=saved.until;}
@@ -37,7 +37,7 @@
     if(!available||!newer(available,current))return;
     if(!force&&deferredVersion===available&&Date.now()<deferredUntil)return;
     if(!force&&!notice.hidden)return;
-    desc.textContent="Version "+available+" is available (you're on "+current+"). Install directly from GitHub. Your current call or game may be interrupted.";
+    desc.textContent="Version "+available+" is available (you're on "+current+"). All startup files verified. Install the update. Your current call or game may be interrupted.";
     notice.hidden=false;
   }
   later.addEventListener("click",()=>{
@@ -46,93 +46,60 @@
     notice.hidden=true;
     status.textContent="Update "+available+" postponed for 5 minutes.";
   });
-  refresh.addEventListener("click",async()=>{
-    if(refreshing||!available)return;
-    refreshing=true;refresh.disabled=later.disabled=true;
-    desc.textContent="Downloading Discard "+available+"…";
-    try{sessionStorage.removeItem("discard-update-snooze");}catch{}
+  const validRef=r=>typeof r==="string"&&/^[a-f0-9]{40}$/.test(r);
+  async function prepare(m){
+    if(!validRef(m.ref)||!versionParts(m.version))throw Error("Invalid published release");
+    const base=rawBase+m.ref+"/",abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),55000);
+    const fetchText=async path=>{const response=await fetch(base+path,{cache:"default",credentials:"omit",signal:abort.signal});if(!response.ok)throw Error(path+": HTTP "+response.status);const value=await response.text();if(!value.trim())throw Error(path+" is empty");return value;};
     try{
-      if(!/^[a-f0-9]{40}$/.test(releaseRef||""))throw Error("Release snapshot not yet ready");
-      const ref=releaseRef,target=available,root=rawBase+ref+"/";
-      const fetchText=async path=>{const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);try{const response=await fetch(root+path,{cache:"no-store",credentials:"omit",signal:ctrl.signal});if(!response.ok)throw Error("HTTP "+response.status+" "+path);return await response.text()}finally{clearTimeout(timer)}};
       let page=await fetchText("index.html");
+      const version=page.match(/<script src="app\.js\?v=(\d+\.\d+\.\d+)"><\/script>/)?.[1];
+      if(version!==m.version)throw Error("HTML version mismatch");
       const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
-      const sources=new Array(scripts.length);let cursor=0,finished=0;await Promise.all(Array.from({length:Math.min(6,scripts.length)},async()=>{while(cursor<scripts.length){const n=cursor++,path=scripts[n][1].split("?")[0];try{sources[n]=await fetchText(path)}catch{sources[n]=await fetchText(path)}desc.textContent="Downloading Discard "+target+" ("+(++finished)+"/"+scripts.length+" files)…";}}));
-      const appIndex=scripts.findIndex(x=>x[1].startsWith("app.js?v="));
-      const version=appIndex<0?null:sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
-      if(!version||version!==target||!newer(version,current))throw Error("Release version mismatch");
-      for(let n=0;n<scripts.length;n++){const safe=sources[n].replace(/<\/script/gi,"<\\/script").replace(/<!--/g,"<\\!--");page=page.replace(scripts[n][0],()=>"<script>"+safe+"</"+"script>")}
-      page=page.replace("<head>",'<head><base href="'+root+'" data-discard-ref="'+ref+'">');
-      try{localStorage.setItem("discard-loader-cache",page);localStorage.setItem("discard-loader-verified-release-v2",JSON.stringify({version,ref}));sessionStorage.setItem("discard-loader-release-ref",ref)}catch{}
-      desc.textContent="Installing "+version+"…";
-      document.open();document.write(page);document.close();
-    }catch(e){
-      refreshing=false;refresh.disabled=later.disabled=false;
-      desc.textContent="Update "+available+" is not ready to install: "+(e?.message||"connection error")+". Retry without losing your current session.";
-      status.textContent="Still on "+current+".";
-    }
+      const entries=scripts.map(x=>x[1].split("?")[0]);
+      const styles=[...page.matchAll(/<link rel="stylesheet" href="((?!https?:)[^"]+)"/g)].map(x=>x[1].split("?")[0]);
+      const files=[...new Set([...entries,...styles,"apex-racing.html","iron-oath.html"])];
+      const content=new Map();let cursor=0;
+      await Promise.all(Array.from({length:Math.min(6,files.length)},async()=>{while(cursor<files.length){const path=files[cursor++];content.set(path,await fetchText(path));}}));
+      const actual=content.get("app.js")?.match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
+      if(actual!==version||!entries.includes("update-check.js"))throw Error("App version mismatch");
+      for(const [file,marker] of [["apex-racing.html","apex-build"],["iron-oath.html","iron-build"]]){const game=content.get(file),build=game.match(new RegExp('name="'+marker+'" content="([^"]+)"'))?.[1];if(!build||!page.includes('name="'+marker+'" content="'+build+'"'))throw Error(file+" build mismatch");}
+      for(let n=0;n<scripts.length;n++){const safe=content.get(entries[n]).replace(/<\/script/gi,"<\\/script").replace(/<!--/g,"<\\!--");page=page.replace(scripts[n][0],()=>"<script>"+safe+"</"+"script>")}
+      return {version,ref:m.ref,page:page.replace("<head>",'<head><base href="'+base+'" data-discard-ref="'+m.ref+'">')};
+    }finally{clearTimeout(deadline);abort.abort();}
+  }
+  refresh.addEventListener("click",()=>{
+    if(refreshing||!prepared||prepared.version!==available)return;
+    refreshing=true;refresh.disabled=later.disabled=true;
+    desc.textContent="Installing Discard "+available+"…";
+    const {version,ref,page}=prepared;
+    try{sessionStorage.removeItem("discard-update-snooze");sessionStorage.setItem("discard-loader-release-ref",ref);}catch{}
+    try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-prepared-release",JSON.stringify({version,ref}));}catch{}
+    if(localLoader){location.reload();return;}
+    const url=new URL("discard-loader.html",location.href);url.searchParams.set("release",version);location.replace(url.href);
   });
   async function check(force=false){
     if(refreshing||pending||(!force&&document.hidden))return;
     if(!force&&Date.now()-lastCheck<2000)return;
     pending=true;lastCheck=Date.now();manual.disabled=true;
-    if(force)status.textContent="Checking for updates…";
-    controller=new AbortController();
-    const timeout=setTimeout(()=>controller?.abort(),12000);
+    if(force)status.textContent="Checking published releases…";
+    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),10000);
     try{
-      let deployed=null, candidateRef=null;
-      async function request(url,asJson=false){
-        const u=new URL(url);u.searchParams.set("_discard_check",String(Date.now()));
-        const res=await fetch(u.href,{cache:"no-store",credentials:"omit",signal:controller.signal});
-        if(!res.ok)throw Error("Update check failed");
-        return asJson?res.json():res.text();
+      const url=rawBase+"main/release.json?_discard_check="+Date.now();
+      const res=await fetch(url,{cache:"no-store",credentials:"omit",signal:ctrl.signal});
+      if(!res.ok)throw Error("Manifest unavailable");
+      const m=await res.json();clearTimeout(timeout);
+      if(!validRef(m.ref)||!versionParts(m.version))throw Error("Invalid manifest");
+      if(!newer(m.version,current)){if(force)status.textContent="You're up to date ("+current+").";return;}
+      if(prepared?.ref!==m.ref){
+        status.textContent="Verifying Discard "+m.version+"…";
+        prepared=await prepare(m);
       }
-      async function readIndex(url){
-        const doc=new DOMParser().parseFromString(await request(url),"text/html");
-        const src=doc.querySelector('script[src*="app.js?v="]')?.getAttribute("src");
-        return src?new URL(src,url).searchParams.get("v"):null;
-      }
-      {
-        // The release manifest is tiny and points at an immutable, complete source snapshot.
-        try{
-          const m=await request(rawBase+"main/release.json",true);
-          if(versionParts(m.version)&&/^[a-f0-9]{40}$/.test(m.ref)){
-            deployed=m.version;candidateRef=m.ref;
-          }
-        }catch{}
-        // Compatibility: releases made without a manifest are still detected.
-        if(!deployed&&(force||Date.now()-lastIndexCheck>=30000)){
-          lastIndexCheck=Date.now();
-          try{const v=await readIndex(rawBase+"main/index.html");if(versionParts(v)&&(!deployed||newer(v,deployed))){deployed=v;candidateRef=null;}}catch{}
-        }
-        // Bypass the mutable raw branch cache with a real commit SHA periodically.
-        // Keep API usage below the anonymous 60/hour limit for a single active client.
-        if((force||!candidateRef||!newer(deployed,current))&&Date.now()-lastApiCheck>=90000){
-          lastApiCheck=Date.now();
-          try{
-            const info=await request("https://api.github.com/repos/helpmeid/Discard/contents/release.json?ref=main",true);
-            const m=JSON.parse(atob(info.content.replace(/\s/g,"")));
-            if(versionParts(m.version)&&/^[a-f0-9]{40}$/.test(m.ref)&&(!deployed||newer(m.version,deployed)||m.version===deployed&&!candidateRef)){deployed=m.version;candidateRef=m.ref;}
-          }catch{}
-        }
-      }
-      if(!versionParts(deployed))throw Error("Version missing");
-      if(newer(deployed,current)&&candidateRef){
-        if(!available||newer(deployed,available)){
-          available=deployed;
-          releaseRef=candidateRef;
-          notice.hidden=true;
-        }
-        if(deployed===available&&candidateRef)releaseRef=candidateRef;
-        show(force);
-        status.textContent="Version "+available+" is available.";
-      }else if(force){
-        if(available)show(true);
-        status.textContent=available?"Version "+available+" was detected.":"You're up to date ("+current+").";
-      }
-    }catch{
-      if(force)status.textContent="Couldn't check for updates. Try again when connected.";
-    }finally{clearTimeout(timeout);controller=null;pending=false;manual.disabled=false;}
+      available=prepared.version;releaseRef=prepared.ref;
+      status.textContent="Version "+available+" is verified and ready.";
+      show(force);
+    }catch(e){if(force)status.textContent="Update not ready: "+(e.message||"network error")+". Try again."; }
+    finally{clearTimeout(timeout);pending=false;manual.disabled=false;}
   }
   manual.addEventListener("click",()=>check(true));
   // Remind when the snooze expires, even if a later poll temporarily fails.
