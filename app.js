@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.5.7";
+const APP_VERSION = "5.6.0";
 const UPDATE_LOG = [
+  { version: "5.6.0", notes: ["Apex Collision garage overhaul: interactive 3D car previews, eight cars, optional CC0 GLB models, money and purchases, custom builds, friend-race destruction and custom-car rules, five cameras including 3D cockpit, and analog touch steering."] },
   { version: "5.5.7", notes: ["Faster update detection through a lightweight release manifest, commit-pinned downloads for the local launcher, and a fallback check against GitHub’s latest branch commit. Refresh now and Later remain optional."] },
   { version: "5.5.6", notes: ["Apex Collision graphics overhaul: detailed car bodywork and wheels, textured circuits, distinct sky lighting, reflections, night headlights, Ultra shadows, skid marks and graphics presets."] },
   { version: "5.5.5", notes: ["Redesigned Apex Collision phone controls and HUD, added simultaneous touch inputs, camera and recovery buttons, resume race, and prevented unwanted button highlighting."] },
