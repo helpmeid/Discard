@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.6.6";
+const APP_VERSION = "5.6.7";
 const UPDATE_LOG = [
+  { version: "5.6.7", notes: ["Brotato: added a browser-port launch link with no local installation. The separate experimental co-op bridge still requires a compatible authorized build."] },
   { version: "5.6.6", notes: ["Added the Brotato room launcher to Games. Peer-to-peer co-op bridge; hosting requires an authorized HTML5 game build, which is not bundled."] },
   { version: "5.6.5", notes: ["Apex Collision: Alpine Pass, Harbor Run, and Pine Ridge, braking boards, wet and kerb grip, cockpit road feedback, and engine and tire audio."] },
   { version: "5.6.4", notes: ["Apex Collision: cars keep their paint after crashes, with directional sparks, smoother camera movement, and impact-location feedback."] },
