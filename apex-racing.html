@@ -657,7 +657,7 @@ function proceduralCar(c){
  const sill=truck?.40:.22,arch=rad+.045,axleHeight=rad;
  function part(g,m,x=0,y=0,z=0,name=''){const o=mesh(g,m,original);o.position.set(x,y,z);o.name=name;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;return o;}
  function boxPart(w,h,d,m,x,y,z,name=''){return part(new T.BoxGeometry(w,h,d),m,x,y,z,name)}
- function surface(vertices,indices,m,name){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3));g.setIndex(indices);g.computeVertexNormals();return part(g,m,0,0,0,name);}
+ function surface(vertices,indices,m,name){const g=new T.BufferGeometry();const coords=vertices.flat(),count=coords.length/3;if(coords.length%3||coords.some(v=>!Number.isFinite(v))||indices.some(i=>!Number.isInteger(i)||i<0||i>=count))throw Error('Invalid mesh: '+name);g.setAttribute('position',new T.Float32BufferAttribute(coords,3));g.setIndex(indices);g.computeVertexNormals();return part(g,m,0,0,0,name);}
  function quad(a,b,c,d,m,name){return surface([a,b,c,d],[0,1,2,0,2,3],m,name)}
  function double(m){m.side=T.DoubleSide;return m;}double(paint);double(glass);double(black);double(trim);double(light);double(tail);
  // Piecewise linear shape with more samples around the arches so no bodywork covers a tire.
@@ -668,7 +668,7 @@ function proceduralCar(c){
  function cut(z){let y=sill;for(const axle of [-A,A]){const d=z-axle;if(Math.abs(d)<arch)y=Math.max(y,axleHeight+Math.sqrt(Math.max(0,arch*arch-d*d)));}return y;}
  const rows=[],indices=[];for(const z of samples){const [width,rawTop]=section(z),y=cut(z),top=Math.max(rawTop,y+.045),bulge=1+(flare-1)*.09;
  rows.push([0,top+.032,z],[-width*.61,top+.025,z],[-width*.94,top-.045,z],[-width*bulge,Math.max(y,top-.16),z],[-width*.96,y,z],[-width*.74,y,z], [width*.74,y,z],[width*.96,y,z],[width*bulge,Math.max(y,top-.16),z],[width*.94,top-.045,z],[width*.61,top+.025,z]);}
- const N=11;for(let j=0;j<rows.length-1;j++)for(let i=0;i<N;i++){const x=j*N+i,y=j*N+(i+1)%N;indices.push(x,x+N,y,y,x+N,y+N);}
+ const N=11;for(let j=0;j<samples.length-1;j++)for(let i=0;i<N;i++){const x=j*N+i,y=j*N+(i+1)%N;indices.push(x,x+N,y,y,x+N,y+N);}
  surface(rows.flat(),indices,paint,'body_paint');
  // Closed bumper ends, underbody and dark recessed wheel wells.
  for(const end of [-1,1]){const z=end*L,[width,top]=section(z);quad([-width*.80,sill+.05,z],[width*.80,sill+.05,z],[width*.78,top,z],[-width*.78,top,z],paint,'bumper_paint');}
