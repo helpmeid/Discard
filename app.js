@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.6.8";
+const APP_VERSION = "5.6.9";
 const UPDATE_LOG = [
+  { version: "5.6.9", notes: ["Removed website browsing mode and the experimental Brotato multiplayer launcher. Compact chat/game tabs, larger touch targets, keyboard-aware phone layout, and improved Games menu. Brotato remains a solo external game embed."] },
   { version: "5.6.8", notes: ["Brotato opens in a Discard game tab with an embedded external browser port and a separate in-tab experimental multiplayer room. External embedding and actual multiplayer depend on the game provider."] },
   { version: "5.6.7", notes: ["Brotato: added a browser-port launch link with no local installation. The separate experimental co-op bridge still requires a compatible authorized build."] },
   { version: "5.6.6", notes: ["Added the Brotato room launcher to Games. Peer-to-peer co-op bridge; hosting requires an authorized HTML5 game build, which is not bundled."] },
