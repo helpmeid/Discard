@@ -58,7 +58,7 @@
       const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
       const entries=scripts.map(x=>x[1].split("?")[0]);
       const styles=[...page.matchAll(/<link rel="stylesheet" href="((?!https?:)[^"]+)"/g)].map(x=>x[1].split("?")[0]);
-      const files=[...new Set([...entries,...styles,"apex-racing.html","phone-mirror.html"])];
+      const files=[...new Set([...entries,...styles,"apex-racing.html"])];
       const content=new Map();let cursor=0;
       await Promise.all(Array.from({length:Math.min(6,files.length)},async()=>{while(cursor<files.length){const path=files[cursor++];content.set(path,await fetchText(path));}}));
       const actual=content.get("app.js")?.match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
