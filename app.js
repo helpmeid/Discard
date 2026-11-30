@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.9.6";
+const APP_VERSION = "5.9.7";
 const UPDATE_LOG = [
+  { version: "5.9.7", notes: ["Apex: resetting a car restores body and engine durability to 100%, removes dents and clears damage while keeping the existing reset penalty."] },
   { version: "5.9.6", notes: ["Apex: all 22 stock cars available in multiplayer, independent fallback geometry, safer model swaps and standard paint shading, upgraded engine, gearshift, tire, wind, turbo and crash audio."] },
   { version: "5.9.5", notes: ["Apex: fixed invalid body triangle indices that prevented car bodies from rendering. Geometry checks passed for all 22 stock cars; garage rendering and resize fixes."] },
   { version: "5.9.4", notes: ["Apex: winner finish time, live results for all drivers, frozen personal finish clock and accurate minute rollover."] },
