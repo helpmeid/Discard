@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.7.4";
+const APP_VERSION = "5.7.5";
 const UPDATE_LOG = [
+  { version: "5.7.5", notes: ["Iron Oath: contact-based cuts, piercing and blunt impacts, critical hits, persistent wounds, progressive blood loss and collapse. Added saved active gameplay counters for Iron Oath and Apex Collision in Games."] },
   { version: "5.7.4", notes: ["Iron Oath: replaced scripted strikes with 120 Hz position-based weapon dynamics, spring-controlled arms, physical weapon and shield contact, impact-speed damage, balance, ragdoll knockouts and direct mouse/touch weapon control. Online rooms use the new physics protocol."] },
   { version: "5.7.3", notes: ["Added Iron Oath, an original 3D tactical arena fighter with directional strikes, weapon clashes, localized injuries, armor and weapons, AI practice, touch controls and peer-to-peer friend duels."] },
   { version: "5.7.2", notes: ["Apex Collision: smoother speed-sensitive steering, progressive tire slip, more natural low-speed turns, improved countersteering, three response presets, relative touch-wheel control and standard gamepad inputs."] },
