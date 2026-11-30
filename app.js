@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.8.1";
+const APP_VERSION = "5.8.2";
 const UPDATE_LOG = [
+  { version: "5.8.2", notes: ["Apex: improved drift initiation, progressive rear grip, countersteering, recovery and wheel surface sampling. Iron Oath: smoother physical attack transitions, held finishing stances, adjustable move timing and improved stepping. Both games require matching multiplayer versions."] },
   { version: "5.8.1", notes: ["Apex Collision: reliable lobby handshakes, automatic join retries, connection timeouts, host signaling recovery, isolated guest failures, and reusable race rooms. Update both players before joining."] },
   { version: "5.8.0", notes: ["Live typing indicators for direct messages and group chats, including chat list previews. Typing status expires automatically and draft text is never transmitted."] },
   { version: "5.7.9", notes: ["Restored lightweight loader. Update notifications now wait for verified startup files and matching game builds. Iron Oath: joint-driven standing skeleton, redesigned armored fighters, improved locomotion, and directional keyboard/controller combat."] },
