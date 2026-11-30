@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.7.1";
+const APP_VERSION = "5.7.2";
 const UPDATE_LOG = [
+  { version: "5.7.2", notes: ["Apex Collision: smoother speed-sensitive steering, progressive tire slip, more natural low-speed turns, improved countersteering, three response presets, relative touch-wheel control and standard gamepad inputs."] },
   { version: "5.7.1", notes: ["Fixed Apex game loading with multiple source fallbacks and longer fetch timeouts. Game tabs now remain open when switching, with separate close buttons and no automatic removal."] },
   { version: "5.7.0", notes: ["Removed Brotato. Apex Collision: torque-based gears, weight transfer, speed-sensitive steering, suspension and brake tuning, paint patterns, wheel finishes, uncapped rendering, loading progress, synchronized race readiness, guest-side driving prediction and smoother online updates."] },
   { version: "5.6.9", notes: ["Removed website browsing mode and the experimental Brotato multiplayer launcher. Compact chat/game tabs, larger touch targets, keyboard-aware phone layout, and improved Games menu. Brotato remains a solo external game embed."] },
