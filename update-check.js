@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const INTERVAL = 5000, SNOOZE = 5 * 60 * 1000;
+  const INTERVAL = 10000, SNOOZE = 5 * 60 * 1000;
   const runningScript = document.querySelector('script[src*="app.js?v="]');
   const current = document.documentElement.dataset.discardVersion || (runningScript && new URL(runningScript.src).searchParams.get("v"));
   const versionParts = v => /^\d+\.\d+\.\d+$/.test(v || "") ? v.split(".").map(Number) : null;
@@ -53,17 +53,17 @@
     try{sessionStorage.removeItem("discard-update-snooze");}catch{}
     try{
       if(!/^[a-f0-9]{40}$/.test(releaseRef||""))throw Error("Release snapshot not yet ready");
-      const ref=releaseRef,root=rawBase+ref+"/";
+      const ref=releaseRef,target=available,root=rawBase+ref+"/";
       const fetchText=async path=>{const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);try{const response=await fetch(root+path,{cache:"no-store",credentials:"omit",signal:ctrl.signal});if(!response.ok)throw Error("HTTP "+response.status+" "+path);return await response.text()}finally{clearTimeout(timer)}};
       let page=await fetchText("index.html");
       const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
-      const sources=await Promise.all(scripts.map(x=>fetchText(x[1].split("?")[0])));
+      const sources=new Array(scripts.length);let cursor=0,finished=0;await Promise.all(Array.from({length:Math.min(6,scripts.length)},async()=>{while(cursor<scripts.length){const n=cursor++,path=scripts[n][1].split("?")[0];try{sources[n]=await fetchText(path)}catch{sources[n]=await fetchText(path)}desc.textContent="Downloading Discard "+target+" ("+(++finished)+"/"+scripts.length+" files)…";}}));
       const appIndex=scripts.findIndex(x=>x[1].startsWith("app.js?v="));
       const version=appIndex<0?null:sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
-      if(!version||version!==available||!newer(version,current))throw Error("Release version mismatch");
+      if(!version||version!==target||!newer(version,current))throw Error("Release version mismatch");
       for(let n=0;n<scripts.length;n++){const safe=sources[n].replace(/<\/script/gi,"<\\/script").replace(/<!--/g,"<\\!--");page=page.replace(scripts[n][0],()=>"<script>"+safe+"</"+"script>")}
       page=page.replace("<head>",'<head><base href="'+root+'" data-discard-ref="'+ref+'">');
-      try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-loader-release-ref",ref)}catch{}
+      try{localStorage.setItem("discard-loader-cache",page);localStorage.setItem("discard-loader-verified-release-v2",JSON.stringify({version,ref}));sessionStorage.setItem("discard-loader-release-ref",ref)}catch{}
       desc.textContent="Installing "+version+"…";
       document.open();document.write(page);document.close();
     }catch(e){
@@ -110,11 +110,9 @@
         if((force||!candidateRef||!newer(deployed,current))&&Date.now()-lastApiCheck>=90000){
           lastApiCheck=Date.now();
           try{
-            const info=await request("https://api.github.com/repos/helpmeid/Discard/commits/main",true);
-            if(/^[a-f0-9]{40}$/.test(info.sha)){
-              const v=await readIndex(rawBase+info.sha+"/index.html");
-              if(versionParts(v)&&(!deployed||newer(v,deployed)||v===deployed&&!candidateRef)){deployed=v;candidateRef=info.sha;}
-            }
+            const info=await request("https://api.github.com/repos/helpmeid/Discard/contents/release.json?ref=main",true);
+            const m=JSON.parse(atob(info.content.replace(/\s/g,"")));
+            if(versionParts(m.version)&&/^[a-f0-9]{40}$/.test(m.ref)&&(!deployed||newer(m.version,deployed)||m.version===deployed&&!candidateRef)){deployed=m.version;candidateRef=m.ref;}
           }catch{}
         }
       }
