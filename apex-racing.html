@@ -593,7 +593,7 @@ for(let name of ['wheel_FL','wheel_FR','wheel_RL','wheel_RR']){let w=findNode(or
 for(let name of ['steer_FL','steer_FR']){let w=findNode(original,name);if(w)steerNodes.push({node:w,base:w.quaternion.clone()})}
 if(c.build?.aero){let wing=box(s.w*.9,.08,.36,mat(0x15161b,.3,.6),0,1.15,-s.len*.39,group);for(let x of [-.5,.5])box(.08,.32,.12,mat(0x181922),x,.99,-s.len*.39,group)}
 try{applyLivery(original,group,c,s);}catch(e){console.warn('Imported paint pattern skipped',e);}let crush=null;if(rules.damage&&c.id!=='preview')try{crush=prepareCrush(original,group);}catch(e){console.warn('Imported deformation skipped',e);}
-const next={group,original,wheels,steerNodes,roll:0,provider,crush};try{fitCustomParts(c,next);}catch(e){console.warn('Optional imported car parts skipped',e);}if(!validVehicleVisual(next,s))throw Error('Downloaded model has incomplete or invalid geometry');v.asset=next;
+const next={group,original,wheels,steerNodes,roll:0,provider,crush};try{fitCustomParts(c,next);}catch(e){console.warn('Optional imported car parts skipped',e);}if(!validVehicleVisual(next,s)||wheels.length!==4)throw Error('Downloaded model has incomplete or invalid geometry or wheel rig');v.asset=next;
 c.renderDamage=[-1,-1,-1,-1];
 if(crush&&c.dent.some(x=>x>0))deformAsset(c);else c.renderDamage=c.dent.slice();
 v.root.add(group);v.root.visible=true;if(fallback?.group)dispose(fallback.group);
@@ -613,7 +613,7 @@ function proceduralCar(c){
  const truck=style==='truck',rally=c.car===10,ev=c.car===5||s.ev,open=style==='roadster',rad=truck?.43:rally?.365:style==='proto'?.345:.34,tireWidth=truck?.30:style==='proto'||style==='super'?.30:.245;
  const paint=mat(c.color,.26,.55);paint.name='body_paint';paintFinish(paint,c);
  const glass=mat(0x243440,.19,.48);glass.name='window_glass';
- const rubber=mat(0x17191c,.94),rim=mat(wheelColors[b.wheels]??wheelColors.silver,.29,.73),black=mat(0x16191e,.6,.1),trim=mat(0x343941,.37,.45),metal=mat(0x858b91,.32,.72),disc=mat(0x696b70,.58,.55);
+ const rubber=mat(0x17191c,.94),rim=mat(wheelColors[b.wheels]??wheelColors.silver,.29,.73),black=mat(0x16191e,.6,.1),trim=mat(0x343941,.37,.45),metal=mat(0x858b91,.32,.72),disc=mat(0x696b70,.58,.55);rim.name='factory_rim';
  const light=new T.MeshStandardMaterial({color:0xe8f4ff,emissive:0xd4e7ff,emissiveIntensity:.60,roughness:.24}),tail=new T.MeshStandardMaterial({color:0xaa1625,emissive:0xff2232,emissiveIntensity:.55,roughness:.30}),amber=mat(0xe99b29,.28,.2);
  const profiles={
  muscle:[.82,-.55,-.26,.10,.40,.70,.93,.88,.12,.16,1.0],
@@ -751,7 +751,7 @@ function fitCustomParts(c,asset){
  if(b.fenders)for(const side of [-1,1])for(const z of [-s.base/2,s.base/2]){const arch=mesh(new T.TorusGeometry(.42,.052+b.fenders*.018,6,20,Math.PI),body,g);arch.rotation.y=Math.PI/2;arch.position.set(side*(W+.025),.37,z);}
  if(b.plate){const m=mat([0,0x15171d,0xf2f0dd,0xc99c43][b.plate]);part(.40,.14,.025,m,0,.49,-L-.025);}
  const tinted=new Set();asset.original.traverse(o=>{if(!o.isMesh)return;const tag=nodeTag(o);for(const m of Array.isArray(o.material)?o.material:[o.material]){if(b.tint&&/window|glass|windscreen/.test(tag)&&m.color&&!tinted.has(m)){m.color.multiplyScalar([1,.8,.48,.20][b.tint]);tinted.add(m);}if(b.lightColor&&/headlight|head_light/.test(tag)&&m.emissive){const c=[0xffffff,0x5aa8ff,0xffb45b,0xba78ff][b.lightColor];m.emissive.setHex(c);m.color?.setHex(c);}}});
- if(b.rimDesign||b.rimSize||b.caliper){for(const wheel of asset.wheels){const n=wheel.node,scale=n.getWorldScale(v3(0,0,0)),u=Math.max(.001,(Math.abs(scale.y)+Math.abs(scale.z))*.5),r=wheel.radius/u,side=wheel.right?1:-1,rad=r*[.78,.69,.88,.96][b.rimSize||0],rim=mat(wheelColors[b.wheels]??wheelColors.silver,.25,.8),dark=mat(0x202329,.65);const face=new T.Group();n.add(face);face.position.x=side*r*(asset.provider==='local'?.45:.50);const disk=new T.Mesh(new T.CylinderGeometry(rad,rad,.035/u,24),dark);disk.rotation.z=Math.PI/2;face.add(disk);
+ if(b.rimDesign||b.rimSize||b.caliper){for(const wheel of asset.wheels){const n=wheel.node,scale=n.getWorldScale(v3(0,0,0)),u=Math.max(.001,(Math.abs(scale.y)+Math.abs(scale.z))*.5),r=wheel.radius/u,side=wheel.right?1:-1,rad=r*[.78,.69,.88,.96][b.rimSize||0],rim=mat(wheelColors[b.wheels]??wheelColors.silver,.25,.8),dark=mat(0x202329,.65);const face=new T.Group();n.add(face);face.position.x=side*r*(asset.provider==='local'?.53:.50);if(asset.provider==='local'&&(b.rimDesign||b.rimSize)){for(const child of n.children){if(child===face)continue;if(child.material?.name==='factory_rim')child.visible=false;}}const disk=new T.Mesh(new T.CylinderGeometry(rad*.89,rad*.89,.035/u,24),dark);disk.rotation.z=Math.PI/2;face.add(disk);
  const spokeCount=[5,5,12,5,8,6,10,6][b.rimDesign||0];for(let j=0;j<spokeCount;j++){const a=j/spokeCount*TAU,sp=new T.Mesh(new T.BoxGeometry(.038/u,rad*(b.rimDesign===2?.10:b.rimDesign===7?.28:.17),rad*.77),rim);sp.rotation.x=a+(b.rimDesign===4?.36:0);sp.position.set(side*(b.rimDesign===3?.008:.025)/u,-Math.sin(a)*rad*.45,Math.cos(a)*rad*.45);face.add(sp);}
  const ring=new T.Mesh(new T.TorusGeometry(rad*.95,rad*.075,6,24),rim);ring.rotation.y=Math.PI/2;ring.position.x=side*.035/u;face.add(ring);
  if(b.caliper){const cal=new T.Mesh(new T.BoxGeometry(.07/u,rad*.40,rad*.24),accent);cal.position.set(-side*.035/u,rad*.58,0);face.add(cal);}
@@ -761,7 +761,7 @@ function validVehicleVisual(asset,s){
  if(!asset?.group||!asset.original)return false;
  let count=0,bad=false;asset.group.updateMatrixWorld(true);
  asset.original.traverse(o=>{if(!o.isMesh||!o.visible)return;const p=o.geometry?.attributes?.position;if(!p||p.count<3)return;count++;for(let i=0;i<p.count;i++){if(!Number.isFinite(p.getX(i))||!Number.isFinite(p.getY(i))||!Number.isFinite(p.getZ(i))){bad=true;break;}}});
- const size=new T.Box3().setFromObject(asset.original).getSize(v3(0,0,0));return !bad&&count>0&&[size.x,size.y,size.z].every(Number.isFinite)&&size.x>s.w*.40&&size.x<s.w*2.2&&size.y>.28&&size.y<s.roof*2.5&&size.z>s.len*.60&&size.z<s.len*1.6;
+ const inverse=asset.group.matrixWorld.clone().invert(),bounds=new T.Box3(),point=new T.Vector3();asset.original.traverse(o=>{if(!o.isMesh||!o.visible||!o.geometry?.attributes?.position)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox;if(!bb)return;const m=new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld);for(const x of [bb.min.x,bb.max.x])for(const y of [bb.min.y,bb.max.y])for(const z of [bb.min.z,bb.max.z])bounds.expandByPoint(point.set(x,y,z).applyMatrix4(m));});const size=bounds.getSize(v3(0,0,0));return !bad&&count>0&&[size.x,size.y,size.z].every(Number.isFinite)&&size.x>s.w*.40&&size.x<s.w*2.2&&size.y>.28&&size.y<s.roof*2.5&&size.z>s.len*.60&&size.z<s.len*1.6;
 }
 function safeVehicle(c){
  const v=c.visual,s=specs[c.car];try{proceduralCar(c);if(!validVehicleVisual(v.asset,s))throw Error('Invalid built-in geometry');}
