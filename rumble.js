@@ -81,7 +81,7 @@ function makeFighter(m,index){
  const offsets=[[0,0,0],[0,.94,0],[-.70,.05,0],[.70,.05,0],[-.26,-.87,0],[.26,-.87,0]];
  for(let i=0;i<6;i++){const p=offsets[i],mass=i===0?4.2:i===1?1.1:.72;const b=new C.Body({mass,position:V(x+p[0],1.75+p[1],z),linearDamping:.19,angularDamping:.35,collisionFilterGroup:group,collisionFilterMask:~group});
   if(i===0)b.addShape(new C.Sphere(.46),V(0,.27,0)),b.addShape(new C.Sphere(.47),V(0,-.27,0));else if(i===1)b.addShape(new C.Sphere(.42));else b.addShape(new C.Sphere(.22),V(0,.18,0)),b.addShape(new C.Sphere(.24),V(0,-.18,0));
-  b.allowSleep=false;world.addBody(b);f.bodies.push(b);
+  b.allowSleep=false;b.quaternion.setFromAxisAngle(V(0,1,0),f.angle);world.addBody(b);f.bodies.push(b);
  }
  const pivots=[[0,.52,0,0,-.42,0],[-.43,.28,0,.18,.22,0],[.43,.28,0,-.18,.22,0],[-.25,-.53,0,0,.32,0],[.25,-.53,0,0,.32,0]];
  for(let i=1;i<6;i++){const p=pivots[i-1];const j=new C.PointToPointConstraint(f.bodies[0],V(...p.slice(0,3)),f.bodies[i],V(...p.slice(3)),95);j.collideConnected=false;world.addConstraint(j);f.joints.push(j);}
@@ -107,21 +107,22 @@ function botInput(f,dt){
  if(dist<1.7&&!edge){if(Math.random()<.68)set(Math.random()<.5?"KeyJ":"KeyK");if(Math.random()<.22||f.grabs[0])set("KeyQ");if(Math.random()<.22||f.grabs[1])set("KeyE");if(f.grabs.some(Boolean)){set("ShiftLeft");if(Math.random()<.22)set("KeyF");}if(Math.random()<.13)set("KeyR");}
  if(Math.random()<.06)set("Space");return f.botMask=m;
 }
+function supportForRecovery(p){return p.y>0&&Math.abs(p.x)<(mapID==="mill"?7:7.5)&&Math.abs(p.z)<(mapID==="barge"?5:mapID==="roof"?6:7);}
 function steer(f,mask,dt){
  if(!f.alive)return;const b=f.bodies[0],pos=b.position;f.cool=f.cool.map(n=>Math.max(0,n-dt));f.punch=f.punch.map(n=>Math.max(0,n-dt));f.headCool=Math.max(0,f.headCool-dt);f.jumpCool=Math.max(0,f.jumpCool-dt);f.throwCool=Math.max(0,f.throwCool-dt);
  if(pos.y< -5.0||Math.abs(pos.x)>30||Math.abs(pos.z)>30){kill(f);return;}
- if(f.ko>0){f.ko=Math.max(0,f.ko-dt);if(f.ko===0)f.hp=60;f.previous=mask;return;}
+ if(f.ko>0){f.ko=Math.max(0,f.ko-dt);if(f.ko===0){f.hp=60;if(supportForRecovery(pos))b.applyImpulse(V(0,7,0));}f.previous=mask;return;}
  f.hp=Math.min(100,f.hp+dt*2.2);
  const dx=Number(has(mask,"KeyD"))-Number(has(mask,"KeyA")),dz=Number(has(mask,"KeyS"))-Number(has(mask,"KeyW")),len=Math.hypot(dx,dz);
  if(len>.01){let desired=Math.atan2(dx,dz),d=Math.atan2(Math.sin(desired-f.angle),Math.cos(desired-f.angle));f.angle+=clamp(d,-dt*11,dt*11);}
  const forward=V(Math.sin(f.angle),0,Math.cos(f.angle)),right=V(Math.cos(f.angle),0,-Math.sin(f.angle));
  let support=Math.abs(pos.x)<(mapID==="mill"?7:7.5)&&Math.abs(pos.z)<(mapID==="barge"?5:mapID==="roof"?6:7);
- const onGround=support&&pos.y<2.05&&pos.y>0.8&&b.velocity.y<2;
+ const onGround=support&&pos.y<2.1&&pos.y>0.35&&b.velocity.y<2;
  const vx=len?dx/len*4.2:0,vz=len?dz/len*4.2:0;
  const up=b.quaternion.vmult(V(0,1,0)),cross=up.cross(V(0,1,0));b.torque.vadd(V(cross.x*52-b.angularVelocity.x*7,0,cross.z*52-b.angularVelocity.z*7),b.torque);
  const facing=b.quaternion.vmult(V(0,0,1)),yaw=Math.atan2(facing.x,facing.z),dy=Math.atan2(Math.sin(f.angle-yaw),Math.cos(f.angle-yaw));b.torque.y+=dy*20-b.angularVelocity.y*4;
  const gain=onGround?21:6;b.force.x+=clamp((vx-b.velocity.x)*gain,-60,60);b.force.z+=clamp((vz-b.velocity.z)*gain,-60,60);
- if(onGround){b.force.y+=clamp((1.72-pos.y)*105-b.velocity.y*13+18,-20,85);}
+ if(onGround){b.force.y+=clamp((1.72-pos.y)*125-b.velocity.y*16+70,-25,155);}
  if(has(mask,"Space")&&!has(f.previous,"Space")&&onGround&&f.jumpCool===0){b.applyImpulse(V(0,26,0));f.jumpCool=.48;}
  const t=match.elapsed*9,walk=len&&onGround?Math.sin(t+f.index):0,lift=has(mask,"ShiftLeft");
  for(let i=1;i<6;i++){
@@ -136,11 +137,11 @@ function steer(f,mask,dt){
   const punch=s===0?"KeyJ":"KeyK",grab=s===0?"KeyQ":"KeyE",hand=f.bodies[s+2];
   if(has(mask,punch)&&f.cool[s]===0){f.cool[s]=.44;f.punch[s]=.19;hand.applyImpulse(V(forward.x*3.2,.35,forward.z*3.2));for(const o of fighters){if(o===f||!o.alive)continue;const delta=o.bodies[0].position.vsub(pos),d=Math.hypot(delta.x,delta.z);if(d<1.85&&Math.abs(delta.y)<1.4&&delta.dot(forward)>-.05){o.hp=Math.max(0,o.hp-18);o.bodies[0].applyImpulse(V(forward.x*6,2.3,forward.z*6),V(0,.4,0));burst(o.bodies[0].position,0xffdd87);if(!o.hp)knock(o);break;}}}
   if(!has(mask,grab)){releaseGrab(f,s);continue;}
-  if(!f.grabs[s]){
+  if(!f.grabs[s]&&f.throwCool===0){
    let near=null,nd=1.30;for(const o of fighters){if(o===f||!o.alive)continue;const d=hand.position.distanceTo(o.bodies[0].position);if(d<nd){nd=d;near=o;}}
    if(near){const j=new C.PointToPointConstraint(hand,V(0,-.12,0),near.bodies[0],V(s===0?.32:-.32,.25,0),100);j.collideConnected=false;world.addConstraint(j);f.grabs[s]={joint:j,target:near};}
    else if(pos.y<1.2&&pos.y>-.9){const hx=mapID==="mill"?7:7.5,hz=mapID==="barge"?5:mapID==="roof"?6:7;let ex=clamp(pos.x,-hx,hx),ez=clamp(pos.z,-hz,hz);if(Math.abs(Math.abs(pos.x)-hx)<.85||Math.abs(Math.abs(pos.z)-hz)<.85){if(Math.abs(Math.abs(pos.x)-hx)<Math.abs(Math.abs(pos.z)-hz))ex=Math.sign(pos.x)*hx;else ez=Math.sign(pos.z)*hz;const anchor=V(ex,.12,ez);if(hand.position.distanceTo(anchor)<1.65){const ground=world.bodies[0],pivot=anchor.vsub(ground.position);const j=new C.PointToPointConstraint(hand,V(0,0,0),ground,pivot,180);world.addConstraint(j);f.grabs[s]={joint:j,target:null,edge:anchor};}}}
-  }else if(f.grabs[s].edge&&(lift||has(mask,"Space"))){const e=f.grabs[s].edge;b.applyForce(V(-Math.sign(e.x)*24,95,-Math.sign(e.z)*24));if(pos.y>1.1)releaseGrab(f,s);}
+  }else if(f.grabs[s]?.edge&&(lift||has(mask,"Space"))){const e=f.grabs[s].edge;b.applyForce(V(-Math.sign(e.x)*24,95,-Math.sign(e.z)*24));if(pos.y>1.1)releaseGrab(f,s);}
  }
  if(has(mask,"KeyF")&&!has(f.previous,"KeyF")&&f.throwCool===0){f.throwCool=.4;releaseGrab(f,0,true);releaseGrab(f,1,true);}
  if(has(mask,"KeyR")&&f.headCool===0){f.headCool=.50;for(const o of fighters){if(o===f||!o.alive)continue;const d=o.bodies[0].position.vsub(pos);if(d.length()<1.45&&d.dot(forward)>0){o.hp=Math.max(0,o.hp-26);o.bodies[0].applyImpulse(V(forward.x*5,1,forward.z*5));burst(o.bodies[0].position,0xfff0b5);if(!o.hp)knock(o);break;}}}
@@ -157,7 +158,7 @@ function newRound(){arena(match.map,true);fighters=members.map(makeFighter);matc
 function showGame(){menu.hidden=true;$("rrHud").hidden=false;$("rrHelp").hidden=false;$("rrTouch").hidden=false;$("rrBanner").hidden=false;localKeys.clear();resize();}
 function sim(dt){
  if(!match||!world)return;
- if(match.phase==="countdown"){match.clock-=dt;if(match.clock<=0){match.phase="fight";match.clock=95;}}
+ if(match.phase==="countdown"){for(const f of fighters)steer(f,0,dt);match.clock-=dt;if(match.clock<=0){match.phase="fight";match.clock=95;}}
  if(match.phase==="fight"){match.elapsed+=dt;match.clock-=dt;
   for(const f of fighters){const entry=inputs.get(f.id),m=f.bot?botInput(f,dt):f.id===localID?inputMask():entry&&performance.now()-entry.at<650?entry.mask:0;steer(f,m,dt);}
   const alive=fighters.filter(f=>f.alive);
@@ -167,7 +168,7 @@ function sim(dt){
  for(const m of moving){const a=match.elapsed*.85;if(m.b){m.b.angularVelocity.set(0,.85,0);m.b.quaternion.setFromAxisAngle(V(0,1,0),a);}m.m.rotation.y=a;}
  if(match.phase!=="finished")world.step(dt);
 }
-function state(){return {type:"snapshot",seq:++snapshotSeq,match:{...match},score:{...score},fighters:fighters.map(f=>({id:f.id,name:f.name,index:f.index,hp:f.hp,ko:f.ko,alive:f.alive,grab:f.grabs.some(Boolean),p:f.bodies.map(b=>[b.position.x,b.position.y,b.position.z,b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w])}))};}
+function state(increment=true){return {type:"snapshot",seq:increment?++snapshotSeq:snapshotSeq,match:{...match},score:{...score},fighters:fighters.map(f=>({id:f.id,name:f.name,index:f.index,hp:f.hp,ko:f.ko,alive:f.alive,grab:f.grabs.some(Boolean),p:f.bodies.map(b=>[b.position.x,b.position.y,b.position.z,b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w])}))};}
 function drawState(s,dt,interpolate){
  if(!s||!scene)return;for(const f of s.fighters){const v=makeVisual(f.id,f.index,f.name);const a=interpolate?1-Math.exp(-dt*18):1;for(let i=0;i<6;i++){const m=v.parts[i],p=f.p[i];m.visible=f.alive;if(!f.alive)continue;const target=new T.Vector3(p[0],p[1],p[2]),q=new T.Quaternion(p[3],p[4],p[5],p[6]);if(!v.seen||m.position.distanceTo(target)>5){m.position.copy(target);m.quaternion.copy(q);}else{m.position.lerp(target,a);m.quaternion.slerp(q,a);}}v.seen=true;v.shadow.visible=f.alive&&f.p[0][1]>.1&&Math.abs(f.p[0][0])<7.5&&Math.abs(f.p[0][2])<7;v.shadow.position.set(f.p[0][0],.035,f.p[0][2]);}
  if(interpolate)for(const m of moving)m.m.rotation.y=s.match.elapsed*.85;
@@ -177,10 +178,10 @@ function hud(s){if(!s)return;const m=s.match;$("rrTime").textContent="ROUND "+m.
  const banner=$("rrBanner");banner.hidden=m.phase==="fight";banner.textContent=m.phase==="countdown"?String(Math.max(1,Math.ceil(m.clock))):m.phase==="roundover"?(m.winner==="Draw"?"DRAW":m.winner+" WINS!"):m.phase==="finished"?m.winner+" WINS THE MATCH!":"";
 }
 function frame(now){renderID=requestAnimationFrame(frame);const dt=Math.min(.075,(now-(prev||now))/1000);prev=now;if(!renderer)return;const live=visible()&&!document.hidden;
- if(!live&&mode!=="host"){acc=0;return;}
+ if(!live&&mode!=="host"&&mode!=="guest"){acc=0;return;}
  if(match&&mode!=="guest"){acc=Math.min(acc+dt,.13);while(acc>=1/60){sim(1/60);acc-=1/60;}netTick+=dt;if(mode==="host"&&netTick>=.05){netTick=0;broadcast(state());}}
  if(mode==="guest"&&match&&hostLink?.open){if(now-lastInput>33){lastInput=now;try{hostLink.send({type:"input",mask:live?inputMask():0});}catch{}}if(now-lastSnapshot>9000&&match.phase!=="finished"){leave("Host stopped responding. Rejoin the room.");}}
- if(!live)return;const s=mode==="guest"?remoteState:match?state():null;
+ if(!live)return;const s=mode==="guest"?remoteState:match?state(false):null;
  if(s){drawState(s,dt,mode==="guest");uiTick+=dt;if(uiTick>.1){uiTick=0;hud(s);}}
  for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.t-=dt;e.m.position.addScaledVector(e.v,dt);if(e.t<=0){scene.remove(e.m);e.m.geometry.dispose();e.m.material.dispose();effects.splice(i,1);}}
  renderer.render(scene,camera);
