@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.8.6";
+const APP_VERSION = "5.8.7";
 const UPDATE_LOG = [
+  { version: "5.8.7", notes: ["Rumble: contact-based strikes, better grabs and throws, dynamic camera, and Scrap Yard arena. Apex: detailed procedural 3D trees, richer circuit scenery, Autumn Valley, and refined driving and multiplayer wall prediction."] },
   { version: "5.8.6", notes: ["Added Rumble Rooftops: original 3D physics party brawler, articulated fighters, grabbing, punching, lifting, throwing, three arenas, bots and 2–6 player friend rooms."] },
   { version: "5.8.5", notes: ["Removed screen mirroring and the experimental iPhone companion app."] },
   { version: "5.8.3", notes: ["Apex Collision playtime now displays hours and minutes only. Removed Iron Oath from Games and saved game tabs."] },
