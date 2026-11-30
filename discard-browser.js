@@ -359,7 +359,24 @@
   document.body.append(bar);
   function root(game) {return document.getElementById(byId[game]?.[4]);}
   function visible(el) {return !!el && !el.classList.contains("hidden") && !el.hasAttribute("hidden") && el.style.display!=="none";}
+  // Track active gameplay only, from the expected embedded game frame.
+  const timeKey="discard-game-playtime-v1";
+  const playtime={racing:0,iron:0};
+  try{const saved=JSON.parse(localStorage.getItem(timeKey)||"{}");for(const id of Object.keys(playtime))if(Number.isFinite(saved[id])&&saved[id]>=0)playtime[id]=saved[id];}catch{}
+  function renderPlaytime(){for(const [id,s] of Object.entries(playtime)){const el=document.getElementById("hubPlaytime-"+id);if(el){const total=Math.floor(s);el.textContent=Math.floor(total/3600)+"h "+Math.floor(total%3600/60)+"m "+total%60+"s played";}}}
+  const lastPlayMessage={racing:0,iron:0};
+  window.addEventListener("message",e=>{
+    const msg=e.data;if(!msg||msg.type!=="discard-game-playtime"||!Object.hasOwn(playtime,msg.game))return;
+    const id=msg.game,frame=document.getElementById(id==="racing"?"apexFrame":"ironFrame");
+    if(e.source!==frame?.contentWindow||document.hidden||active!==id||!visible(root(id))||root(id).classList.contains("db-away"))return;
+    const seconds=Number(msg.seconds),now=performance.now();
+    if(!Number.isFinite(seconds)||seconds<=0||seconds>1.5||now-lastPlayMessage[id]<500)return;
+    lastPlayMessage[id]=now;playtime[id]+=seconds;
+    try{localStorage.setItem(timeKey,JSON.stringify(playtime));}catch{}
+    renderPlaytime();
+  });
   function render() {
+    renderPlaytime();
     hidePreview();
     const oldScroll=strip.scrollLeft;
     strip.replaceChildren();
