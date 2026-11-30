@@ -568,6 +568,19 @@ function applyLivery(original,group,c,s){
  original.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;const mats=Array.isArray(o.material)?o.material:[o.material];if(!mats.some(m=>isPaint(m,o)))return;
  const a=o.geometry.attributes.position,coords=new Float32Array(a.count*3),tr=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld);
  for(let i=0;i<a.count;i++){point.set(a.getX(i),a.getY(i),a.getZ(i)).applyMatrix4(tr);coords[i*3]=point.x/(s.w*.5);coords[i*3+1]=point.y/s.roof;coords[i*3+2]=point.z/(s.len*.5)}
+ if(o.geometry.userData.apexBuiltIn){
+ const colors=new Float32Array(a.count*3),base=new T.Color(c.color),tint=new T.Color();
+ for(let i=0;i<a.count;i++){let x=coords[i*3],y=coords[i*3+1],z=coords[i*3+2],ax=Math.abs(x),mask=0;
+ if(type===1)mask=1-clamp((Math.abs(ax-.23)-.13)/.04,0,1);
+ else if(type===2)mask=1-clamp((ax-.19)/.04,0,1);
+ else if(type===3)mask=1-clamp((Math.abs(z+x*.67-.1)-.21)/.04,0,1);
+ else if(type===4)mask=clamp((Math.sin(x*12+Math.sin(z*13))*Math.sin(z*15+Math.cos(x*10))+Math.sin(y*18+z*6)*.42-.08)/.11,0,1);
+ else if(type===5)mask=(Math.floor((x+2)*5)+Math.floor((z+2)*8)+Math.floor(y*4))%2;
+ else if(type===6)mask=clamp((z+.8)/1.6,0,1);
+ tint.copy(base).lerp(accent,clamp(mask,0,1)*.94);colors[i*3]=tint.r;colors[i*3+1]=tint.g;colors[i*3+2]=tint.b;
+ }
+ o.geometry.setAttribute('color',new T.BufferAttribute(colors,3));const painted=mats.map(m=>{if(!isPaint(m,o))return m;const local=m.clone();local.color.setHex(0xffffff);local.vertexColors=true;return local;});o.material=Array.isArray(o.material)?painted:painted[0];return;
+ }
  o.geometry.setAttribute('liveryCoord',new T.BufferAttribute(coords,3));
  for(const m of mats){if(!isPaint(m,o))continue;m.onBeforeCompile=sh=>{sh.uniforms.liveryAccent={value:accent};sh.uniforms.liveryType={value:type};sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 liveryCoord; varying vec3 vLivery;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLivery=liveryCoord;');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLivery; uniform vec3 liveryAccent; uniform int liveryType;').replace('#include <map_fragment>',`#include <map_fragment>
  vec3 lp=vLivery;float lx=abs(lp.x),lz=lp.z,ly=lp.y;float mask=0.0;
@@ -581,9 +594,8 @@ function applyLivery(original,group,c,s){
  });
 }
 async function attachAsset(c,retry=false){
-const s=specs[c.car],v=c.visual;if(!s.asset||v.loading||(v.asset&&v.asset.provider!=='local'))return;const fallback=v.asset;
-v.loading=true;
-const active=()=>v.root.parent===world&&c.visual===v;
+const s=specs[c.car],v=c.visual;if(!s.asset||v.loading||v.recovered||(v.asset&&v.asset.provider!=='local'))return;v.loading=true;
+const active=()=>v.root.parent===world&&c.visual===v&&!v.recovered;
 let group;
 try{let {template,provider}=await withModelTimeout(assetTemplate(s,c,retry),12000);if(!active())return;
 let original=template.clone(true);group=new T.Group();group.add(original);let wheels=[],steerNodes=[];
@@ -595,13 +607,12 @@ for(let name of ['wheel_FL','wheel_FR','wheel_RL','wheel_RR']){let w=findNode(or
 for(let name of ['steer_FL','steer_FR']){let w=findNode(original,name);if(w)steerNodes.push({node:w,base:w.quaternion.clone()})}
 if(c.build?.aero){let wing=box(s.w*.9,.08,.36,mat(0x15161b,.3,.6),0,1.15,-s.len*.39,group);for(let x of [-.5,.5])box(.08,.32,.12,mat(0x181922),x,.99,-s.len*.39,group)}
 try{applyLivery(original,group,c,s);}catch(e){console.warn('Imported paint pattern skipped',e);}let crush=null;if(rules.damage&&c.id!=='preview')try{crush=prepareCrush(original,group);}catch(e){console.warn('Imported deformation skipped',e);}
-const next={group,original,wheels,steerNodes,roll:0,provider,crush};try{fitCustomParts(c,next);}catch(e){console.warn('Optional imported car parts skipped',e);}if(!validVehicleVisual(next,s))throw Error('Downloaded model has incomplete or invalid geometry');v.asset=next;
+const next={group,original,wheels,steerNodes,roll:0,provider,crush};try{fitCustomParts(c,next);}catch(e){console.warn('Optional imported car parts skipped',e);}if(!validVehicleVisual(next,s))throw Error('Downloaded model has incomplete or invalid geometry');if(!active()){dispose(group);return;}const previous=v.asset;v.root.add(group);group.visible=previous?.group?.visible!==false;v.asset=next;
 c.renderDamage=[-1,-1,-1,-1];
-if(crush&&c.dent.some(x=>x>0))deformAsset(c);else c.renderDamage=c.dent.slice();
-v.root.add(group);v.root.visible=true;if(fallback?.group)dispose(fallback.group);
+if(crush&&c.dent.some(x=>x>0)){try{deformAsset(c)}catch(e){next.crush=null;console.warn('Imported damage disabled',e);}}else c.renderDamage=c.dent.slice();
+v.root.visible=true;if(previous?.group&&previous.group!==group)dispose(previous.group);
 }catch(error){
- if(group)dispose(group);
- v.asset=fallback;
+ if(group&&v.asset?.group!==group)dispose(group);
  if(active()){console.warn('Apex detailed car unavailable; using built-in model',s.real,error);if(!v.asset)safeVehicle(c);}
 }finally{
  v.loading=false;
@@ -734,7 +745,7 @@ function proceduralCar(c){
  wheels.push({node,base:node.quaternion.clone(),front:z>0,right:side>0,radius:rad});
  }
  if(style==='proto'||rally||b.aero){for(const side of [-1,1])boxPart(.055,.25,.12,black,side*W*.57,belt+.14,-L*.76,'wing_mount');boxPart(W*1.8,.055,.30,black,0,belt+.28,-L*.76,'wing');}
- original.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.visible=true;}});v.asset={group,original,wheels,steerNodes,roll:0,provider:'local',crush:null};v.root.add(group);v.root.visible=true;
+ original.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.visible=true;o.geometry.userData.apexBuiltIn=true;}});v.asset={group,original,wheels,steerNodes,roll:0,provider:'local',crush:null};v.root.add(group);v.root.visible=true;
  try{applyLivery(original,group,c,s);}catch(e){console.warn('Paint pattern skipped',e);}
  try{fitCustomParts(c,v.asset);}catch(e){console.warn('Optional car parts skipped',e);}
  if(rules.damage&&c.id!=='preview')try{v.asset.crush=prepareCrush(original,group);}catch(e){console.warn('Optional deformation skipped',e);}
@@ -1107,7 +1118,7 @@ if(performance.now()-lastHud>=100){lastHud=performance.now();$('position').textC
 function drawMap(){let c=$('map'),g=c.getContext('2d');if(!mapCache){let canvas=document.createElement('canvas');canvas.width=c.width;canvas.height=c.height;let bg=canvas.getContext('2d'),xs=road.map(p=>p.x),zs=road.map(p=>p.z),minX=Math.min(...xs),minZ=Math.min(...zs),scale=Math.min((c.width-20)/(Math.max(...xs)-minX),(c.height-20)/(Math.max(...zs)-minZ));let xy=(x,z)=>[10+(x-minX)*scale,10+(z-minZ)*scale];bg.beginPath();road.forEach((p,i)=>{let a=xy(p.x,p.z);i?bg.lineTo(...a):bg.moveTo(...a)});bg.closePath();bg.strokeStyle='#8394a6';bg.lineWidth=5;bg.stroke();mapCache={canvas,xy}}
 g.clearRect(0,0,c.width,c.height);g.drawImage(mapCache.canvas,0,0);for(let p of vehicles){g.beginPath();g.arc(...mapCache.xy(p.x,p.z),p.id===localId?4:2.8,0,TAU);g.fillStyle=p.id===localId?'#a9f255':p.ai?'#ddd':'#57d2ff';g.fill()}}
 let prev=performance.now(),acc=0,lastSend=0,renderDt=0,playClock=performance.now(),playCarry=0;function loop(now){requestAnimationFrame(loop);let dt=clamp((now-prev)/1000,0,.10);prev=now;const realDelta=clamp((now-playClock)/1000,0,.25);playClock=now;if(racing&&!paused&&!finishShown&&!document.hidden&&countdown<=0&&$('raceLoading').hidden){playCarry+=realDelta;if(playCarry>=1){try{parent.postMessage({type:'discard-game-playtime',game:'racing',seconds:playCarry},'*')}catch{}playCarry=0;}}else playCarry=0;if(document.hidden&&!racing){perfStart=perfFrames=0;renderDt=0;return}if(racing){if(mode!=='guest'&&(!paused||mode==='host') ){const assetsReady=vehicles.every(c=>!!c.visual.asset),peersReady=mode!=='host'||[...links.keys()].every(id=>readyPeers.has(id)),timedOut=now-loadStarted>20000,canStep=assetsReady&&(peersReady||timedOut);if(canStep){acc=Math.min(acc+dt,.10);const tick=CAR_PHYSICS_DT;while(acc>=tick){step(tick);acc-=tick}if(!paused)$('raceLoading').hidden=true;}else{acc=0;if(assetsReady&&!paused)loadProgress('Waiting for drivers',readyPeers.size+' of '+links.size+' guests ready',100);}if(mode==='host'&&(netTick+=dt)>=.033){netTick=0;broadcast({type:'snapshot',state:state()})}}else if(mode==='guest'){if(countdown<=0)$('raceLoading').hidden=true;const u=paused||finishShown?{t:0,b:1,s:0,h:0,r:0}:input();if(now-lastSend>=16){lastSend=now;send(hostLink,{type:'input',u})}const own=player();if(own&&own.target&&countdown<=0&&!own.done&&now-own.target.at<450){let remain=dt;while(remain>0){let tick=Math.min(remain,CAR_PHYSICS_DT);drive(own,u,tick,true);remain-=tick}}for(let c of vehicles){if(c.target){let q=c.target,local=c.id===localId,age=countdown>0?0:clamp((now-q.at)/1000,0,.14)+(local?.04:0),x=q.x+q.vx*age,z=q.z+q.vz*age,yaw=wrap(q.yaw+q.av*age),a=1-Math.exp(-dt*(local?5:15));if(local&&Math.hypot(c.x-x,c.z-z)<.4)a*=.15;c.x=lerp(c.x,x,a);c.z=lerp(c.z,z,a);c.yaw=wrap(c.yaw+wrap(yaw-c.yaw)*a)}}}}
-renderDt+=dt;let cap=targetFPS();if(menuPreview&&cap)cap=Math.min(cap,45);if(paused&&mode==='solo'&&cap)cap=Math.min(cap,30);let interval=cap?1000/cap:0;if(interval&&lastRender&&now-lastRender<interval-1.4)return;lastRender=interval&&lastRender?Math.min(now,lastRender+interval+(now-lastRender>interval*3?Math.floor((now-lastRender)/interval-1)*interval:0)):now;if(!contextLost){try{syncCanvasSize();display(Math.min(.12,renderDt))}catch(error){mirrorFailed=true;cameraMode=0;cockpit.visible=cockpitWheel.visible=false;renderer.setRenderTarget(null);if(menuPreview){$('assetState').textContent='Rendering error: '+String(error?.message||error).slice(0,100);const p=player();if(p?.visual&&!p.visual.recovered){p.visual.recovered=true;if(p.visual.asset?.group)dispose(p.visual.asset.group);emergencyVehicle(p);}}else{$('notice').textContent='Graphics error: '+String(error?.message||error).slice(0,100);}console.warn('Recovered Apex rendering error',error);}}renderDt=0;if(!document.hidden)measureFPS(now)}requestAnimationFrame(loop);
+renderDt+=dt;let cap=targetFPS();if(menuPreview&&cap)cap=Math.min(cap,45);if(paused&&mode==='solo'&&cap)cap=Math.min(cap,30);let interval=cap?1000/cap:0;if(interval&&lastRender&&now-lastRender<interval-1.4)return;lastRender=interval&&lastRender?Math.min(now,lastRender+interval+(now-lastRender>interval*3?Math.floor((now-lastRender)/interval-1)*interval:0)):now;if(!contextLost){try{syncCanvasSize();display(Math.min(.12,renderDt))}catch(error){mirrorFailed=true;cameraMode=0;cockpit.visible=cockpitWheel.visible=false;renderer.setRenderTarget(null);if(menuPreview){$('assetState').textContent='Rendering error: '+String(error?.message||error).slice(0,100);const p=player();if(p?.visual&&!p.visual.recovered){p.visual.recovered=true;if(p.visual.asset?.group)dispose(p.visual.asset.group);emergencyVehicle(p);}}else{$('notice').textContent='Graphics error: '+String(error?.message||error).slice(0,100);for(const c of vehicles){if(c.visual&&!c.visual.recovered){c.visual.recovered=true;if(c.visual.asset?.group)dispose(c.visual.asset.group);emergencyVehicle(c);}}}console.warn('Recovered Apex rendering error',error);}}renderDt=0;if(!document.hidden)measureFPS(now)}requestAnimationFrame(loop);
 function activeBuild(){const car=validCar(+$('car').value);return useCustom&&garage.owned.includes(car)?garage.builds[car]||null:null}
 function updateWallet(){$('wallet').textContent=cashFmt(garage.cash)}
 function draftFromUI(){return cleanBuild({name:$('buildName').value,color:$('paintColor').value,finish:$('paintFinish').value,wheels:$('wheelStyle').value,pattern:$('paintPattern').value,patternColor:$('patternColor').value,suspension:+$('suspensionTune').value,brakes:+$('brakeTune').value,assist:$('driveAssist').value,aero:+$('aeroStyle').value,engine:+$('engineTune').value,tires:+$('tireTune').value,glow:+$('underglow').value,rimDesign:+$('rimDesign').value,rimSize:+$('rimSize').value,stance:+$('stance').value,bumper:+$('bumper').value,spoiler:+$('spoiler').value,exhaust:+$('exhaust').value,hoodStyle:+$('hoodStyle').value,tint:+$('tint').value,lightColor:+$('lightColor').value,caliper:+$('caliper').value,fenders:+$('fenders').value,roofStyle:+$('roofStyle').value,skirt:+$('skirt').value,plate:+$('plate').value},validCar(+$('car').value))}
