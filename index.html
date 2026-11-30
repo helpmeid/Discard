@@ -970,7 +970,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=5.6.0"></script>
+  <script src="app.js?v=5.6.1"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1007,7 +1007,7 @@
      const sources=[relative,raw].filter((url,i,all)=>url.protocol==="https:"&&all.findIndex(a=>a.href===url.href)===i);
      let html=null;
      for(const url of sources){
-       try{url.searchParams.set("v","1.2.0-"+Date.now());const res=await fetch(url.href,{cache:"no-store",signal,credentials:"omit"});if(!res.ok)continue;const t=await res.text();if(/<title>Apex Collision<\/title>/i.test(t)&&t.includes("WebGLRenderer")){html=t;break;}}catch(e){if(signal.aborted)throw e;}
+       try{url.searchParams.set("v","1.2.1-"+Date.now());const res=await fetch(url.href,{cache:"no-store",signal,credentials:"omit"});if(!res.ok)continue;const t=await res.text();if(/<title>Apex Collision<\/title>/i.test(t)&&t.includes("WebGLRenderer")){html=t;break;}}catch(e){if(signal.aborted)throw e;}
      }
      if(!html)throw Error("Game source unavailable");
      if(run!==generation)return;
