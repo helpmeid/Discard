@@ -218,7 +218,7 @@ let preferenceSaveTimer = null;
 
 const APP_VERSION = "5.8.3";
 const UPDATE_LOG = [
-  { version: "5.8.3", notes: ["Added Phone Mirroring in Games: private device pairing, live WebRTC screen sharing, quality presets, fullscreen viewing and a direct phone link. Screen capture depends on browser support."] },
+  { version: "5.8.3", notes: ["Added Phone Mirroring in Games: private device pairing, live WebRTC screen sharing, quality presets, fullscreen viewing and a direct phone link. Screen capture depends on browser support. Apex Collision and Iron Oath playtime now displays only hours and minutes."] },
   { version: "5.8.2", notes: ["Apex: improved drift initiation, progressive rear grip, countersteering, recovery and wheel surface sampling. Iron Oath: smoother physical attack transitions, held finishing stances, adjustable move timing and improved stepping. Both games require matching multiplayer versions."] },
   { version: "5.8.1", notes: ["Apex Collision: reliable lobby handshakes, automatic join retries, connection timeouts, host signaling recovery, isolated guest failures, and reusable race rooms. Update both players before joining."] },
   { version: "5.8.0", notes: ["Live typing indicators for direct messages and group chats, including chat list previews. Typing status expires automatically and draft text is never transmitted."] },

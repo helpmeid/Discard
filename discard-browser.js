@@ -363,7 +363,7 @@
   const timeKey="discard-game-playtime-v1";
   const playtime={racing:0,iron:0};
   try{const saved=JSON.parse(localStorage.getItem(timeKey)||"{}");for(const id of Object.keys(playtime))if(Number.isFinite(saved[id])&&saved[id]>=0)playtime[id]=saved[id];}catch{}
-  function renderPlaytime(){for(const [id,s] of Object.entries(playtime)){const el=document.getElementById("hubPlaytime-"+id);if(el){const total=Math.floor(s);el.textContent=Math.floor(total/3600)+"h "+Math.floor(total%3600/60)+"m "+total%60+"s played";}}}
+  function renderPlaytime(){for(const [id,s] of Object.entries(playtime)){const el=document.getElementById("hubPlaytime-"+id);if(el){const total=Math.floor(s);el.textContent=Math.floor(total/3600)+"h "+Math.floor(total%3600/60)+"m played";}}}
   const lastPlayMessage={racing:0,iron:0};
   window.addEventListener("message",e=>{
     const msg=e.data;if(!msg||msg.type!=="discard-game-playtime"||!Object.hasOwn(playtime,msg.game))return;
