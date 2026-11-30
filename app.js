@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.5.2";
+const APP_VERSION = "5.5.3";
 const UPDATE_LOG = [
+  { version: "5.5.3", notes: ["Added a phone-friendly full-width chat list and conversation view, back navigation, larger touch controls, keyboard-aware layout and home screen metadata. Existing accounts can be transferred with a backup."] },
   { version: "5.5.2", notes: ["Discard checks for deployed updates every 10 seconds while open and when returning to the tab. Choose Refresh now or Later, or check manually in the update log. Refresh requests bypass cached HTML."] },
   { version: "5.5.1", notes: ["Added Apex Collision: 3D racing, three circuits, four custom cars, vehicle damage, AI opponents and online rooms."] },
   { version: "5.5.0", notes: ["Website Mode search opens in a browser tab, website tabs offer a direct browser link, and saved tabs return after unlocking."] },
@@ -2369,7 +2370,7 @@ async function signIn(username, password, backupFile) {
   }
   state = await loadState();
   if (!state) {
-    if (!official) throw new Error("This account's saved data was not found on this computer.");
+    if (!official) throw new Error("This account's saved data was not found on this device.");
     state = defaultState({ id: OFFICIAL_ID, username: OFFICIAL_USERNAME, displayName: "Discard Official", avatar: BRAND_IMAGE, official: true, preferences: { ...defaultPreferences }, createdAt: Date.now() });
     touchMeta();
     await flushSave();
