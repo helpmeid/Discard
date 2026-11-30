@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.1";
+const APP_VERSION = "6.0.2";
 const UPDATE_LOG = [
+  { version: "6.0.2", notes: ["Apex: $50,000 Battle Bus, rollover physics, explosions and repairable wrecks."] },
   { version: "6.0.1", notes: ["Apex: smoother guest driving, buffered remote cars, fixed-step prediction and reduced network congestion."] },
   { version: "6.0.0", notes: ["Apex: restored Canyon Sprint, Midnight Expressway and Forest Highway, with lighter scenery, safer race startup and finish-line handling."] },
   { version: "5.9.9", notes: ["Apex: restored pre-sprint build to address loading regression; reset repairs retained. Sprint routes temporarily withdrawn."] },
