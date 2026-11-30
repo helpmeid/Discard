@@ -482,12 +482,12 @@ function modelStatus(){
  if(!racing){
   const v=garageCar?.visual;
   if(!v)return;
-  $('assetState').textContent=v.asset?(v.asset.provider==='local'?'Built-in 3D model':'Detailed 3D model'):v.loading?'Loading detailed 3D model…':'Car model unavailable';
-  $('retryPreview').hidden=!!v.asset||v.loading;
+  $('assetState').textContent=v.asset?(v.asset.provider==='local'?(v.loading?'Built-in model · loading detailed asset':'Built-in 3D model'):'Detailed 3D model'):v.loading?'Loading detailed 3D model…':'Car model unavailable';
+  $('retryPreview').hidden=!specs[garageCar.car].asset||v.loading||(v.asset&&v.asset.provider!=='local');
   $('modelCredits').hidden=v.asset?.provider!=='vinish';
   return;
  }
- const pending=vehicles.some(c=>c.visual.loading);
+ const pending=vehicles.some(c=>c.visual.loading&&!c.visual.asset);
  const failed=vehicles.filter(c=>!c.visual.asset&&!c.visual.loading).length;
  $('modelAlert').hidden=(!pending&&!failed)||paused||finishShown;
  $('raceModelState').textContent=failed?failed+' car '+(failed===1?'model':'models')+' unavailable'+(pending?' · loading others…':''):'Loading car models…';
@@ -579,7 +579,7 @@ function applyLivery(original,group,c,s){
  });
 }
 async function attachAsset(c,retry=false){
-const s=specs[c.car],v=c.visual;if(v.loading||v.asset)return;
+const s=specs[c.car],v=c.visual;if(!s.asset||v.loading||(v.asset&&v.asset.provider!=='local'))return;const fallback=v.asset;
 v.loading=true;
 const active=()=>v.root.parent===world&&c.visual===v;
 let group;
@@ -593,14 +593,14 @@ for(let name of ['wheel_FL','wheel_FR','wheel_RL','wheel_RR']){let w=findNode(or
 for(let name of ['steer_FL','steer_FR']){let w=findNode(original,name);if(w)steerNodes.push({node:w,base:w.quaternion.clone()})}
 if(c.build?.aero){let wing=box(s.w*.9,.08,.36,mat(0x15161b,.3,.6),0,1.15,-s.len*.39,group);for(let x of [-.5,.5])box(.08,.32,.12,mat(0x181922),x,.99,-s.len*.39,group)}
 applyLivery(original,group,c,s);let crush=rules.damage&&c.id!=='preview'?prepareCrush(original,group):null;
-v.asset={group,original,wheels,steerNodes,roll:0,provider,crush};fitCustomParts(c,v.asset);
+const next={group,original,wheels,steerNodes,roll:0,provider,crush};fitCustomParts(c,next);v.asset=next;
 c.renderDamage=[-1,-1,-1,-1];
 if(crush&&c.dent.some(x=>x>0))deformAsset(c);else c.renderDamage=c.dent.slice();
-v.root.add(group);v.root.visible=true;
+v.root.add(group);v.root.visible=true;if(fallback?.group)dispose(fallback.group);
 }catch(error){
  if(group)dispose(group);
- v.asset=null;
- if(active()){console.warn('Apex car model unavailable',s.real,error);proceduralCar(c);}
+ v.asset=fallback;
+ if(active()){console.warn('Apex detailed car unavailable; using built-in model',s.real,error);if(!v.asset)proceduralCar(c);}
 }finally{
  v.loading=false;
  if(active())modelStatus();
@@ -641,7 +641,7 @@ function fitCustomParts(c,asset){
  if(b.plate){const m=mat([0,0x15171d,0xf2f0dd,0xc99c43][b.plate]);part(.40,.14,.025,m,0,.49,-L-.025);}
  asset.original.traverse(o=>{if(!o.isMesh)return;const tag=nodeTag(o);for(const m of Array.isArray(o.material)?o.material:[o.material]){if(b.tint&&/window|glass|windscreen/.test(tag)&&m.color)m.color.multiplyScalar([1,.8,.48,.20][b.tint]);if(b.lightColor&&/headlight|head_light/.test(tag)&&m.emissive){const c=[0xffffff,0x5aa8ff,0xffb45b,0xba78ff][b.lightColor];m.emissive.setHex(c);m.color?.setHex(c);}}});
  if(b.rimDesign||b.rimSize||b.caliper){for(const wheel of asset.wheels){const n=wheel.node,scale=n.getWorldScale(v3(0,0,0)),u=Math.max(.001,(Math.abs(scale.y)+Math.abs(scale.z))*.5),r=wheel.radius/u,side=wheel.right?1:-1,rad=r*[.78,.69,.88,.96][b.rimSize||0],rim=mat(wheelColors[b.wheels]??wheelColors.silver,.25,.8),dark=mat(0x202329,.65);const face=new T.Group();n.add(face);face.position.x=side*r*.42;const disk=new T.Mesh(new T.CylinderGeometry(rad,rad,.035/u,24),dark);disk.rotation.z=Math.PI/2;face.add(disk);
- const spokeCount=[5,5,12,5,8,6,10,6][b.rimDesign||0];for(let j=0;j<spokeCount;j++){const a=j/spokeCount*TAU;const sp=new T.Mesh(new T.BoxGeometry(.038/u,rad*(b.rimDesign===2?.13:.20),rad*1.52),rim);sp.rotation.x=a;sp.position.x=side*.025/u;face.add(sp);}
+ const spokeCount=[5,5,12,5,8,6,10,6][b.rimDesign||0];for(let j=0;j<spokeCount;j++){const a=j/spokeCount*TAU,sp=new T.Mesh(new T.BoxGeometry(.038/u,rad*(b.rimDesign===2?.10:b.rimDesign===7?.28:.17),rad*.77),rim);sp.rotation.x=a+(b.rimDesign===4?.36:0);sp.position.set(side*(b.rimDesign===3?.008:.025)/u,-Math.sin(a)*rad*.45,Math.cos(a)*rad*.45);face.add(sp);}
  const ring=new T.Mesh(new T.TorusGeometry(rad*.95,rad*.075,6,24),rim);ring.rotation.y=Math.PI/2;ring.position.x=side*.035/u;face.add(ring);
  if(b.caliper){const cal=new T.Mesh(new T.BoxGeometry(.07/u,rad*.40,rad*.24),accent);cal.position.set(-side*.035/u,rad*.58,0);face.add(cal);}
  }}
@@ -664,7 +664,7 @@ function makeCar(c){
  groundGlow(0,0,5.2,[0,0xa250ff,0x419dff,0xff334a][c.build?.glow||0],c.build?.glow?.48:0,root);
  c.visual={root,beams,tailGlow,frontGlow,asset:null,loading:false};
  c.renderDamage=[0,0,0,0];
- if(s.asset)attachAsset(c);else proceduralCar(c);
+ proceduralCar(c);if(s.asset&&(c.id==='preview'||c.id===localId))attachAsset(c);
 }
 function addCar(id,name,car,ai,slot,build=null){car=validCar(car);build=rules.custom&&build?cleanBuild(build,car):null;let s=specs[car],p=road[(road.length-6-Math.floor(slot/2)*5+road.length)%road.length],offset=(slot%2?1:-1)*2.15;let c={id,name,car,ai,slot,build,color:build?parseInt(build.color.slice(1),16):id===localId?s.color:[0xf64b44,0x4385ea,0xeca43a,0x8e68e0,0xe4e9ee,0x65c18d,0x5bb4c3][slot%7],x:p.x+p.nx*offset,z:p.z+p.nz*offset,yaw:Math.atan2(p.dx,p.dz),vx:0,vz:0,av:0,steer:0,hp:100,engine:100,dent:[0,0,0,0],contacts:[0,0,0,0],wheel:0,progress:0,lastP:0,lap:0,best:Infinity,lapStart:0,done:false,time:0,resetAt:-10,off:false,lastHit:-10,gear:1,roll:0,pitch:0,smoke:0};c.lastP=nearest(c.x,c.z).progress;c.progress=c.lastP-track.length;makeCar(c);vehicles.push(c);return c}
 // Pooled effects: sparks, smoke, persistent fragments and road impact marks.
@@ -732,7 +732,7 @@ function drive(c,u,dt,predict=false){
  if(bped<.08||t>.1)c.reverseArmed=false;
  if(forward>.8&&bped>.15)c.reverseArmed=true;
  const reverse=forward<.45&&bped>.12&&t<.05&&!c.reverseArmed;
- const staticFront=[.55,.54,.42,.45,.55,.50,.53,.45][c.car]||.52,lf=s.base*(1-staticFront),lr=s.base*staticFront,trackHalf=s.w*.405;
+ const staticFront=[.55,.54,.42,.45,.55,.50,.53,.45][c.car]||(s.style==='super'||s.style==='proto'?.43:s.style==='truck'?.57:.53),lf=s.base*(1-staticFront),lr=s.base*staticFront,trackHalf=s.w*.405;
  const slipAngle=Math.atan2(side,Math.max(3,Math.abs(forward))),driftDemand=forward>5&&(u.h||(t>.62&&Math.abs(u.s)>.40&&Math.abs(slipAngle)>.13));
  c.driftBlend=lerp(c.driftBlend||0,driftDemand?1:0,1-Math.exp(-dt*(driftDemand?5:2.5)));const drifting=forward>5&&(c.driftBlend>.13||Math.abs(slipAngle)>.13);
  let steerMax=clamp(Math.atan(s.base*9.81*grip*surface.grip/Math.max(16,forward*forward))*1.35+.060,.085,.60);
@@ -887,7 +887,7 @@ function updateCarAudio(car,speed,surface){
  tires.gain.setTargetAtTime(Math.min(.14,speed*.0011+slip*.008+(surface.kerb*.07+surface.runoff*.055)*clamp(speed/12,0,1)),time,.06);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&carAudio)carAudio.master.gain.setTargetAtTime(0,carAudio.ctx.currentTime,.035)});
-function display(dt){let p=player();if(!p)return;for(let c of vehicles){let v=c.visual;v.root.position.set(c.x,.035,c.z);v.root.rotation.y=c.yaw;let night=!menuPreview&&track?.kind===2;v.frontGlow.material.opacity=night?.30:0;v.tailGlow.material.opacity=night?.33:0;for(let l of v.beams){l.intensity=night&&quality!=='low'?95:0;l.visible=night&&quality!=='low';}if((c===p&&cameraMode!==1)||c!==p&&Math.abs(c.x-p.x)+Math.abs(c.z-p.z)<(quality==='low'?48:85))applyCarDamage(c,performance.now());if(v.asset){v.asset.group.rotation.x=c.pitch;v.asset.group.rotation.z=c.roll;v.asset.roll+=(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))/.355*dt;for(let w of v.asset.wheels){const idx=(w.front?0:2)+(w.right?1:0),omega=c.tireState?.[idx]?.omega;w.spin=(w.spin||0)+(Number.isFinite(omega)?omega:(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))/.355)*dt;if(v.asset.provider==='vinish'){w.node.rotation.order='YXZ';w.node.rotation.set((w.right?-1:1)*w.spin*.355/w.radius,w.facing+(w.front&&!v.asset.steerNodes.length?c.steer:0),(w.right?1:-1)*c.wheel*.36)}else {w.node.quaternion.copy(w.base);if(w.front&&!v.asset.steerNodes.length)w.node.rotateY(c.steer);w.node.rotateZ((w.right?1:-1)*c.wheel*.36);w.node.rotateX(w.spin)}}for(let w of v.asset.steerNodes)w.node.quaternion.copy(w.base).multiply(new T.Quaternion().setFromAxisAngle(v3(0,1,0),c.steer))}if(c.engine<35&&Math.random()<dt*(quality==='low'?1.8:3.5))spark(c.x,c.z,1,true)}
+function display(dt){let p=player();if(!p)return;for(let c of vehicles){let v=c.visual;v.root.position.set(c.x,.035,c.z);v.root.rotation.y=c.yaw;let night=!menuPreview&&track?.kind===2;v.frontGlow.material.opacity=night?.30:0;v.tailGlow.material.opacity=night?.33:0;for(let l of v.beams){l.intensity=night&&quality!=='low'?95:0;l.visible=night&&quality!=='low';}if((c===p&&cameraMode!==1)||c!==p&&Math.abs(c.x-p.x)+Math.abs(c.z-p.z)<(quality==='low'?48:85))applyCarDamage(c,performance.now());if(v.asset){v.asset.group.rotation.x=c.pitch;v.asset.group.rotation.z=c.roll;v.asset.roll+=(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))/.355*dt;for(let w of v.asset.wheels){const idx=(w.front?0:2)+(w.right?1:0),omega=c.tireState?.[idx]?.omega;w.spin=(w.spin||0)+(Number.isFinite(omega)?omega:(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))/.355)*dt;if(v.asset.provider==='local'){w.node.quaternion.copy(w.base);if(w.front)w.node.rotateY(c.steer);w.node.rotateX(w.spin);}else if(v.asset.provider==='vinish'){w.node.rotation.order='YXZ';w.node.rotation.set((w.right?-1:1)*w.spin*.355/w.radius,w.facing+(w.front&&!v.asset.steerNodes.length?c.steer:0),(w.right?1:-1)*c.wheel*.36)}else {w.node.quaternion.copy(w.base);if(w.front&&!v.asset.steerNodes.length)w.node.rotateY(c.steer);w.node.rotateZ((w.right?1:-1)*c.wheel*.36);w.node.rotateX(w.spin)}}for(let w of v.asset.steerNodes)w.node.quaternion.copy(w.base).multiply(new T.Quaternion().setFromAxisAngle(v3(0,1,0),c.steer))}if(c.engine<35&&Math.random()<dt*(quality==='low'?1.8:3.5))spark(c.x,c.z,1,true)}
 for(let i=effects.length-1;i>=0;i--){let f=effects[i];f.life-=dt;if(f.life<=0){f.o.geometry.dispose();f.o.material.dispose();f.o.removeFromParent();effects.splice(i,1);continue}f.o.position.x+=f.x*dt;f.o.position.y+=f.y*dt;f.o.position.z+=f.z*dt;if(!f.smoke)f.y-=9.8*dt;else{f.o.scale.addScalar(dt*.9);f.o.material.opacity=f.life*.4}}
 tickCrashFX(paused&&mode==='solo'?0:dt);let forward=v3(Math.sin(p.yaw),0,Math.cos(p.yaw)),target=v3(p.x,1,p.z),desired,roadSurface;if(menuPreview){updateCarAudio(p,0,null);if(!previewDrag&&performance.now()-previewAt>1800)previewAngle+=dt*.17;let a=previewAngle;camera.fov=42;camera.updateProjectionMatrix();desired=v3(Math.sin(a)*6.9*previewZoom,2.6*previewZoom,Math.cos(a)*6.9*previewZoom);camera.position.copy(desired);camera.lookAt(v3(0,.66,0));cockpit.visible=false;cockpitWheel.visible=false;document.documentElement.classList.remove('cockpit-active')}else{
 let speed=Math.hypot(p.vx,p.vz),s=specs[p.car],right=v3(Math.cos(p.yaw),0,-Math.sin(p.yaw));const inside=cameraMode===1;
