@@ -59,8 +59,8 @@
 @media (pointer:coarse){#discardBrowser button,#chatView button,#gamesHub button,#apexExit{ -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation } #discardBrowser .db-tab:hover:not([aria-selected=true]){filter:none}}
 
 @media(max-width:760px){
-  body.db-ready #gamesHub:not(.hidden),body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot):not(.hidden):not(.db-away){height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;max-height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;bottom:auto!important}
-  body.db-ready.db-app-fullscreen #gamesHub:not(.hidden),body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot):not(.hidden):not(.db-away){height:var(--discard-mobile-height)!important;max-height:var(--discard-mobile-height)!important}
+  body.db-ready #gamesHub:not(.hidden),body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#ironRoot):not(.hidden):not(.db-away){height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;max-height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;bottom:auto!important}
+  body.db-ready.db-app-fullscreen #gamesHub:not(.hidden),body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#ironRoot):not(.hidden):not(.db-away){height:var(--discard-mobile-height)!important;max-height:var(--discard-mobile-height)!important}
   #chatView .sidebar{min-height:0;overflow:hidden}
   #chatView .chat-list{min-height:0;flex:1 1 auto}
   #chatView .conversation{min-height:0;min-width:0;overflow:hidden}
