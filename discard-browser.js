@@ -14,14 +14,16 @@
   const webTabs = {};
   const isWeb = id => id.startsWith("web:");
   let webEnabled = false;
-  const WEB_MODE_PASSWORD="0912";
+  const WEB_MODE_PASSWORD="9021";
   const webName=id=>{try{return webTabs[id]?.url?new URL(webTabs[id].url).hostname:"New tab"}catch{return "Website"}};
+  const webSearch = new URL("https://www.google.com/search");
+  const isSearch = url => url.origin===webSearch.origin && url.pathname===webSearch.pathname;
   function toURL(value){
     value=String(value).trim();if(!value)return "";
     try {
       if(!/^https?:\/\//i.test(value)){
         if(/^[\w-]+(?:\.[\w-]+)+(?:[:/]|$)/i.test(value))value="https://"+value;
-        else value="https://www.google.com/search?q="+encodeURIComponent(value);
+        else value=webSearch.href+"?q="+encodeURIComponent(value);
       }
       const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:"";
     }catch{return ""}
@@ -39,7 +41,7 @@
       for(const id of saved.tabs){
         if(byId[id]&&!tabs.includes(id))tabs.push(id);
         else if(isWeb(id)&&saved.webTabs?.[id]&&tabs.length<40){
-          const old=saved.webTabs[id],history=Array.isArray(old.history)?old.history.filter(x=>typeof x==="string"&&/^https?:\/\//.test(x)).slice(-50):[];
+          const old=saved.webTabs[id],history=Array.isArray(old.history)?old.history.filter(x=>typeof x==="string"&&/^https?:\/\//i.test(x)&&toURL(x)).slice(-50):[];
           const pos=Math.max(-1,Math.min(history.length-1,Number(old.pos)||0));
           webTabs[id]={url:history[pos]||"",history,pos};tabs.push(id);
         }
@@ -330,7 +332,7 @@
   const reload=tool("Reload current tab","↻",()=>{
     if(!isWeb(active)){window.location.reload();return;}
     const frame=[...webPages.children].find(x=>x.dataset.id===active)?.querySelector("iframe");
-    if(frame&&webTabs[active]?.url)frame.src=webTabs[active].url;
+    if(frame?.dataset.url)frame.src=frame.dataset.url;
   });
   const home=tool("Discard home","⌂",()=>activate("discard"));
   const addressWrap=document.createElement("div");addressWrap.className="db-address-wrap";
@@ -409,7 +411,7 @@
   const modeRefresh=()=>{
     modeButton.textContent=webEnabled?"Lock Website Mode":"Unlock Website Mode";
     modeMessage.textContent=webEnabled
-      ?"Website Mode enabled. Open website tabs with +. Some websites cannot be embedded."
+      ?"Website Mode enabled. Use + to open a website tab."
       :"Enter the Website Mode password to unlock website tabs.";
     modeInput.hidden=webEnabled;
   };
@@ -426,7 +428,9 @@
     webEnabled=true;modeInput.value="";
     modeRefresh();render();
     settingsPanel.hidden=true;
-    newWebTab();
+    const savedTab=tabs.find(isWeb);
+    if(savedTab)activate(savedTab);else newWebTab();
+    location.focus();location.select();
   });
   modeInput.onkeydown=e=>{if(e.key==="Enter")modeButton.click()};
   settingsPanel.append(settingsTitle,themeLabel,fullscreen,modeLabel,modeInput,modeButton,modeMessage);
@@ -435,8 +439,9 @@
   document.addEventListener("pointerdown",event=>{
     if(!settingsPanel.hidden&&!settingsPanel.contains(event.target)&&event.target!==more)settingsPanel.hidden=true;
   });
+  location.addEventListener("blur",updateLocation);
   location.addEventListener("keydown",event=>{
-    if(event.key==="Escape"){location.blur();render();}
+    if(event.key==="Escape"){location.blur();return;}
     if(event.key!=="Enter")return;
     event.preventDefault();
     const value=location.value.trim().toLowerCase();
@@ -445,8 +450,13 @@
     else if(value==="games"||value==="discard://games")openHub();
     else if(match&&tabs.includes(match[0]))activate(match[0]);
     else if(match)document.getElementById(match[3])?.click();
-    else if(webEnabled){if(isWeb(active))navigateWeb(active,location.value);else newWebTab(location.value);}
-    else{settingsPanel.hidden=false;modeMessage.textContent="Unlock Website Mode to open websites.";modeInput.focus();}
+    else if(!value)return;
+    else if(webEnabled){
+      const url=toURL(location.value);
+      if(!url){location.select();return;}
+      if(isWeb(active))navigateWeb(active,url);else newWebTab(url);
+      if(isSearch(new URL(url)))window.open(url,"_blank","noopener,noreferrer");
+    }else{settingsPanel.hidden=false;modeMessage.textContent="Unlock Website Mode to open websites.";modeInput.focus();}
     location.blur();
   });
   addressWrap.append(lock,location);
@@ -474,16 +484,22 @@
       if(!page){
         page=document.createElement("section");page.dataset.id=id;
         const empty=document.createElement("div");empty.className="db-web-empty";empty.textContent="Search or enter a website above";
-        const note=document.createElement("div");note.className="db-web-notice";note.textContent="Some websites do not allow embedding. This is not a proxy.";
-        const link=document.createElement("a");link.textContent="Open externally";link.target="_blank";link.rel="noopener noreferrer";note.append(link);
+        const note=document.createElement("div");note.className="db-web-notice";
+        const link=document.createElement("a");link.textContent="Open in browser";link.target="_blank";link.rel="noopener noreferrer";note.append(link);
         const iframe=document.createElement("iframe");iframe.title="Website";iframe.referrerPolicy="strict-origin-when-cross-origin";
         page.append(empty,note,iframe);webPages.append(page);
       }
       page.hidden=id!==active||!webEnabled;
       const iframe=page.querySelector("iframe"),empty=page.querySelector(".db-web-empty"),note=page.querySelector(".db-web-notice");
-      empty.hidden=!!w.url;note.hidden=!w.url;iframe.hidden=!w.url;
-      if(webEnabled&&w.url){note.querySelector("a").href=w.url;if(iframe.dataset.url!==w.url){iframe.src=w.url;iframe.dataset.url=w.url;}}
-      else if(!webEnabled){iframe.removeAttribute("src");delete iframe.dataset.url;}
+      const search=!!w.url&&isSearch(new URL(w.url));
+      empty.hidden=!!w.url&&!search;
+      empty.textContent=search?"Your search opens in a browser tab. Use Open in browser to reopen it.":"Search or enter a website above";
+      note.hidden=!w.url;
+      iframe.hidden=!w.url||search;
+      if(webEnabled&&w.url)note.querySelector("a").href=w.url;
+      if(webEnabled&&w.url&&!search){
+        if(iframe.dataset.url!==w.url&&(id===active||iframe.dataset.url)){iframe.src=w.url;iframe.dataset.url=w.url;}
+      }else if(iframe.dataset.url){iframe.removeAttribute("src");delete iframe.dataset.url;}
     }
     webPages.hidden=!webEnabled||!isWeb(active)||bar.hidden;
   }
@@ -495,6 +511,7 @@
     hidePreview();
     strip.replaceChildren();
     for (const id of tabs) {
+      if(isWeb(id)&&!webEnabled)continue;
       const data = byId[id], tab = document.createElement("button");
       tab.type="button";tab.className="db-tab";tab.setAttribute("role","tab");
       tab.setAttribute("aria-selected",String(id===active));
@@ -540,7 +557,7 @@
     }
   }
   function activate(id) {
-    if (id!=="discard"&&!tabs.includes(id)) return;
+    if ((id!=="discard"&&!tabs.includes(id))||(isWeb(id)&&!webEnabled)) return;
     hidePreview();
     active=id;
     saveWorkspace();
@@ -580,7 +597,10 @@
     if(isWeb(id))delete webTabs[id];else root(id)?.classList.add("db-away");
     saveWorkspace();
     document.getElementById("gamesHub")?.classList.add("hidden");
-    if(active===id)activate(tabs[i]||tabs[i-1]||"discard");
+    if(active===id){
+      const next=tabs[i]||tabs[i-1]||"discard";
+      activate(isWeb(next)&&!webEnabled?"discard":next);
+    }
     else render();
   }
   for(const game of games) {
@@ -616,8 +636,9 @@
       e.preventDefault();closeTab(active);
     } else if((e.ctrlKey||e.metaKey)&&e.key==="Tab"){
       e.preventDefault();
-      const i=tabs.indexOf(active);
-      activate(tabs[(i+(e.shiftKey?-1:1)+tabs.length)%tabs.length]);
+      const openTabs=webEnabled?tabs:tabs.filter(id=>!isWeb(id));
+      const i=openTabs.indexOf(active);
+      activate(openTabs[(i+(e.shiftKey?-1:1)+openTabs.length)%openTabs.length]);
     } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="t"&&webEnabled){
       e.preventDefault();newWebTab();
     } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="l"){
