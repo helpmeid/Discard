@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.7.7";
+const APP_VERSION = "5.7.8";
 const UPDATE_LOG = [
+  { version: "5.7.8", notes: ["Improved Chromebook HTML loader and update installation: verified release manifest fallback, remembered installed snapshot, limited concurrent downloads, per-file retry, installation progress and protection against loading an older cached version."] },
   { version: "5.7.7", notes: ["Apex Collision 1.4: four independently simulated tires, wheel inertia and slip, drivetrain torque, weight transfer, damped suspension, improved steering and braking, physical car-to-car impulses, independent wheel animation, and updated multiplayer vehicle state."] },
   { version: "5.7.6", notes: ["Iron Oath: articulated collision capsules, weapon and shield impulses, improved player separation, manual turning and directional keyboard controls. Updates now install from a verified GitHub commit rather than waiting for a website refresh."] },
   { version: "5.7.5", notes: ["Iron Oath: contact-based cuts, piercing and blunt impacts, critical hits, persistent wounds, progressive blood loss and collapse. Added saved active gameplay counters for Iron Oath and Apex Collision in Games."] },
