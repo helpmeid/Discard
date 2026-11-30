@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.6.2";
+const APP_VERSION = "5.6.3";
 const UPDATE_LOG = [
+  { version: "5.6.3", notes: ["Apex Collision: corrected steering, richer Ultra collision effects and persistent road debris, detailed car models with a retry button, and live cockpit mirrors that scale with graphics quality."] },
   { version: "5.6.2", notes: ["Apex Collision: live FPS counter and frame limiter, adaptive render resolution, optimized track lookup and AI, localized GLB mesh crumpling and scuffs, bent wheels and dimmed damaged lights, and a redesigned first-person cockpit with gauges and an Ultra rearview mirror."] },
   { version: "5.6.1", notes: ["Apex Collision: V or C cycles camera views; all eight cars now use detailed GLB models, including the original four slots, with animated wheels, paint customization and model-loading fallbacks."] },
   { version: "5.6.0", notes: ["Apex Collision garage overhaul: interactive 3D car previews, eight cars, optional CC0 GLB models, money and purchases, custom builds, friend-race destruction and custom-car rules, five cameras including 3D cockpit, and analog touch steering."] },

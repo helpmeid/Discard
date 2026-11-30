@@ -57,7 +57,7 @@
             if(actual!==release.version)throw Error("Downloaded version mismatch");
             scripts.forEach((match,index)=>{page=page.replace(match[0],()=>"<script>"+inline(sources[index])+"<"+"/script>");});
             // Keep asset paths stable; future update checks must use main, not the pinned snapshot.
-            html=page.replace("<head>",'<head><base href="'+root+'main/">');
+            html=page.replace("<head>",'<head><base href="'+root+'main/" data-discard-ref="'+release.ref+'">');
             try{localStorage.setItem(cacheKey,html);}catch{}
             break;
           }catch(e){lastError=e;}
