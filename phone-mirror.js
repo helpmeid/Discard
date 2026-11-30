@@ -18,7 +18,7 @@
     style.textContent=".pm-overlay{position:fixed;inset:0;z-index:2147483000;background:#090e19e8;display:grid;place-items:center;padding:12px;box-sizing:border-box;font:15px system-ui;color:#f0f5ff}.pm-overlay[hidden],.pm-overlay [hidden]{display:none!important}.pm-card{width:min(760px,100%);max-height:94vh;max-height:94dvh;overflow:auto;box-sizing:border-box;background:#172233;border:1px solid #354763;border-radius:20px;padding:20px;box-shadow:0 16px 60px #0008}.pm-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0}.pm-card h2{margin:0;font-size:23px;color:#fff}.pm-card p{color:#c1cce0;line-height:1.45;margin:10px 0}.pm-card button,.pm-card input,.pm-card select{font:inherit;padding:11px 14px;border:1px solid #4a6384;border-radius:10px;background:#24364d;color:#fff;min-height:42px;box-sizing:border-box}.pm-card button{cursor:pointer}.pm-card button:disabled{opacity:.45;cursor:not-allowed}.pm-card .pm-primary{background:#386bd1;border-color:#6694ed;font-weight:700}.pm-card input{width:140px;text-transform:uppercase;letter-spacing:3px}.pm-card a{color:#a4ceff;overflow-wrap:anywhere}.pm-card video{width:100%;max-height:56vh;background:#080b12;object-fit:contain;border-radius:12px}.pm-card video:fullscreen{max-height:none;height:100%;width:100%;border-radius:0}.pm-code{font-size:26px;letter-spacing:4px;font-weight:800;color:#90e8e0}.pm-status{padding:10px;border-radius:9px;background:#0d1726;overflow-wrap:anywhere}";
     document.head.append(style);
     panel=document.createElement("div");panel.className="pm-overlay";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Phone Mirroring");
-    panel.innerHTML='<div class="pm-card"><div class="pm-row" style="justify-content:space-between"><h2>📱 Phone Mirroring</h2><button data-pm="close" type="button">Close</button></div><p>Live, view-only screen sharing. Both devices must approve pairing. No recording or screen storage.</p><div class="pm-row"><button class="pm-primary" data-pm="receive" type="button">Watch on Chromebook</button><button data-pm="send" type="button">Share from phone</button></div><div data-pm="viewer" hidden><p>Enter this code on your phone:</p><div class="pm-code" data-pm="code">—</div><p><a data-pm="url" target="_blank" rel="noopener noreferrer">Open phone sharing page</a></p><button data-pm="copy" type="button">Copy phone link</button></div><div data-pm="sender" hidden><label>Chromebook code <input data-pm="input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label><button data-pm="pair" type="button">Pair</button><div class="pm-row"><label>Quality <select data-pm="quality"><option value="480">480p / 24 FPS</option><option value="720" selected>720p / 30 FPS</option><option value="1080">1080p / 60 FPS</option></select></label><label><input data-pm="audio" type="checkbox" style="width:auto;min-height:0"> Share audio if supported</label><button class="pm-primary" data-pm="start" type="button" disabled>Share Screen</button></div><p>Screen sharing requires browser support and permission. On iPhone use Safari on iOS 27 or later; Android browser support varies. Some apps or switching apps may interrupt capture.</p></div><div data-pm="verify" hidden><p>Check that this verification PIN matches the one on your other device:</p><div class="pm-code" data-pm="pin"></div><button class="pm-primary" data-pm="accept" type="button" hidden>PIN matches — approve</button></div><p class="pm-status" data-pm="status" role="status" aria-live="polite">Choose whether to watch or share.</p><video data-pm="video" playsinline autoplay muted hidden></video><div class="pm-row"><button data-pm="full" type="button" hidden>Fullscreen</button><button data-pm="sound" type="button" hidden>Unmute audio</button><button data-pm="stop" type="button" hidden>Disconnect / stop sharing</button></div></div>';
+    panel.innerHTML='<div class="pm-card"><div class="pm-row" style="justify-content:space-between"><h2>📱 Phone Mirroring</h2><button data-pm="close" type="button">Close</button></div><p>Live, view-only screen sharing. Both devices must approve pairing. No recording or screen storage.</p><div class="pm-row"><button class="pm-primary" data-pm="receive" type="button">Watch on Chromebook</button><button data-pm="send" type="button">Share from phone</button></div><div data-pm="viewer" hidden><p>Enter this code in the native Discard Mirror app or on the phone sharing page:</p><div class="pm-code" data-pm="code">—</div><p><a data-pm="url" target="_blank" rel="noopener noreferrer">Open phone sharing page</a></p><button data-pm="copy" type="button">Copy phone link</button><p><a href="https://github.com/helpmeid/Discard/tree/main/ios-mirror" target="_blank" rel="noopener noreferrer">Native iPhone app — experimental build and installation information</a></p></div><div data-pm="sender" hidden><label>Chromebook code <input data-pm="input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label><button data-pm="pair" type="button">Pair</button><div class="pm-row"><label>Quality <select data-pm="quality"><option value="480">480p / 24 FPS</option><option value="720" selected>720p / 30 FPS</option><option value="1080">1080p / 60 FPS</option></select></label><label><input data-pm="audio" type="checkbox" style="width:auto;min-height:0"> Share audio if supported</label><button class="pm-primary" data-pm="start" type="button" disabled>Share Screen</button></div><p>Screen sharing requires browser support and permission. On iPhone use Safari on iOS 27 or later; Android browser support varies. Some apps or switching apps may interrupt capture.</p></div><div data-pm="verify" hidden><p>Check that this verification PIN matches the one on your other device:</p><div class="pm-code" data-pm="pin"></div><button class="pm-primary" data-pm="accept" type="button" hidden>PIN matches — approve</button></div><p class="pm-status" data-pm="status" role="status" aria-live="polite">Choose whether to watch or share.</p><video data-pm="video" playsinline autoplay muted hidden></video><div class="pm-row"><button data-pm="full" type="button" hidden>Fullscreen</button><button data-pm="sound" type="button" hidden>Unmute audio</button><button data-pm="stop" type="button" hidden>Disconnect / stop sharing</button></div></div>';
     document.body.append(panel);
     const on=(id,fn)=>el(id).addEventListener("click",fn);
     on("receive",receive);on("send",()=>choose("send"));on("pair",pair);on("accept",accept);on("start",start);
@@ -65,7 +65,7 @@
     timer(e,"Could not open a receiver. Try again.");
     p.on("open",()=>{if(epoch!==e)return;clearTimeout(timeout);el("code").textContent=room;el("url").href=hostUrl+"#"+room;el("copy").disabled=false;status("Waiting for your phone to pair.");});
     p.on("connection",c=>{
-      if(epoch!==e||link||c.metadata?.kind!=="discard-mirror-v1"){c.close();return;}
+      if(epoch!==e||link||call||c.metadata?.kind!=="discard-mirror-v1"){c.close();return;}
       link=c;watchLink(c,e);
       c.on("data",m=>{
         if(epoch!==e||link!==c||approved||session||m?.type!=="hello"||!/^[0-9]{6}$/.test(m.pin)||!/^[a-f0-9]{32}$/.test(m.token))return;
@@ -74,12 +74,18 @@
       timer(e,"Phone did not complete pairing. Start again.");
     });
     p.on("call",c=>{
-      if(epoch!==e||!approved||!link?.open||c.peer!==link.peer||c.metadata?.token!==session||call){c.close();return;}
-      call=c;watchCall(c,e);c.on("stream",stream=>{
+      if(epoch!==e||call){c.close();return;}
+      if(c.metadata?.kind==="discard-native-v1"&&!link&&!session&&/^[0-9]{6}$/.test(c.metadata.pin)){
+        call=c;pin=c.metadata.pin;el("pin").textContent=pin;el("verify").hidden=false;el("accept").hidden=false;watchCall(c,e);status("Native iPhone app requests pairing. Compare the PIN before approving.");timer(e,"Pairing expired. Start again.",60000);return;
+      }
+      if(!approved||!link?.open||c.peer!==link.peer||c.metadata?.token!==session){c.close();return;}
+      call=c;watchCall(c,e);answerIncoming(c,e);
+    });
+  }
+  function answerIncoming(c,e){c.on("stream",stream=>{
         if(epoch!==e||call!==c)return;clearTimeout(timeout);const v=el("video");v.srcObject=stream;v.hidden=false;el("full").hidden=false;el("sound").hidden=!stream.getAudioTracks().length;el("verify").hidden=true;v.play().catch(()=>{v.controls=true;});status("Live — phone screen connected.");
       });try{c.answer();}catch{reset("Unable to receive the stream. Pair again.");}
-      timer(e,"No video received. Check the connection and pair again.");
-    });
+      timer(e,"No video received. Check the connection and pair again.",120000);
   }
   function watchLink(c,e){
     c.on("close",()=>{if(epoch===e&&link===c)reset("Other device disconnected. Pair again.");});
@@ -90,6 +96,7 @@
     c.on("error",()=>{if(epoch===e&&call===c)reset("Screen stream failed. Try again.");});
   }
   function accept(){
+    if(role==="receive"&&call?.metadata?.kind==="discard-native-v1"&&!approved){approved=true;el("accept").hidden=true;status("Approved. Start full-display capture in the iPhone app.");answerIncoming(call,epoch);return;}
     if(role!=="receive"||!link?.open||!session||approved)return;
     approved=true;el("accept").hidden=true;
     try{link.send({type:"approved",token:session});}catch{reset("Approval failed. Pair again.");return;}

@@ -1,0 +1,36 @@
+name: Build Discard Mirror (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios-mirror/**', '.github/workflows/ios-mirror.yml']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        working-directory: ios-mirror
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+      - name: Compile unsigned device app
+        working-directory: ios-mirror
+        run: |
+          set -o pipefail
+          xcodebuild -project DiscardMirror.xcodeproj -scheme DiscardMirror -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned IPA
+        working-directory: ios-mirror
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/DiscardMirror.app Payload/
+          zip -qr DiscardMirror-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiscardMirror-unsigned
+          path: ios-mirror/DiscardMirror-unsigned.ipa
+          if-no-files-found: error
