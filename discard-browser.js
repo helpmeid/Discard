@@ -65,7 +65,7 @@
   #discardBrowser .db-unread[data-show="true"]{display:block}
   #discardBrowser .db-tab[data-has-unread="true"]{font-weight:700}
   #discardBrowser .db-close{border:0;background:transparent;color:inherit;border-radius:5px;width:22px;height:22px;flex:none;font-size:17px;line-height:1}
-  #discardBrowser .db-close:hover{background:#9eb1c54d}
+  #discardBrowser .db-tab-select{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:inherit;overflow:hidden;text-align:left;touch-action:manipulation} #discardBrowser .db-tab .db-close{flex:0 0 30px;position:relative;z-index:1;touch-action:manipulation} #discardBrowser .db-tab{gap:3px} #discardBrowser .db-tab-select .db-title{pointer-events:none} #discardBrowser .db-close:hover{background:#9eb1c54d}
   #discardBrowser .db-new{height:29px;width:29px;align-self:center;margin-bottom:2px;border:0;border-radius:7px;background:transparent;color:#405570;font-size:22px}
   #discardBrowser .db-new:hover{background:#c4d3e6}
   #discardBrowser .db-window-title{margin-left:auto;align-self:center;font-size:11px;color:#62758a;padding:0 4px;white-space:nowrap}
@@ -363,38 +363,39 @@
     const oldScroll=strip.scrollLeft;
     strip.replaceChildren();
     for (const id of tabs) {
-      const data = byId[id], tab = document.createElement("button");
-      tab.type="button";tab.className="db-tab";tab.setAttribute("role","tab");
+      const data = byId[id], tab = document.createElement("div");
+      tab.className="db-tab";tab.setAttribute("role","presentation");
+      const select=document.createElement("button");select.type="button";select.className="db-tab-select";select.setAttribute("role","tab");select.setAttribute("aria-selected",String(id===active));
       tab.setAttribute("aria-selected",String(id===active));
       tab.title=data?data[1]:"Discard — your chats";
       const icon=document.createElement("span");icon.className="db-tab-icon";
       if(data)icon.textContent=data[2];else{const favicon=document.createElement("img");favicon.src="discard-icon.png";favicon.alt="";icon.append(favicon);}
       const name=document.createElement("span");name.className="db-title";name.textContent=data?data[1]:"Discard";
-      tab.append(icon,name);
+      select.append(icon,name);tab.append(select);
       if(id==="discard"){
         const badge=document.createElement("span");badge.className="db-unread";
         badge.dataset.show=String(unreadCount>0&&active!=="discard");
         badge.textContent=unreadCount>99?"99+":String(unreadCount);
         badge.setAttribute("aria-label",unreadCount+" unread messages");
         tab.dataset.hasUnread=String(unreadCount>0&&active!=="discard");
-        tab.append(badge);
+        select.append(badge);
       }
       tab.addEventListener("mouseenter",()=>showPreview(id,tab));
       tab.addEventListener("mouseleave",hidePreview);
-      tab.addEventListener("focus",()=>showPreview(id,tab));
-      tab.addEventListener("blur",hidePreview);
-      tab.addEventListener("click",()=>activate(id));
+      select.addEventListener("focus",()=>showPreview(id,tab));
+      select.addEventListener("blur",hidePreview);
+      select.addEventListener("click",()=>activate(id));
       if (id!=="discard") {
         const close=document.createElement("button");
         close.type="button";close.className="db-close";close.textContent="×";close.title="Close "+(data?.[1]||"Game");
         close.setAttribute("aria-label","Close "+(data?.[1]||"Game")+" tab");
-        close.addEventListener("click",e=>{e.stopPropagation();closeTab(id);});
+        close.addEventListener("pointerdown",e=>e.stopPropagation());close.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();closeTab(id);});
         tab.append(close);
       }
       strip.append(tab);
     }
     strip.scrollLeft=oldScroll;
-    const selected=strip.querySelector("[aria-selected=true]");
+    const selected=strip.querySelector(".db-tab[aria-selected=true]");
     if(selected){const a=selected.getBoundingClientRect(),v=strip.getBoundingClientRect();if(a.left<v.left||a.right>v.right)selected.scrollIntoView({block:"nearest",inline:"nearest"});}
 
     for (const game of games) root(game[0])?.classList.toggle("db-away",game[0]!==active);
@@ -471,23 +472,14 @@
     const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
     if (!/back to games|close tab|return to discard/i.test(label) && !["mtdExit","mtdLeave","tetExit","bbBackGames","bbExit"].includes(btn.id)) return;
     queueMicrotask(() => {
-      if (tabs.includes(id)) closeTab(id);
+      if (tabs.includes(id)) activate("discard");
       document.getElementById("gamesHub")?.classList.add("hidden");
     });
   }, true);
-  // Native game exits can also hide their roots without a button click.
-  const afterNativeExit = id => {
-    queueMicrotask(() => {
-      if (!visible(root(id)) && tabs.includes(id)) closeTab(id);
-      document.getElementById("gamesHub")?.classList.add("hidden");
-    });
-  };
   document.addEventListener("keydown",e=>{
     if(!visible(document.getElementById("chatView")))return;
     if(isTypingTarget(e.target))return;
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="w" && active!=="discard"){
-      e.preventDefault();closeTab(active);
-    } else if((e.ctrlKey||e.metaKey)&&e.key==="Tab"){
+    if((e.ctrlKey||e.metaKey)&&e.key==="Tab"){
       e.preventDefault();
       const openTabs=tabs;
       const i=openTabs.indexOf(active);
@@ -515,15 +507,6 @@
   },true);
   const chat=document.getElementById("chatView");
   if(chat)new MutationObserver(render).observe(chat,{attributes:true,attributeFilter:["class"]});
-  for(const game of games){
-    const el=root(game[0]);
-    if(!el)continue;
-    new MutationObserver(()=>{
-      if(game[0]===active && !visible(el) && !el.classList.contains("db-away")){
-        afterNativeExit(game[0]);
-      }
-    }).observe(el,{attributes:true,attributeFilter:["class","hidden","style"]});
-  }
   // A chat invite can open a game without clicking the Games hub.
   window.discardBrowserTabs={open:openGame,activate,close:closeTab,activeTab:()=>active};
   render();
