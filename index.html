@@ -970,7 +970,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=5.7.0"></script>
+  <script src="app.js?v=5.7.1"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -994,42 +994,51 @@
  const status=document.createElement("div");status.style.cssText="flex:1;display:grid;place-content:center;text-align:center;padding:24px;color:#eef5ff;background:#10151c;font:15px system-ui;gap:12px";status.setAttribute("role","status");
  const message=document.createElement("div"),retry=document.createElement("button");retry.type="button";retry.textContent="Retry loading game";retry.style.cssText="padding:12px;border:1px solid #60788d;border-radius:8px;background:#233544;color:white;cursor:pointer";status.append(message,retry);frame.before(status);frame.style.display="none";
  let generation=0,loading=false,loaded=false,controller=null;
- function msg(s){try{frame.contentWindow.postMessage(s,self.origin==="null"?"*":self.origin)}catch{}}
+ function msg(s){try{frame.contentWindow.postMessage(s,frame.hasAttribute("src")?"https://helpmeid.github.io":self.origin==="null"?"*":self.origin)}catch{}}
  function showStatus(t,canRetry){message.textContent=t;retry.hidden=!canRetry;status.style.display="grid";frame.style.display="none";}
  async function load(){
    if(loaded||loading)return;
    loading=true;const run=++generation;const ctrl=new AbortController();controller=ctrl;const signal=ctrl.signal;
    showStatus("Loading Apex Collision…",false);
    try{
-     const relative=new URL("apex-racing.html",document.baseURI);
      const ref=document.querySelector("base[data-discard-ref]")?.dataset.discardRef;
-     const raw=new URL("https://raw.githubusercontent.com/helpmeid/Discard/main/apex-racing.html");
-     const pinned=/^[a-f0-9]{40}$/.test(ref)?new URL(raw.href.replace("/main/","/"+ref+"/")):null;
-     const sources=[pinned,relative,raw].filter(Boolean).filter((url,i,all)=>["https:","http:"].includes(url.protocol)&&all.findIndex(a=>a.href===url.href)===i);
-     let html=null;
-     for(const url of sources){
-       const request=new AbortController();
-       const cancel=()=>request.abort();
-       if(signal.aborted)throw Error("Game load cancelled");
-       signal.addEventListener("abort",cancel,{once:true});
-       const timer=setTimeout(cancel,7000);
-       try{if(url!==pinned)url.searchParams.set("v","1.3.0-"+Date.now());const res=await fetch(url.href,{cache:url===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});if(!res.ok)continue;const t=await res.text();if(/<title>Apex Collision<\/title>/i.test(t)&&t.includes('<meta name="apex-build" content="1.3.0">')){html=t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');break;}}catch(e){if(signal.aborted)throw e;}finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
-     }
-     if(!html)throw Error("Game source unavailable");
-     if(run!==generation)return;
-     frame.srcdoc=html;loaded=true;status.style.display="none";frame.style.display="block";
-   }catch(e){if(run===generation)showStatus("Couldn't load Apex Collision. Check your internet connection and try again.",true);}
+     const raw="https://raw.githubusercontent.com/helpmeid/Discard/";
+     const hosted="https://helpmeid.github.io/Discard/apex-racing.html";
+     const pinned=/^[a-f0-9]{40}$/.test(ref)?raw+ref+"/apex-racing.html":null;
+     const relative=new URL("apex-racing.html",document.baseURI);
+     const sources=[pinned,relative.href,raw+"main/apex-racing.html",hosted].filter(Boolean).filter((v,i,all)=>/^https?:/.test(v)&&all.indexOf(v)===i);
+     const attempts=sources.map(async value=>{
+       const url=new URL(value),request=new AbortController();
+       const cancel=()=>request.abort();signal.addEventListener("abort",cancel,{once:true});
+       if(signal.aborted)request.abort();
+       const timer=setTimeout(cancel,22000);
+       try{
+         if(value!==pinned)url.searchParams.set("v","1.3.0-"+Date.now());
+         const res=await fetch(url.href,{cache:value===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});
+         if(!res.ok)throw Error("HTTP "+res.status);
+         const t=await res.text();
+         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build"')||!t.includes('id="stage"'))throw Error("Invalid game file");
+         return t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');
+       }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
+     });
+     let html=null;try{html=await Promise.any(attempts)}catch{}
+     if(run!==generation||signal.aborted)return;
+     if(html){frame.srcdoc=html;loaded=true;status.style.display="none";frame.style.display="block";return;}
+     // GitHub Pages can render the game directly even when cross-origin fetch fails.
+     frame.removeAttribute("srcdoc");frame.src=hosted+"?v=1.3.0";loaded=true;
+     frame.style.display="block";status.style.display="block";message.textContent="Using direct game loading. If the frame is blank, retry.";retry.hidden=false;
+   }catch(e){if(run===generation)showStatus("Couldn't load Apex Collision: "+(e?.message||"network error")+". Retry.",true);}
    finally{if(run===generation){loading=false;controller=null;}}
  }
- retry.addEventListener("click",load);
+ retry.addEventListener("click",()=>{loaded=false;frame.removeAttribute("src");load();});
  window.openApexRacing=function(){document.getElementById("gamesHub").classList.add("hidden");root.classList.remove("hidden");window.discardBrowserTabs?.open("racing");load();};
  window.closeApexRacing=function(){generation++;controller?.abort();controller=null;loading=false;loaded=false;msg("apex:close");root.classList.add("hidden");frame.removeAttribute("srcdoc");frame.removeAttribute("src");showStatus("Loading Apex Collision…",false);};
  document.getElementById("hubPlayRacing").addEventListener("click",window.openApexRacing);
- document.getElementById("apexExit").addEventListener("click",window.closeApexRacing);
+ document.getElementById("apexExit").addEventListener("click",()=>window.discardBrowserTabs?.activate("discard"));
  new MutationObserver(()=>{if(root.classList.contains("db-away")||root.classList.contains("hidden"))msg("apex:hide")}).observe(root,{attributes:true,attributeFilter:["class"]});
 })();</script>
 
-  <script src="discard-browser.js?v=5.7.0"></script>
+  <script src="discard-browser.js?v=5.7.1"></script>
   <script src="update-check.js?v=1.1.0"></script>
   <script src="mobile.js?v=5.6.9"></script>
 </body>
