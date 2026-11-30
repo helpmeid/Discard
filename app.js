@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.8.5";
+const APP_VERSION = "5.8.6";
 const UPDATE_LOG = [
+  { version: "5.8.6", notes: ["Added Rumble Rooftops: original 3D physics party brawler, articulated fighters, grabbing, punching, lifting, throwing, three arenas, bots and 2–6 player friend rooms."] },
   { version: "5.8.5", notes: ["Removed screen mirroring and the experimental iPhone companion app."] },
   { version: "5.8.3", notes: ["Apex Collision playtime now displays hours and minutes only. Removed Iron Oath from Games and saved game tabs."] },
   { version: "5.8.2", notes: ["Apex: improved drift initiation, progressive rear grip, countersteering, recovery and wheel surface sampling. Iron Oath: smoother physical attack transitions, held finishing stances, adjustable move timing and improved stepping. Both games require matching multiplayer versions."] },
