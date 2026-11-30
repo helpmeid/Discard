@@ -14,7 +14,7 @@
   const rawBase="https://raw.githubusercontent.com/helpmeid/Discard/";
   const localLoader=location.protocol==="file:"||document.baseURI.startsWith(rawBase);
   let releaseRef=null,lastIndexCheck=0,lastApiCheck=0;
-  let prepared=null,available=null, deferredVersion=null, deferredUntil=0, pending=false, lastCheck=0, controller=null, refreshing=false;
+  let prepared=null,available=null,published=null, deferredVersion=null, deferredUntil=0, pending=false, lastCheck=0, controller=null, refreshing=false;
   try{
     const saved=JSON.parse(sessionStorage.getItem("discard-update-snooze")||"null");
     if(saved&&newer(saved.version,current)&&Number.isFinite(saved.until)){deferredVersion=saved.version;deferredUntil=saved.until;}
@@ -37,7 +37,7 @@
     if(!available||!newer(available,current))return;
     if(!force&&deferredVersion===available&&Date.now()<deferredUntil)return;
     if(!force&&!notice.hidden)return;
-    desc.textContent="Version "+available+" is available (you're on "+current+"). All startup files verified. Install the update. Your current call or game may be interrupted.";
+    desc.textContent="Version "+available+" is available (you’re on "+current+"). "+(prepared?.ref===published?.ref?"Ready to install.":"Install to download and verify the update.")+" Your current call or game may be interrupted.";
     notice.hidden=false;
   }
   later.addEventListener("click",()=>{
@@ -49,8 +49,8 @@
   const validRef=r=>typeof r==="string"&&/^[a-f0-9]{40}$/.test(r);
   async function prepare(m){
     if(!validRef(m.ref)||!versionParts(m.version))throw Error("Invalid published release");
-    const base=rawBase+m.ref+"/",abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),55000);
-    const fetchText=async path=>{const response=await fetch(base+path,{cache:"default",credentials:"omit",signal:abort.signal});if(!response.ok)throw Error(path+": HTTP "+response.status);const value=await response.text();if(!value.trim())throw Error(path+" is empty");return value;};
+    const base=rawBase+m.ref+"/",abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),90000);
+    const fetchText=async path=>{let error;for(let attempt=0;attempt<2&&!abort.signal.aborted;attempt++){try{const response=await fetch(base+path,{cache:attempt?"reload":"default",credentials:"omit",signal:abort.signal});if(!response.ok)throw Error(path+": HTTP "+response.status);const value=await response.text();if(!value.trim())throw Error(path+" is empty");return value;}catch(e){error=e;}}throw error||Error(path+": download cancelled");};
     try{
       let page=await fetchText("index.html");
       const version=page.match(/<script src="app\.js\?v=(\d+\.\d+\.\d+)"><\/script>/)?.[1];
@@ -68,15 +68,19 @@
       return {version,ref:m.ref,page:page.replace("<head>",'<head><base href="'+base+'" data-discard-ref="'+m.ref+'">')};
     }finally{clearTimeout(deadline);abort.abort();}
   }
-  refresh.addEventListener("click",()=>{
-    if(refreshing||!prepared||prepared.version!==available)return;
+  refresh.addEventListener("click",async()=>{
+    if(refreshing||!published||published.version!==available)return;
     refreshing=true;refresh.disabled=later.disabled=true;
-    desc.textContent="Installing Discard "+available+"…";
-    const {version,ref,page}=prepared;
-    try{sessionStorage.removeItem("discard-update-snooze");sessionStorage.setItem("discard-loader-release-ref",ref);}catch{}
-    try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-prepared-release",JSON.stringify({version,ref}));}catch{}
-    if(localLoader){location.reload();return;}
-    const url=new URL("discard-loader.html",location.href);url.searchParams.set("release",version);location.replace(url.href);
+    desc.textContent="Downloading and verifying Discard "+available+"…";
+    try{
+      if(prepared?.ref!==published.ref)prepared=await prepare(published);
+      const {version,ref,page}=prepared;
+      try{sessionStorage.removeItem("discard-update-snooze");sessionStorage.setItem("discard-loader-release-ref",ref);}catch{}
+      try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-prepared-release",JSON.stringify({version,ref}));}catch{}
+      desc.textContent="Installing Discard "+version+"…";
+      if(localLoader){location.reload();return;}
+      const url=new URL("discard-loader.html",location.href);url.searchParams.set("release",version);location.replace(url.href);
+    }catch(e){desc.textContent="Update "+available+" could not download: "+(e.message||"network error")+". Retry installation.";status.textContent=desc.textContent;refreshing=false;refresh.disabled=later.disabled=false;}
   });
   async function check(force=false){
     if(refreshing||pending||(!force&&document.hidden))return;
@@ -91,14 +95,10 @@
       const m=await res.json();clearTimeout(timeout);
       if(!validRef(m.ref)||!versionParts(m.version))throw Error("Invalid manifest");
       if(!newer(m.version,current)){if(force)status.textContent="You're up to date ("+current+").";return;}
-      if(prepared?.ref!==m.ref){
-        status.textContent="Verifying Discard "+m.version+"…";
-        prepared=await prepare(m);
-      }
-      available=prepared.version;releaseRef=prepared.ref;
-      status.textContent="Version "+available+" is verified and ready.";
+      published=m;available=m.version;releaseRef=m.ref;
+      status.textContent="Version "+available+" is available. Install to download and verify.";
       show(force);
-    }catch(e){if(force)status.textContent="Update not ready: "+(e.message||"network error")+". Try again."; }
+    }catch(e){status.textContent="Update check failed: "+(e.message||"network error")+". Try again."; }
     finally{clearTimeout(timeout);pending=false;manual.disabled=false;}
   }
   manual.addEventListener("click",()=>check(true));
