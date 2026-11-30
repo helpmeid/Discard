@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.6.4";
+const APP_VERSION = "5.6.5";
 const UPDATE_LOG = [
+  { version: "5.6.5", notes: ["Apex Collision: Alpine Pass, Harbor Run, and Pine Ridge, braking boards, wet and kerb grip, cockpit road feedback, and engine and tire audio."] },
   { version: "5.6.4", notes: ["Apex Collision: cars keep their paint after crashes, with directional sparks, smoother camera movement, and impact-location feedback."] },
   { version: "5.6.3", notes: ["Apex Collision: corrected steering, richer Ultra collision effects and persistent road debris, detailed car models with a retry button, and live cockpit mirrors that scale with graphics quality."] },
   { version: "5.6.2", notes: ["Apex Collision: live FPS counter and frame limiter, adaptive render resolution, optimized track lookup and AI, localized GLB mesh crumpling and scuffs, bent wheels and dimmed damaged lights, and a redesigned first-person cockpit with gauges and an Ultra rearview mirror."] },
