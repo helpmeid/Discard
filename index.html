@@ -974,7 +974,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=5.9.0"></script>
+  <script src="app.js?v=5.9.1"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1017,7 +1017,7 @@
        if(signal.aborted)request.abort();
        const timer=setTimeout(cancel,22000);
        try{
-         if(value!==pinned)url.searchParams.set("v","1.4.1-"+Date.now());
+         if(value!==pinned)url.searchParams.set("v","1.6.1-"+Date.now());
          const res=await fetch(url.href,{cache:value===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});
          if(!res.ok)throw Error("HTTP "+res.status);
          const t=await res.text();
@@ -1025,16 +1025,16 @@
          return t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');
        }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
      });
-     let html=null;try{html=await Promise.any(attempts)}catch{}
+     let html=null,errors=[];try{html=await Promise.any(attempts)}catch(e){errors=(e.errors||[e]).map(x=>String(x?.message||x));}
      if(run!==generation||signal.aborted)return;
      if(html){frame.srcdoc=html;loaded=true;status.style.display="none";frame.style.display="block";return;}
-     // GitHub Pages can render the game directly even when cross-origin fetch fails.
-     frame.removeAttribute("srcdoc");frame.src=hosted+"?v=1.6.1";loaded=true;
-     frame.style.display="block";status.style.display="block";message.textContent="Using direct game loading. If the frame is blank, retry.";retry.hidden=false;
+     // Do not navigate the iframe to a potentially stale or restricted external error page.
+     loaded=false;frame.removeAttribute("src");frame.removeAttribute("srcdoc");
+     showStatus("Apex could not load its current game file. "+(errors.some(x=>/Invalid game file/.test(x))?"The server returned a different version. Refresh Discard and retry.":"The game file could not be reached. Check your connection or permitted network access and retry."),true);
    }catch(e){if(run===generation)showStatus("Couldn't load Apex Collision: "+(e?.message||"network error")+". Retry.",true);}
    finally{if(run===generation){loading=false;controller=null;}}
  }
- retry.addEventListener("click",()=>{loaded=false;frame.removeAttribute("src");load();});
+ retry.addEventListener("click",()=>{generation++;controller?.abort();controller=null;loaded=false;loading=false;frame.removeAttribute("src");frame.removeAttribute("srcdoc");load();});
  window.openApexRacing=function(){document.getElementById("gamesHub").classList.add("hidden");root.classList.remove("hidden");window.discardBrowserTabs?.open("racing");load();};
  window.closeApexRacing=function(){generation++;controller?.abort();controller=null;loading=false;loaded=false;msg("apex:close");root.classList.add("hidden");frame.removeAttribute("srcdoc");frame.removeAttribute("src");showStatus("Loading Apex Collision…",false);};
  document.getElementById("hubPlayRacing").addEventListener("click",window.openApexRacing);
@@ -1043,7 +1043,7 @@
 })();</script>
 
   <script src="rumble.js?v=2.1.0"></script>
-  <script src="discard-browser.js?v=5.9.0"></script>
+  <script src="discard-browser.js?v=5.9.1"></script>
   <script src="update-check.js?v=1.4.3"></script>
   <script src="mobile.js?v=5.6.9"></script>
 </body>
