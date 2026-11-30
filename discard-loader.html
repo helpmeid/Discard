@@ -20,7 +20,7 @@
       const versionParts = v => /^\d+\.\d+\.\d+$/.test(v || "") ? v.split(".").map(Number) : null;
       function newer(a,b){const x=versionParts(a),y=versionParts(b);if(!x||!y)return false;for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false;}
       const read = async (url, json=false) => {
-        const u=new URL(url);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
+        const u=new URL(url);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);
         if(!/^https:\/\/raw\.githubusercontent\.com\/helpmeid\/Discard\/[a-f0-9]{40}\//.test(u.href))u.searchParams.set("update",Date.now()+"-"+Math.random().toString(36).slice(2));
         try{const response=await fetch(u.href,{cache:"no-store",mode:"cors",credentials:"omit",signal:controller.signal});if(!response.ok)throw new Error("HTTP "+response.status);return json?await response.json():await response.text();}finally{clearTimeout(timer);}
       };
@@ -30,7 +30,7 @@
       let html,offlineReason="";
       try{
         let requested=null;
-        try{requested=sessionStorage.getItem("discard-loader-release-ref");sessionStorage.removeItem("discard-loader-release-ref");}catch{}
+        try{requested=sessionStorage.getItem("discard-loader-release-ref");}catch{}
         // Query the branch head and manifest in parallel. A valid commit SHA pins
         // every file to one snapshot, avoiding CDN races between HTML and JS.
         const candidates=[];
@@ -57,7 +57,7 @@
             if(actual!==release.version)throw Error("Downloaded version mismatch");
             scripts.forEach((match,index)=>{page=page.replace(match[0],()=>"<script>"+inline(sources[index])+"<"+"/script>");});
             // Keep asset paths stable; future update checks must use main, not the pinned snapshot.
-            html=page.replace("<head>",'<head><base href="'+root+'main/" data-discard-ref="'+release.ref+'">');
+            html=page.replace("<head>",'<head><base href="'+root+release.ref+'/" data-discard-ref="'+release.ref+'">');
             try{localStorage.setItem(cacheKey,html);}catch{}
             break;
           }catch(e){lastError=e;}
