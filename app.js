@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.5.3";
+const APP_VERSION = "5.5.4";
 const UPDATE_LOG = [
+  { version: "5.5.4", notes: ["Fixed Apex Collision loading in the local HTML launcher and added a retry screen for failed game downloads."] },
   { version: "5.5.3", notes: ["Added a phone-friendly full-width chat list and conversation view, back navigation, larger touch controls, keyboard-aware layout and home screen metadata. Existing accounts can be transferred with a backup."] },
   { version: "5.5.2", notes: ["Discard checks for deployed updates every 10 seconds while open and when returning to the tab. Choose Refresh now or Later, or check manually in the update log. Refresh requests bypass cached HTML."] },
   { version: "5.5.1", notes: ["Added Apex Collision: 3D racing, three circuits, four custom cars, vehicle damage, AI opponents and online rooms."] },
