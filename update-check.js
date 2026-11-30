@@ -25,7 +25,7 @@
   const notice=document.createElement("section");
   notice.id="discardUpdateNotice";notice.hidden=true;
   notice.setAttribute("role","region");notice.setAttribute("aria-label","Discard update");
-  notice.innerHTML='<h3>A new Discard update is ready</h3><p id="duDescription" role="status" aria-live="polite"></p><div class="du-actions"><button type="button" class="du-primary" id="duRefresh">Refresh now</button><button type="button" id="duLater">Later</button></div>';
+  notice.innerHTML='<h3>A new Discard update is ready</h3><p id="duDescription" role="status" aria-live="polite"></p><div class="du-actions"><button type="button" class="du-primary" id="duRefresh">Install update</button><button type="button" id="duLater">Later</button></div>';
   document.body.append(notice);
   const desc=notice.querySelector("#duDescription"),refresh=notice.querySelector("#duRefresh"),later=notice.querySelector("#duLater");
   const status=document.createElement("span");status.style.cssText="display:block;font-size:11px;color:var(--muted,#64748b);margin-top:5px";
@@ -37,7 +37,7 @@
     if(!available||!newer(available,current))return;
     if(!force&&deferredVersion===available&&Date.now()<deferredUntil)return;
     if(!force&&!notice.hidden)return;
-    desc.textContent="Version "+available+" is available (you're on "+current+"). Refresh to install it. Your current call or game may be interrupted.";
+    desc.textContent="Version "+available+" is available (you're on "+current+"). Install directly from GitHub. Your current call or game may be interrupted.";
     notice.hidden=false;
   }
   later.addEventListener("click",()=>{
@@ -46,20 +46,31 @@
     notice.hidden=true;
     status.textContent="Update "+available+" postponed for 5 minutes.";
   });
-  refresh.addEventListener("click",()=>{
+  refresh.addEventListener("click",async()=>{
     if(refreshing||!available)return;
     refreshing=true;refresh.disabled=later.disabled=true;
-    desc.textContent="Refreshing Discard…";
+    desc.textContent="Downloading Discard "+available+"…";
     try{sessionStorage.removeItem("discard-update-snooze");}catch{}
-    // A unique document URL bypasses a stale browser/CDN copy of index.html.
-    // Keep existing query parameters and hash; the app's versioned scripts load normally.
-    if(localLoader){
-      try{if(releaseRef)sessionStorage.setItem("discard-loader-release-ref",releaseRef);}catch{}
-      location.reload();return;
+    try{
+      if(!/^[a-f0-9]{40}$/.test(releaseRef||""))throw Error("Release snapshot not yet ready");
+      const ref=releaseRef,root=rawBase+ref+"/";
+      const fetchText=async path=>{const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);try{const response=await fetch(root+path,{cache:"no-store",credentials:"omit",signal:ctrl.signal});if(!response.ok)throw Error("HTTP "+response.status+" "+path);return await response.text()}finally{clearTimeout(timer)}};
+      let page=await fetchText("index.html");
+      const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
+      const sources=await Promise.all(scripts.map(x=>fetchText(x[1].split("?")[0])));
+      const appIndex=scripts.findIndex(x=>x[1].startsWith("app.js?v="));
+      const version=appIndex<0?null:sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
+      if(!version||version!==available||!newer(version,current))throw Error("Release version mismatch");
+      for(let n=0;n<scripts.length;n++){const safe=sources[n].replace(/<\/script/gi,"<\\/script").replace(/<!--/g,"<\\!--");page=page.replace(scripts[n][0],()=>"<script>"+safe+"</"+"script>")}
+      page=page.replace("<head>",'<head><base href="'+root+'" data-discard-ref="'+ref+'">');
+      try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-loader-release-ref",ref)}catch{}
+      desc.textContent="Installing "+version+"…";
+      document.open();document.write(page);document.close();
+    }catch(e){
+      refreshing=false;refresh.disabled=later.disabled=false;
+      desc.textContent="Update "+available+" is not ready to install: "+(e?.message||"connection error")+". Retry without losing your current session.";
+      status.textContent="Still on "+current+".";
     }
-    const url=new URL(location.href);
-    url.searchParams.set("_discard_update",available+"-"+Date.now());
-    location.replace(url.href);
   });
   async function check(force=false){
     if(refreshing||pending||(!force&&document.hidden))return;
@@ -81,7 +92,7 @@
         const src=doc.querySelector('script[src*="app.js?v="]')?.getAttribute("src");
         return src?new URL(src,url).searchParams.get("v"):null;
       }
-      if(localLoader){
+      {
         // The release manifest is tiny and points at an immutable, complete source snapshot.
         try{
           const m=await request(rawBase+"main/release.json",true);
@@ -90,13 +101,13 @@
           }
         }catch{}
         // Compatibility: releases made without a manifest are still detected.
-        if(force||!deployed||Date.now()-lastIndexCheck>=30000){
+        if(!deployed&&(force||Date.now()-lastIndexCheck>=30000)){
           lastIndexCheck=Date.now();
           try{const v=await readIndex(rawBase+"main/index.html");if(versionParts(v)&&(!deployed||newer(v,deployed))){deployed=v;candidateRef=null;}}catch{}
         }
         // Bypass the mutable raw branch cache with a real commit SHA periodically.
         // Keep API usage below the anonymous 60/hour limit for a single active client.
-        if(Date.now()-lastApiCheck>=90000){
+        if((force||!candidateRef||!newer(deployed,current))&&Date.now()-lastApiCheck>=90000){
           lastApiCheck=Date.now();
           try{
             const info=await request("https://api.github.com/repos/helpmeid/Discard/commits/main",true);
@@ -106,9 +117,9 @@
             }
           }catch{}
         }
-      }else deployed=await readIndex(new URL("index.html",document.baseURI).href);
+      }
       if(!versionParts(deployed))throw Error("Version missing");
-      if(newer(deployed,current)){
+      if(newer(deployed,current)&&candidateRef){
         if(!available||newer(deployed,available)){
           available=deployed;
           releaseRef=candidateRef;
