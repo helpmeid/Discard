@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.9.3";
+const APP_VERSION = "5.9.4";
 const UPDATE_LOG = [
+  { version: "5.9.4", notes: ["Apex: winner finish time, live results for all drivers, frozen personal finish clock and accurate minute rollover."] },
   { version: "5.9.3", notes: ["Apex: validate car geometry and wheel rigs before model swaps; keep a visible built-in car if a download fails; isolate customization and damage errors; corrected wheel arch and rim placement."] },
   { version: "5.9.2", notes: ["Update notifications now appear as soon as the published manifest is found. Installation verifies the full pinned release, retries failed downloads, and reports errors."] },
   { version: "5.9.1", notes: ["Apex Collision: corrected version-specific cache tag and retry handling; failed loads show the actual error instead of opening a restricted or stale iframe page."] },
