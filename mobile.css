@@ -1,0 +1,58 @@
+/* Responsive phone layout; desktop remains unchanged. */
+@media (max-width:760px){
+  :root{--discard-mobile-height:100dvh}
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body.db-ready #chatView:not(.hidden){grid-template-columns:minmax(0,1fr)!important;height:calc(var(--discard-mobile-height) - 88px)!important;max-height:calc(var(--discard-mobile-height) - 88px)!important}
+  body.db-ready.db-app-fullscreen #chatView:not(.hidden){height:var(--discard-mobile-height)!important;max-height:var(--discard-mobile-height)!important}
+  #chatView:not([data-mobile-chat="open"])>.conversation{display:none}
+  #chatView[data-mobile-chat="open"]>.sidebar{display:none}
+  #chatView>.sidebar{align-items:stretch;padding:12px 14px max(8px,env(safe-area-inset-bottom));border-right:0;min-width:0}
+  #chatView .sidebar-top{justify-content:space-between;padding:0 3px}
+  #chatView .sidebar-top .brand{display:flex;font-size:18px}
+  #chatView .sidebar .brand-name,#chatView .account-copy,#chatView .section-label,#chatView .chat-summary,#chatView .storage-note,#chatView .version-note{display:block}
+  #chatView .sidebar .search-box{display:flex}
+  #chatView .account-row{justify-content:flex-start;padding:9px 11px;margin:8px 0}
+  #chatView .sidebar-actions{justify-content:space-between;margin:4px 0 8px}
+  #chatView .sidebar-action-buttons{gap:8px}
+  #chatView .sidebar-actions .icon-button,#settingsToggle{width:44px;height:44px}
+  #chatView .chat-list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #chatView .chat-item{justify-content:flex-start;min-height:62px;padding:9px;gap:12px;text-align:left}
+  #chatView .chat-summary{flex:1;overflow:hidden}
+  #chatView .sidebar-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}
+  #chatView .logout-button{width:auto;min-height:44px;padding:0 9px;margin:0}
+  #chatView .logout-button span{display:inline}
+  #chatView .settings-panel,#chatView .social-panel,#chatView .new-chat-form{position:absolute;top:65px;left:10px;right:10px;width:auto;max-width:none;max-height:calc(var(--discard-mobile-height) - 185px);overflow:auto;z-index:12}
+  #chatView .conversation-header{padding:8px;min-height:62px;gap:6px;flex-wrap:wrap;flex-shrink:0}
+  #chatView .conversation-heading{flex:1;min-width:0}
+  #chatView .conversation-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #chatView .conversation-header .avatar{width:33px;height:33px;flex-basis:33px}
+  #chatView .conversation-actions{flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:4px}
+  #chatView .conversation-actions button{min-height:36px;min-width:36px;padding:5px 8px}
+  #chatView #mobileChatBack{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:44px;padding:0;border:0;border-radius:10px;background:var(--field);color:var(--ink);font-size:24px;cursor:pointer}
+  #chatView .message-area{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 9px}
+  #chatView .message{max-width:95%;min-width:0;overflow-wrap:anywhere}
+  #chatView .message img,#chatView .message video{max-width:100%;height:auto}
+  #chatView .composer-wrap{padding:6px 6px max(8px,env(safe-area-inset-bottom));flex-shrink:0;min-width:0}
+  #chatView .composer{padding:4px;gap:3px;min-height:48px;width:100%}
+  #chatView .composer input{font-size:16px;min-width:0;padding:0 5px}
+  #chatView .composer .attach-button,#chatView .composer .send-button{flex:0 0 36px;width:36px;height:42px;padding:0}
+  #chatView .composer>label.attach-button{display:none}
+  #chatView .gif-panel{max-height:min(42dvh,310px);overflow:auto}
+  #chatView .group-management{max-height:40dvh;overflow:auto}
+  #chatView input:not([type=checkbox]):not([type=range]),#chatView textarea,#authView input:not([type=checkbox]):not([type=file]){font-size:16px}
+  #authView .auth-main{min-height:100dvh;padding:18px 16px max(30px,env(safe-area-inset-bottom));align-content:start}
+  #authView .auth-card{max-width:100%;width:min(100%,420px)}
+  .profile-modal{padding:10px;overflow:auto}
+  .profile-modal .profile-card{max-width:100%;max-height:calc(var(--discard-mobile-height) - 24px);overflow:auto}
+  #discardBrowser .db-tabstrip{flex:1 1 auto;min-width:0}
+  #discardBrowser .db-tab{min-width:94px;flex-basis:110px}
+  #discardBrowser .db-tool{min-width:32px;min-height:36px}
+  #discardBrowser .db-address{font-size:16px!important;min-width:0}
+  #discardBrowser .db-address-wrap{min-width:0}
+  #discardBrowser .db-settings{max-width:calc(100vw - 16px)}
+  #gamesHub .hub-library{grid-template-columns:1fr}
+  #gamesHub .hub-game{min-width:0}
+}
+@media (max-width:380px){#chatView .conversation-actions{flex-basis:100%}#chatView .composer .attach-button,#chatView .composer .send-button{width:32px;flex-basis:32px}#discardBrowser .db-tool{min-width:28px}}
+@media (pointer:coarse){#dbTabPreview{display:none!important}}
+@media (min-width:761px){#mobileChatBack{display:none!important}}
