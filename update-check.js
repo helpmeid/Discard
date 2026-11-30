@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const INTERVAL = 10000, SNOOZE = 5 * 60 * 1000;
+  const INTERVAL = 5000, SNOOZE = 5 * 60 * 1000;
   const runningScript = document.querySelector('script[src*="app.js?v="]');
   const current = document.documentElement.dataset.discardVersion || (runningScript && new URL(runningScript.src).searchParams.get("v"));
   const versionParts = v => /^\d+\.\d+\.\d+$/.test(v || "") ? v.split(".").map(Number) : null;
@@ -11,6 +11,9 @@
     return false;
   }
   if(!versionParts(current))return;
+  const rawBase="https://raw.githubusercontent.com/helpmeid/Discard/";
+  const localLoader=location.protocol==="file:"||document.baseURI.startsWith(rawBase);
+  let releaseRef=null,lastIndexCheck=0,lastApiCheck=0;
   let available=null, deferredVersion=null, deferredUntil=0, pending=false, lastCheck=0, controller=null, refreshing=false;
   try{
     const saved=JSON.parse(sessionStorage.getItem("discard-update-snooze")||"null");
@@ -50,6 +53,10 @@
     try{sessionStorage.removeItem("discard-update-snooze");}catch{}
     // A unique document URL bypasses a stale browser/CDN copy of index.html.
     // Keep existing query parameters and hash; the app's versioned scripts load normally.
+    if(localLoader){
+      try{if(releaseRef)sessionStorage.setItem("discard-loader-release-ref",releaseRef);}catch{}
+      location.reload();return;
+    }
     const url=new URL(location.href);
     url.searchParams.set("_discard_update",available+"-"+Date.now());
     location.replace(url.href);
@@ -60,23 +67,54 @@
     pending=true;lastCheck=Date.now();manual.disabled=true;
     if(force)status.textContent="Checking for updates…";
     controller=new AbortController();
-    const timeout=setTimeout(()=>controller?.abort(),8000);
+    const timeout=setTimeout(()=>controller?.abort(),12000);
     try{
-      // Inspect the actual deployed HTML, not the local /api/version shim or GitHub's main branch.
-      // The app.js version query is already updated by every Discard release.
-      const url=new URL("index.html",document.baseURI);
-      url.searchParams.set("_discard_check",String(Date.now()));
-      const res=await fetch(url.href,{cache:"no-store",credentials:"same-origin",signal:controller.signal});
-      if(!res.ok)throw Error("Update check failed");
-      const doc=new DOMParser().parseFromString(await res.text(),"text/html");
-      const src=doc.querySelector('script[src*="app.js?v="]')?.getAttribute("src");
-      const deployed=src?new URL(src,url).searchParams.get("v"):null;
+      let deployed=null, candidateRef=null;
+      async function request(url,asJson=false){
+        const u=new URL(url);u.searchParams.set("_discard_check",String(Date.now()));
+        const res=await fetch(u.href,{cache:"no-store",credentials:"omit",signal:controller.signal});
+        if(!res.ok)throw Error("Update check failed");
+        return asJson?res.json():res.text();
+      }
+      async function readIndex(url){
+        const doc=new DOMParser().parseFromString(await request(url),"text/html");
+        const src=doc.querySelector('script[src*="app.js?v="]')?.getAttribute("src");
+        return src?new URL(src,url).searchParams.get("v"):null;
+      }
+      if(localLoader){
+        // The release manifest is tiny and points at an immutable, complete source snapshot.
+        try{
+          const m=await request(rawBase+"main/release.json",true);
+          if(versionParts(m.version)&&/^[a-f0-9]{40}$/.test(m.ref)){
+            deployed=m.version;candidateRef=m.ref;
+          }
+        }catch{}
+        // Compatibility: releases made without a manifest are still detected.
+        if(force||!deployed||Date.now()-lastIndexCheck>=30000){
+          lastIndexCheck=Date.now();
+          try{const v=await readIndex(rawBase+"main/index.html");if(versionParts(v)&&(!deployed||newer(v,deployed))){deployed=v;candidateRef=null;}}catch{}
+        }
+        // Bypass the mutable raw branch cache with a real commit SHA periodically.
+        // Keep API usage below the anonymous 60/hour limit for a single active client.
+        if(Date.now()-lastApiCheck>=90000){
+          lastApiCheck=Date.now();
+          try{
+            const info=await request("https://api.github.com/repos/helpmeid/Discard/commits/main",true);
+            if(/^[a-f0-9]{40}$/.test(info.sha)){
+              const v=await readIndex(rawBase+info.sha+"/index.html");
+              if(versionParts(v)&&(!deployed||newer(v,deployed)||v===deployed&&!candidateRef)){deployed=v;candidateRef=info.sha;}
+            }
+          }catch{}
+        }
+      }else deployed=await readIndex(new URL("index.html",document.baseURI).href);
       if(!versionParts(deployed))throw Error("Version missing");
       if(newer(deployed,current)){
         if(!available||newer(deployed,available)){
           available=deployed;
+          releaseRef=candidateRef;
           notice.hidden=true;
         }
+        if(deployed===available&&candidateRef)releaseRef=candidateRef;
         show(force);
         status.textContent="Version "+available+" is available.";
       }else if(force){
