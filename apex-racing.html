@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Apex Collision</title><meta name="apex-build" content="1.5.0"><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Apex Collision</title><meta name="apex-build" content="1.5.1"><style>
 *{box-sizing:border-box}body{margin:0;background:#10151c;color:#edf5ff;font:14px system-ui,sans-serif;overflow:hidden}canvas{display:block}button,select,input{font:inherit;color:inherit;background:#253443;border:1px solid #43586c;border-radius:9px;padding:10px 14px}button{cursor:pointer;font-weight:700}button:hover{background:#39536c}button:disabled{opacity:.45;cursor:default}button.primary{background:#a9f255;color:#142409;border-color:#a9f255}button.primary:hover{background:#c6ff8b}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a9f255}#stage{position:absolute;inset:0}#menu{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;background:linear-gradient(110deg,#10151cef,#10151c88);padding:18px}#menu[hidden],#hud[hidden],#touch[hidden],#finish[hidden]{display:none}.panel{width:min(920px,100%);background:#101820e8;border:1px solid #ffffff24;border-radius:20px;padding:clamp(14px,3vw,32px);box-shadow:0 20px 80px #0008}.eyebrow{color:#a9f255;font-weight:800;font-size:11px;letter-spacing:.2em}h1{font-size:clamp(32px,6vw,64px);font-style:italic;line-height:.92;margin:12px 0 8px;letter-spacing:-.06em}h2{margin:10px 0}p{color:#aebed0;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}.grid label{display:flex;flex-direction:column;gap:6px;color:#b5c4d6;font-size:12px;font-weight:700}.grid select{width:100%}.trackcards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.trackcard{text-align:left;padding:12px;min-height:88px;background:linear-gradient(135deg,#293e50,#182330)}.trackcard[aria-pressed=true]{border-color:#a9f255;box-shadow:inset 0 0 0 1px #a9f255}.trackcard span{display:block;font-weight:400;color:#9eb0c1;font-size:11px;margin-top:4px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.small{font-size:12px;color:#aebed0}#room{font-weight:700;color:#a9f255;min-height:22px;overflow-wrap:anywhere}#joinCode{width:100px;text-transform:uppercase}#hud{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px}.hudtop,.hudbottom{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hudbox{background:#111b26dc;border:1px solid #fff2;border-radius:13px;padding:10px 14px;backdrop-filter:blur(5px);min-width:120px}.hudbox small{font-size:10px;letter-spacing:.1em;color:#b0becb}.big{font-size:30px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}.speed{font-size:52px;font-style:italic;letter-spacing:-.07em}.meter{height:6px;background:#344351;overflow:hidden;border-radius:6px;margin:5px 0}.meter i{display:block;height:100%;background:#a9f255;transition:width .1s}#map{width:150px;height:106px}#center{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);font-size:clamp(36px,8vw,80px);font-weight:900;font-style:italic;text-shadow:0 3px 20px #000;white-space:nowrap}#notice{position:absolute;top:51%;left:50%;transform:translateX(-50%);color:#ffc96a;font-weight:800;text-shadow:0 2px 8px #000;white-space:nowrap}.hudtop button{pointer-events:auto}#touch{position:absolute;bottom:95px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}#touch div{display:flex;gap:8px}#touch button{pointer-events:auto;touch-action:none;user-select:none;width:55px;height:55px;background:#122131b9;font-size:21px}#finish{position:absolute;inset:0;background:#10151cbb;display:grid;place-items:center;padding:14px}#finish .panel{max-width:470px}.result{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #fff2}@media(max-width:580px){.trackcards{grid-template-columns:1fr}.trackcard{min-height:0}.grid{gap:8px}.hudbox{min-width:0;padding:7px}.speed{font-size:34px}#map{width:90px;height:70px}.hudtop .big{font-size:21px}}
 
 /* Touch cockpit: no browser selection, callouts, or sticky hover states. */
@@ -289,7 +289,8 @@ const pineGeo=new T.LatheGeometry([new T.Vector2(.13,0),new T.Vector2(1,.06),new
 const autumn=[mat(0xa2512b),mat(0xc28b38),mat(0x975030),mat(0xe0b455)],pineLeaf=[mat(0x244a38),mat(0x315e45),mat(0x47734d)],barkDark=mat(0x49382b),groundFoliage=mat(n===6?0xaa743b:0x4d7144);
 function obj(geo,m,x,y,z,sx,sy,sz,angle=0){let o=mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.y=angle;o.castShadow=true;o.receiveShadow=true;return o}
 function branch(x,y,z,dx,dy,dz,scale,material=trunk){const length=Math.hypot(dx,dy,dz),o=obj(branchGeo,material,x+dx/2,y+dy/2,z+dz/2,scale,length,scale);o.quaternion.setFromUnitVectors(v3(0,1,0),v3(dx,dy,dz).normalize());return o;}
-function tree(x,z,scale){
+const clearScenery=(x,z,radius)=>nearest(x,z).dist>=half+4.2+radius;
+function tree(x,z,scale){if(!clearScenery(x,z,3.6*scale))return;
  const height=scale*(3.5+rand()*1.2),base=rand()*TAU,palette=n===6?autumn:leafs,spread=scale*(1.05+rand()*.55),count=quality==='low'?4:7;
  obj(trunkGeo,trunk,x,height*.48,z,scale,height*.96,scale);
  for(let j=0;j<count;j++){let angle=base+j*2.39996,dx=Math.cos(angle)*spread*(.66+rand()*.4),dz=Math.sin(angle)*spread*(.66+rand()*.4),y=height*(.48+j/count*.28),dy=scale*(.65+rand()*.60);
@@ -297,13 +298,13 @@ function tree(x,z,scale){
  const k=scale*(.69+rand()*.55);obj(leafGeo,palette[j%palette.length],x+dx,y+dy+scale*.20,z+dz,k*1.15,k*.88,k,angle);}
  obj(leafGeo,palette[Math.floor(rand()*palette.length)],x,height*.95,z,scale*1.2,scale*1.12,scale*1.15,base);
 }
-function pine(x,z,scale){
+function pine(x,z,scale){if(!clearScenery(x,z,1.5*scale))return;
  const h=scale*(5.7+rand()*1.2),angle=rand()*TAU;
  obj(trunkGeo,barkDark,x,h*.43,z,scale*.7,h*.86,scale*.7);
  for(let j=0;j<3;j++){const w=scale*(1.25-j*.27);obj(pineGeo,pineLeaf[j],x,h*(.19+j*.19),z,w,h*.47,w,angle+j*.72);}
 }
-function cliff(x,z,r,h){for(let j=0;j<3;j++)obj(rockGeo,sandstone[j],x+(j-1)*r*.36,h*(.28+j*.16),z+Math.sin(j)*r*.18,r*(1-j*.11),h*(.45-j*.05),r*.78,rand()*TAU)}
-function building(x,z,w,h,d){let b=box(w,h,d,buildingBase,x,h/2,z);b.castShadow=true;b.receiveShadow=true;let m=facade;for(let side of [-1,1]){let o=mesh(new T.PlaneGeometry(w-.4,h-.5),m);o.position.set(x,h/2,z+side*(d/2+.015));o.rotation.y=side===1?0:Math.PI;let f=mesh(new T.PlaneGeometry(d-.4,h-.5),m);f.position.set(x+side*(w/2+.015),h/2,z);f.rotation.y=side*Math.PI/2}box(w*.4,.55,d*.4,steel,x,h+.27,z);if(rand()>.55){let ne=neon[Math.floor(rand()*3)];box(w*.78,.24,.12,ne,x,h*.86,z+d/2+.08);box(.12,.24,d*.78,ne,x+w/2+.08,h*.86,z)}}
+function cliff(x,z,r,h){if(!clearScenery(x,z,r*1.5))return;for(let j=0;j<3;j++)obj(rockGeo,sandstone[j],x+(j-1)*r*.36,h*(.28+j*.16),z+Math.sin(j)*r*.18,r*(1-j*.11),h*(.45-j*.05),r*.78,rand()*TAU)}
+function building(x,z,w,h,d){if(!clearScenery(x,z,Math.hypot(w,d)/2+1))return;let b=box(w,h,d,buildingBase,x,h/2,z);b.castShadow=true;b.receiveShadow=true;let m=facade;for(let side of [-1,1]){let o=mesh(new T.PlaneGeometry(w-.4,h-.5),m);o.position.set(x,h/2,z+side*(d/2+.015));o.rotation.y=side===1?0:Math.PI;let f=mesh(new T.PlaneGeometry(d-.4,h-.5),m);f.position.set(x+side*(w/2+.015),h/2,z);f.rotation.y=side*Math.PI/2}box(w*.4,.55,d*.4,steel,x,h+.27,z);if(rand()>.55){let ne=neon[Math.floor(rand()*3)];box(w*.78,.24,.12,ne,x,h*.86,z+d/2+.08);box(.12,.24,d*.78,ne,x+w/2+.08,h*.86,z)}}
 const containers=[mat(0x35587f),mat(0x905045),mat(0xa87c42)];
 const alpineRock=[mat(0x62747c),mat(0x778b93),mat(0xd3e3e9)];
 world.userData.facade=facade;const amount=quality==='low'?100:quality==='medium'?165:220;
@@ -313,21 +314,28 @@ else if(n===1)cliff(x,z,3+rand()*9,3+rand()*16);
 else if(n===2)building(x,z,6+rand()*9,8+rand()*37,6+rand()*9);
 else if(n===4){
  const angle=Math.atan2(p.dx,p.dz),height=2.5*(1+Math.floor(rand()*2));
+ if(!clearScenery(x,z,Math.hypot(1.3,5)))continue;
  const container=box(2.6,height,10,containers[i%containers.length],x,height/2,z);
  container.rotation.y=angle;container.castShadow=true;
 }else pine(x,z,(n===5?1.2:.8)+rand()*1.7)}
-if(n!==2&&n!==4){for(let i=0;i<42;i++){let a=i/34*TAU,x=60+Math.cos(a)*(245+rand()*75),z=65+Math.sin(a)*(245+rand()*75);obj(rockGeo,n===1?sandstone[i%3]:n===3?alpineRock[i%3]:leafs[i%3],x,12,z,32+rand()*65,(n===3?55:18)+rand()*54,35+rand()*55,a)}}
+if(n!==2&&n!==4){
+ const minX=Math.min(...road.map(p=>p.x)),maxX=Math.max(...road.map(p=>p.x)),minZ=Math.min(...road.map(p=>p.z)),maxZ=Math.max(...road.map(p=>p.z)),cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,rx=(maxX-minX)/2,rz=(maxZ-minZ)/2;
+ const distant=n===6?[mat(0x806e4d),mat(0x9d8054),mat(0x6a634b)]:n===1?sandstone:n===3?alpineRock:leafs;
+ for(let i=0;i<42;i++){let a=i/42*TAU,sx=32+rand()*65,sz=35+rand()*55,sy=(n===3?55:18)+rand()*54,r=Math.max(sx,sz)*1.05,x=cx+Math.cos(a)*(rx+r+65+rand()*45),z=cz+Math.sin(a)*(rz+r+65+rand()*45);
+ if(!clearScenery(x,z,r+12))continue;
+ obj(rockGeo,distant[i%3],x,Math.min(12,sy*.25),z,sx,sy,sz,a);}
+}
 if(n===0||n===3||n===5||n===6){
  const hillGeo=new T.SphereGeometry(1,quality==='low'?9:16,quality==='low'?5:9),hillMat=mat(n===3?0x667e76:n===6?0x8b754b:0x486b42);
- for(let i=0;i<45;i++){const p=road[Math.floor(rand()*N)],side=rand()<.5?-1:1,r=8+rand()*10,off=side*(half+10+r+rand()*25),x=p.x+p.nx*off,z=p.z+p.nz*off;if(nearest(x,z).dist<half+5+r)continue;obj(hillGeo,hillMat,x,-.7,z,r,2.5+rand()*5,r*.75,rand()*TAU);}
- for(let i=0;i<(quality==='low'?85:180);i++){let p=road[Math.floor(rand()*N)],side=rand()<.5?-1:1,off=side*(half+4.5+rand()*9),x=p.x+p.nx*off,z=p.z+p.nz*off;if(nearest(x,z).dist<half+3.8)continue;let k=.25+rand()*.55;obj(leafGeo,groundFoliage,x,k*.38,z,k*1.4,k*.65,k,rand()*TAU);}
+ for(let i=0;i<45;i++){const p=road[Math.floor(rand()*N)],side=rand()<.5?-1:1,r=8+rand()*10,off=side*(half+10+r+rand()*25),x=p.x+p.nx*off,z=p.z+p.nz*off;if(!clearScenery(x,z,r*1.05))continue;obj(hillGeo,hillMat,x,-.7,z,r,2.5+rand()*5,r*.75,rand()*TAU);}
+ for(let i=0;i<(quality==='low'?85:180);i++){let p=road[Math.floor(rand()*N)],side=rand()<.5?-1:1,off=side*(half+4.5+rand()*9),x=p.x+p.nx*off,z=p.z+p.nz*off;let k=.25+rand()*.55;if(!clearScenery(x,z,k*1.6))continue;obj(leafGeo,groundFoliage,x,k*.38,z,k*1.4,k*.65,k,rand()*TAU);}
 }
 if(n===0){let water=new T.MeshPhysicalMaterial({color:0x3b93b4,roughness:.23,metalness:.34,clearcoat:1,clearcoatRoughness:.13});let ocean=mesh(new T.PlaneGeometry(450,650),water);ocean.rotation.x=-Math.PI/2;ocean.position.set(390,.001,80);for(let i=0;i<38;i++){let x=260+rand()*260,z=-140+rand()*450,b=box(3+rand()*17,.006,.12,new T.MeshBasicMaterial({color:0xafd5e6,transparent:true,opacity:.24}),x,.007,z);b.rotation.y=.12}}
 if(n===4){
  const water=mesh(new T.PlaneGeometry(380,560),new T.MeshPhysicalMaterial({color:0x355469,roughness:.24,metalness:.24}));
  water.rotation.x=-Math.PI/2;water.position.set(420,.004,90);
  for(let i=0;i<5;i++){
-  const z=-45+i*62;
+  const z=-45+i*62;if(!clearScenery(247,z,15))continue;
   box(5,1,15,steel,238,.48,z);
   box(.65,21,.65,containers[2],238,10.5,z);
   box(23,.6,.6,containers[2],247,20.8,z);
@@ -336,12 +344,12 @@ if(n===4){
 }
 const roofMat=mat(0x5c4945),wallMat=mat(0xb2a996),glassMat=mat(0x506d80,.3,.3),stripeMat=mat(0xf4d57b);
 if(n===0||n===3||n===5||n===6){
- for(let i=0;i<6;i++){const p=road[Math.floor((i+.4)*N/6)],side=i%2?1:-1,x=p.x+p.nx*side*(half+17),z=p.z+p.nz*side*(half+17);if(nearest(x,z).dist<half+9)continue;
+ for(let i=0;i<6;i++){const p=road[Math.floor((i+.4)*N/6)],side=i%2?1:-1,x=p.x+p.nx*side*(half+17),z=p.z+p.nz*side*(half+17);if(!clearScenery(x,z,Math.hypot(3.3,2.7)))continue;
  const cabin=box(6,2.8,4.6,wallMat,x,1.4,z);cabin.castShadow=true;const roof=box(6.6,.24,5.4,roofMat,x,3.02,z);roof.castShadow=true;
  box(1.5,1,.07,glassMat,x-1.4,1.65,z+2.34);box(.9,2,.08,roofMat,x+1.2,1,z+2.35);}
 }
-if(n===1){for(let i=0;i<14;i++){let p=road[Math.floor(i*N/14)],x=p.x+p.nx*(half+7),z=p.z+p.nz*(half+7);if(nearest(x,z).dist<half+4)continue;obj(rockGeo,sandstone[i%3],x,1.4,z,1.2,2.2,1.4,rand()*TAU);}}
-if(n===2||n===4){for(let i=0;i<12;i++){let p=road[Math.floor(i*N/12)],x=p.x-p.nx*(half+5),z=p.z-p.nz*(half+5);if(nearest(x,z).dist<half+3.5)continue;for(let j=0;j<3;j++)box(.25,.9,.25,j%2?steel:stripeMat,x+p.dx*j*.9,.45,z+p.dz*j*.9);}}
+if(n===1){for(let i=0;i<14;i++){let p=road[Math.floor(i*N/14)],x=p.x+p.nx*(half+7),z=p.z+p.nz*(half+7);if(!clearScenery(x,z,1.5))continue;obj(rockGeo,sandstone[i%3],x,1.4,z,1.2,2.2,1.4,rand()*TAU);}}
+if(n===2||n===4){for(let i=0;i<12;i++){let p=road[Math.floor(i*N/12)],x=p.x-p.nx*(half+5),z=p.z-p.nz*(half+5);if(!clearScenery(x,z,2.1))continue;for(let j=0;j<3;j++)box(.25,.9,.25,j%2?steel:stripeMat,x+p.dx*j*.9,.45,z+p.dz*j*.9);}}
 addBrakingBoards(half,steel);
 for(let i=0;i<N;i+=Math.max(8,Math.floor(26/track.step))){let p=road[i],side=i%2?1:-1,x=p.x+p.nx*side*(half+4.4),z=p.z+p.nz*side*(half+4.4);if(n===2){box(.19,6.8,.19,steel,x,3.4,z);let arm=box(.18,.18,2.6,steel,x-p.nx*side*1.2,6.75,z-p.nz*side*1.2);arm.rotation.y=Math.atan2(p.nx,p.nz);box(.65,.20,.40,neon[2],x-p.nx*side*2.35,6.64,z-p.nz*side*2.35);groundGlow(x-p.nx*side*4,z-p.nz*side*4,12,0xffb76a,.34)}else if(i%3===0){let b=box(1.6,.75,.15,signWhite,x,1.25,z);b.rotation.y=Math.atan2(p.dx,p.dz);let post=box(.09,1,.09,steel,x,.5,z);}}
 let a=road[0],angle=Math.atan2(a.dx,a.dz),span=track.width+7;for(let s of [-1,1]){let x=a.x+a.nx*s*span/2,z=a.z+a.nz*s*span/2;box(.65,5.6,.65,steel,x,2.8,z)}
