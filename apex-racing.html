@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Apex Collision</title><meta name="apex-build" content="1.4.0"><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Apex Collision</title><meta name="apex-build" content="1.4.1"><style>
 *{box-sizing:border-box}body{margin:0;background:#10151c;color:#edf5ff;font:14px system-ui,sans-serif;overflow:hidden}canvas{display:block}button,select,input{font:inherit;color:inherit;background:#253443;border:1px solid #43586c;border-radius:9px;padding:10px 14px}button{cursor:pointer;font-weight:700}button:hover{background:#39536c}button:disabled{opacity:.45;cursor:default}button.primary{background:#a9f255;color:#142409;border-color:#a9f255}button.primary:hover{background:#c6ff8b}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a9f255}#stage{position:absolute;inset:0}#menu{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;background:linear-gradient(110deg,#10151cef,#10151c88);padding:18px}#menu[hidden],#hud[hidden],#touch[hidden],#finish[hidden]{display:none}.panel{width:min(920px,100%);background:#101820e8;border:1px solid #ffffff24;border-radius:20px;padding:clamp(14px,3vw,32px);box-shadow:0 20px 80px #0008}.eyebrow{color:#a9f255;font-weight:800;font-size:11px;letter-spacing:.2em}h1{font-size:clamp(32px,6vw,64px);font-style:italic;line-height:.92;margin:12px 0 8px;letter-spacing:-.06em}h2{margin:10px 0}p{color:#aebed0;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}.grid label{display:flex;flex-direction:column;gap:6px;color:#b5c4d6;font-size:12px;font-weight:700}.grid select{width:100%}.trackcards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.trackcard{text-align:left;padding:12px;min-height:88px;background:linear-gradient(135deg,#293e50,#182330)}.trackcard[aria-pressed=true]{border-color:#a9f255;box-shadow:inset 0 0 0 1px #a9f255}.trackcard span{display:block;font-weight:400;color:#9eb0c1;font-size:11px;margin-top:4px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.small{font-size:12px;color:#aebed0}#room{font-weight:700;color:#a9f255;min-height:22px;overflow-wrap:anywhere}#joinCode{width:100px;text-transform:uppercase}#hud{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px}.hudtop,.hudbottom{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hudbox{background:#111b26dc;border:1px solid #fff2;border-radius:13px;padding:10px 14px;backdrop-filter:blur(5px);min-width:120px}.hudbox small{font-size:10px;letter-spacing:.1em;color:#b0becb}.big{font-size:30px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}.speed{font-size:52px;font-style:italic;letter-spacing:-.07em}.meter{height:6px;background:#344351;overflow:hidden;border-radius:6px;margin:5px 0}.meter i{display:block;height:100%;background:#a9f255;transition:width .1s}#map{width:150px;height:106px}#center{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);font-size:clamp(36px,8vw,80px);font-weight:900;font-style:italic;text-shadow:0 3px 20px #000;white-space:nowrap}#notice{position:absolute;top:51%;left:50%;transform:translateX(-50%);color:#ffc96a;font-weight:800;text-shadow:0 2px 8px #000;white-space:nowrap}.hudtop button{pointer-events:auto}#touch{position:absolute;bottom:95px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}#touch div{display:flex;gap:8px}#touch button{pointer-events:auto;touch-action:none;user-select:none;width:55px;height:55px;background:#122131b9;font-size:21px}#finish{position:absolute;inset:0;background:#10151cbb;display:grid;place-items:center;padding:14px}#finish .panel{max-width:470px}.result{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #fff2}@media(max-width:580px){.trackcards{grid-template-columns:1fr}.trackcard{min-height:0}.grid{gap:8px}.hudbox{min-width:0;padding:7px}.speed{font-size:34px}#map{width:90px;height:70px}.hudtop .big{font-size:21px}}
 
 /* Touch cockpit: no browser selection, callouts, or sticky hover states. */
@@ -816,7 +816,7 @@ function setDraft(b){draft=b;for(let [id,value] of [['buildName',b.name],['paint
 function refreshStats(){const car=validCar(+$('car').value),s=tuned(car,draft),owned=garage.owned.includes(car),price=specs[car].price||0,old=garage.builds[car];$('garageModelName').textContent=specs[car].real;$('spec').textContent=s.real+' · '+Math.round(s.power*1.341)+' hp · '+s.mass+' kg · '+(s.drive?'AWD':'RWD')+' · '+Math.round(s.max*2.23694)+' mph theoretical';
 $('stats').replaceChildren(...[['POWER',s.power/650,Math.round(s.power*1.341)+' hp'],['GRIP',s.grip/1.4,s.grip.toFixed(2)],['SPEED',s.max/105,Math.round(s.max*2.23694)]].map(([name,amount,val])=>{let row=document.createElement('div');row.className='stat';let label=document.createElement('span');label.textContent=name;let bar=document.createElement('span');bar.className='track';let i=document.createElement('i');i.style.width=clamp(amount,0,1)*100+'%';bar.append(i);let v=document.createElement('b');v.textContent=val;row.append(label,bar,v);return row}));
 $('saveBuild').textContent=owned?'Save build · '+cashFmt(buildCost(draft,old,car)):'Buy car · '+cashFmt(price);$('stockBuild').disabled=!owned;
-$('solo').disabled=mode!=='solo'||!owned;$('host').disabled=mode!=='solo'||!owned;$('launch').disabled=mode!=='host'||roster.length<2||!owned;
+$('solo').disabled=mode!=='solo'||!owned;$('host').disabled=mode!=='solo'||!owned;$('launch').disabled=!canLaunch()||!owned;
 $('customStatus').textContent=owned?(useCustom&&old?'Saved custom build equipped.':'Factory setup · preview changes before saving.'):'Purchase this vehicle before racing it.';updateWallet()}
 function shareBuild(){const car=validCar(+$('car').value);if(!garage.owned.includes(car))return;if(mode==='guest')send(hostLink,{type:'car',car,build:activeBuild()});if(mode==='host'&&roster[0]){roster[0].car=car;roster[0].build=activeBuild();syncRoster()}}
 function refreshSpec(){const car=validCar(+$('car').value);useCustom=true;setDraft(garage.builds[car]||cleanBuild(null,car));if(garage.owned.includes(car)){garage.selected=car;saveGarage()}refreshStats();shareBuild();preview()}
@@ -829,17 +829,135 @@ $('stockBuild').onclick=()=>{if(racing)return;useCustom=false;setDraft(cleanBuil
 $('steerResponse').value=garage.steering;$('steerResponse').onchange=()=>{garage.steering=$('steerResponse').value;saveGarage()};$('steeringStyle').value=garage.control;$('steeringStyle').onchange=()=>{garage.control=$('steeringStyle').value==='wheel'?'wheel':'buttons';saveGarage();syncTouch()};
 for(let id of ['ruleDamage','ruleCustom'])$(id).onchange=()=>{if(mode==='host')syncRoster()};
 $('solo').onclick=()=>{if(!garage.owned.includes(validCar(+$('car').value)))return;armCarAudio();const build=activeBuild();leaveNet();localId='p0';start(config(),[{id:localId,name:'You',car:+$('car').value,build}])};
+// Lobby lifecycle: explicit application handshake, per-attempt timeout, and isolated connections.
+const APEX_ROOM_PREFIX='discard-apex-v7-',APEX_PROTOCOL=7,JOIN_TRIES=3;
+let netEpoch=0,netTimers=new Set(),pendingLinks=new Map(),roomOnline=false,guestAccepted=false,joinAttempt=0,joinTarget='',peerLoad=null;
+function netLater(fn,ms){const epoch=netEpoch;const timer=setTimeout(()=>{netTimers.delete(timer);if(epoch===netEpoch)fn()},ms);netTimers.add(timer);return timer}
+function netCancel(t){clearTimeout(t);netTimers.delete(t)}
 function netStatus(s){$('room').textContent=s}
-function netUI(){let online=mode!=='solo',owned=garage.owned.includes(validCar(+$('car').value));$('ruleDamage').disabled=$('ruleCustom').disabled=mode==='guest';$('host').disabled=online||!owned;$('join').disabled=online;$('joinCode').disabled=online;$('launch').hidden=mode!=='host';$('launch').disabled=mode!=='host'||roster.length<2||!owned;$('leave').hidden=!online;$('solo').disabled=online||!owned;for(let id of ['laps','bots','difficulty'])$(id).disabled=mode==='guest'}
-function leaveNet(){for(let c of links.values())try{c.close()}catch{}links.clear();try{hostLink?.close();peer?.destroy()}catch{}hostLink=peer=null;roomCode='';roster=[];remoteInputs.clear();mode='solo';localId='p0';netUI()}
-function syncRoster(){if(mode!=='host')return;netStatus('ROOM '+roomCode+' · '+roster.length+'/4 drivers · '+roster.map(p=>p.name).join(', '));broadcast({type:'roster',roster,code:roomCode,rules:{damage:$('ruleDamage').checked,custom:$('ruleCustom').checked}});netUI()}
+function canLaunch(){return mode==='host'&&roomOnline&&roster.length>=2&&roster.slice(1).every(r=>links.get(r.id)?.open&&r.ready)}
+function netUI(){let online=mode!=='solo',owned=garage.owned.includes(validCar(+$('car').value));$('ruleDamage').disabled=$('ruleCustom').disabled=mode==='guest';$('host').disabled=online||!owned;$('join').disabled=online;$('joinCode').disabled=online;$('launch').hidden=mode!=='host';$('launch').disabled=!canLaunch()||!owned;$('leave').hidden=!online;$('solo').disabled=online||!owned;for(let id of ['laps','bots','difficulty'])$(id).disabled=mode==='guest'}
+function closeLink(c){try{c?.close()}catch{}}
+function clearPeer(){
+ const p=peer,c=hostLink,all=[...links.values(),...pendingLinks.keys()];peer=hostLink=null;links.clear();pendingLinks.clear();
+ for(const x of all)closeLink(x);closeLink(c);try{p?.destroy()}catch{}
+}
+function leaveNet(){
+ netEpoch++;for(const t of netTimers)clearTimeout(t);netTimers.clear();roomOnline=guestAccepted=false;joinAttempt=0;joinTarget='';roomCode='';roster=[];remoteInputs.clear();readyPeers.clear();mode='solo';localId='p0';clearPeer();netUI()
+}
+function syncRoster(){
+ if(mode!=='host')return;
+ const joining=pendingLinks.size+roster.filter(r=>r.id!=='p0'&&!r.ready).length;
+ netStatus(roomOnline?'ROOM '+roomCode+' · '+roster.length+'/4 drivers · '+roster.map(p=>p.name).join(', ')+(joining?' · '+joining+' connecting…':''):'Room signaling reconnecting… Keep this tab open.');
+ broadcast({type:'roster',roster,code:roomCode,rules:{damage:$('ruleDamage').checked,custom:$('ruleCustom').checked}});netUI()
+}
 function validCar(n){return Number.isInteger(n)&&n>=0&&n<specs.length?n:0}
 function validInput(u){return{t:clamp(Number(u?.t)||0,0,1),b:clamp(Number(u?.b)||0,0,1),s:clamp(Number(u?.s)||0,-1,1),h:u?.h?1:0,r:u?.r?1:0}}
-$('host').onclick=()=>{if(!garage.owned.includes(validCar(+$('car').value)))return;armCarAudio();if(!window.Peer){netStatus('PeerJS failed to load. Solo is still available.');return}leaveNet();mode='host';localId='p0';roomCode=Array.from({length:5},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*'ABCDEFGHJKLMNPQRSTUVWXYZ'.length)]).join('');roster=[{id:'p0',name:'Host',car:+$('car').value,build:activeBuild()}];netUI();netStatus('Opening room…');let p=peer=new Peer('discard-apex-v6-'+roomCode);p.on('open',()=>{if(peer===p)syncRoster()});p.on('error',e=>{if(peer!==p)return;leaveNet();netStatus('Room failed: '+e.type+'. Try again.')});p.on('connection',conn=>{conn.on('open',()=>{if(mode!=='host'||racing||roster.length>=4){send(conn,{type:'reject'});setTimeout(()=>conn.close(),250);return}let id=conn.peer;links.set(id,conn);roster.push({id,name:'Driver '+roster.length,car:0});send(conn,{type:'welcome',id});syncRoster()});conn.on('data',m=>{if(!m||!links.has(conn.peer))return;if(m.type==='car'&&!racing){let r=roster.find(p=>p.id===conn.peer);if(r){r.car=validCar(m.car);r.build=m.build?cleanBuild(m.build,r.car):null}syncRoster()}if(m.type==='ready'&&racing)readyPeers.add(conn.peer);if(m.type==='input'&&racing)remoteInputs.set(conn.peer,{u:validInput(m.u),time:simTime})});conn.on('close',()=>{if(!links.has(conn.peer))return;links.delete(conn.peer);roster=roster.filter(r=>r.id!==conn.peer);remoteInputs.delete(conn.peer);let c=vehicles.find(c=>c.id===conn.peer);if(c)c.ai=true;syncRoster()})})};
-$('join').onclick=()=>{let code=$('joinCode').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(code)){netStatus('Enter a 5-letter room code.');return}if(!window.Peer){netStatus('PeerJS unavailable.');return}leaveNet();mode='guest';netUI();netStatus('Connecting to '+code+'…');armCarAudio();let p=peer=new Peer();p.on('open',()=>{if(peer!==p)return;let conn=hostLink=p.connect('discard-apex-v6-'+code,{reliable:true});conn.on('data',m=>{if(!m||conn!==hostLink)return;if(m.type==='welcome'){localId=m.id;if(!garage.owned.includes(validCar(+$('car').value)))$('car').value=String(garage.selected);send(conn,{type:'car',car:+$('car').value,build:activeBuild()})}else if(m.type==='roster'){if(m.rules){$('ruleDamage').checked=m.rules.damage!==false;$('ruleCustom').checked=m.rules.custom!==false}netStatus('ROOM '+m.code+' · '+m.roster.map(p=>p.name).join(', ')+' · Waiting for host')}else if(m.type==='start'){start(m.cfg,m.entries)}else if(m.type==='crashFX'&&racing&&rules.damage){if([m.x,m.z,m.nx,m.nz,m.force,m.color,m.engine].every(Number.isFinite))crashBurst(m.x,m.z,clamp(m.nx,-1,1),clamp(m.nz,-1,1),clamp(m.force,0,80),m.color&0xffffff,clamp(m.engine,0,100))}else if(m.type==='snapshot'&&racing){let s=m.state;elapsed=s.elapsed;countdown=s.countdown;simTime=s.simTime;for(let a of s.cars){let c=vehicles.find(c=>c.id===a[0]);if(!c)continue;c.target={x:a[1],z:a[2],yaw:a[3],vx:a[4],vz:a[5],av:a[22]||0,at:performance.now()};const own=c.id===localId,err=Math.hypot(c.x-a[1],c.z-a[2]);if(err>12||countdown>0){c.x=a[1];c.z=a[2];c.yaw=a[3];}const saved=own&&countdown<=0&&err<=12?[c.vx,c.vz,c.steer,c.av,c.throttle,c.braking,c.driveGear,c.shiftTime,c.rpm,c.roll,c.pitch]:null;[c.vx,c.vz,c.hp,c.engine,c.dent,c.wheel,c.progress,c.lap,c.best,c.done,c.time,c.steer,c.gear,c.rpm,c.roll,c.pitch,c.off,c.contacts,c.av,c.throttle,c.braking,c.driveGear,c.shiftTime,c.longAcc,c.latAcc,c.slip]=a.slice(4);if(Array.isArray(a[30])&&a[30].length===4&&(!saved||!c.tireState))c.tireState=a[30].map(omega=>({omega,fx:0,fy:0,slip:0,angle:0}));if(saved){[c.vx,c.vz,c.steer,c.av,c.throttle,c.braking,c.driveGear,c.shiftTime,c.rpm,c.roll,c.pitch]=saved;c.vx=lerp(c.vx,a[4],.12);c.vz=lerp(c.vz,a[5],.12);}if(c.best===null)c.best=Infinity}}else if(m.type==='reject'){leaveNet();netStatus('Room full or race already started.')}else if(m.type==='garage'){showGarage();netStatus('Waiting for host to start another race.')}});conn.on('close',()=>{if(conn!==hostLink)return;leaveNet();showGarage();netStatus('Host disconnected.')});conn.on('error',()=>{if(conn!==hostLink)return;leaveNet();showGarage();netStatus('Connection failed.')})});p.on('error',e=>{if(peer!==p)return;leaveNet();showGarage();netStatus('Could not connect: '+e.type)})};
-$('launch').onclick=()=>{if(mode!=='host'||roster.length<2||!garage.owned.includes(validCar(+$('car').value)))return;let cfg=config(),entries=roster.map(p=>({...p,build:cfg.custom?p.build:null}));broadcast({type:'start',cfg,entries});start(cfg,entries)};$('leave').onclick=()=>{leaveNet();showGarage();netStatus('Left room.')};
+function roomId(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';return Array.from({length:5},()=>chars[Math.floor(Math.random()*chars.length)]).join('')}
+function ensurePeerLibrary(){
+ if(window.Peer)return Promise.resolve(true);
+ if(peerLoad)return peerLoad;
+ peerLoad=new Promise(resolve=>{const el=document.createElement('script');el.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve(!!window.Peer)};const timer=setTimeout(finish,8000);el.onload=el.onerror=finish;document.head.append(el)}).finally(()=>peerLoad=null);return peerLoad
+}
+function newPeer(id){const options={debug:0,config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}],sdpSemantics:'unified-plan'}};return id?new window.Peer(id,options):new window.Peer(options)}
+function hostReject(conn,reason){send(conn,{type:'reject',reason});netLater(()=>closeLink(conn),500)}
+function removeHostLink(conn){
+ const pending=pendingLinks.get(conn);if(pending){netCancel(pending.timer);pendingLinks.delete(conn)}
+ if(links.get(conn.peer)!==conn){if(mode==='host')syncRoster();return}
+ links.delete(conn.peer);roster=roster.filter(r=>r.id!==conn.peer);remoteInputs.delete(conn.peer);readyPeers.delete(conn.peer);
+ const c=vehicles.find(c=>c.id===conn.peer);if(c)c.ai=true;if(mode==='host')syncRoster()
+}
+function attachHost(conn,p){
+ if(peer!==p||mode!=='host'){closeLink(conn);return}
+ if(pendingLinks.size>=12){closeLink(conn);return}
+ const pending={timer:netLater(()=>{removeHostLink(conn);closeLink(conn)},20000)};
+ pendingLinks.set(conn,pending);
+ function hello(){
+  if(peer!==p||mode!=='host')return;
+  if(racing){hostReject(conn,'Race already started. Wait for the host to return to the garage.');return}
+  if(links.get(conn.peer)!==conn){
+   if(links.has(conn.peer)){hostReject(conn,'This driver is already connected.');return}
+   if(roster.length>=4){hostReject(conn,'Room is full (4 drivers).');return}
+   netCancel(pending.timer);pendingLinks.delete(conn);
+   links.set(conn.peer,conn);roster.push({id:conn.peer,name:'Driver '+roster.length,car:0,ready:false});
+   pending.timer=netLater(()=>{if(!roster.find(r=>r.id===conn.peer)?.ready){removeHostLink(conn);closeLink(conn)}},12000);
+  }
+  send(conn,{type:'welcome',id:conn.peer,protocol:APEX_PROTOCOL});syncRoster()
+ }
+ conn.on('open',hello);if(conn.open)hello();
+ conn.on('data',m=>{
+  if(peer!==p||!m||links.get(conn.peer)!==conn)return;
+  if(m.type==='hello'){if(m.protocol!==APEX_PROTOCOL){hostReject(conn,'Both players must update Apex.');return}hello();return}
+  if(m.type==='car'&&!racing){const row=roster.find(r=>r.id===conn.peer);if(!row)return;row.car=validCar(m.car);row.build=m.build?cleanBuild(m.build,row.car):null;row.ready=true;netCancel(pending.timer);send(conn,{type:'accepted',protocol:APEX_PROTOCOL});syncRoster()}
+  if(m.type==='ready'&&racing)readyPeers.add(conn.peer);
+  if(m.type==='input'&&racing)remoteInputs.set(conn.peer,{u:validInput(m.u),time:simTime});
+ });
+ const gone=()=>{netCancel(pending.timer);if(peer===p&&mode==='host')removeHostLink(conn)};conn.on('close',gone);conn.on('error',()=>{gone();closeLink(conn)})
+}
+function hostPeer(retry=0){
+ const epoch=netEpoch;let p;try{p=peer=newPeer(APEX_ROOM_PREFIX+roomCode)}catch{leaveNet();netStatus('Could not start networking. Try hosting again.');return}
+ let opened=false;
+ const timer=netLater(()=>{if(peer===p&&!opened){leaveNet();netStatus('Room registration timed out. Try again.')}},18000);
+ p.on('open',()=>{if(peer!==p)return;opened=true;netCancel(timer);roomOnline=true;syncRoster()});
+ p.on('connection',conn=>attachHost(conn,p));
+ p.on('disconnected',()=>{if(peer!==p)return;roomOnline=false;syncRoster();netLater(()=>{if(peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},800)});
+ p.on('error',e=>{
+  if(peer!==p||epoch!==netEpoch)return;
+  if(!opened&&e.type==='unavailable-id'&&retry<3){netCancel(timer);peer=null;try{p.destroy()}catch{}roomCode=roomId();hostPeer(retry+1);return}
+  if(opened&&!p.destroyed){if(p.disconnected){roomOnline=false;syncRoster();netLater(()=>{if(peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},1500)}return}
+  leaveNet();netStatus('Room registration failed: '+(e.type||'network error')+'. Try again.')
+ });
+}
+async function hostRoom(){
+ if(mode!=='solo'||!garage.owned.includes(validCar(+$('car').value)))return;armCarAudio();leaveNet();mode='host';netUI();netStatus('Connecting to room service…');const epoch=netEpoch;
+ if(!await ensurePeerLibrary()){if(epoch===netEpoch){leaveNet();netStatus('Room service could not load. Retry or play solo.')}return}
+ if(epoch!==netEpoch)return;localId='p0';roomCode=roomId();roster=[{id:'p0',name:'Host',car:+$('car').value,build:activeBuild(),ready:true}];hostPeer()
+}
+function joinFailed(p,reason,retry=true){
+ if(peer!==p||mode!=='guest')return;
+ // Ignore callbacks from old peers before closing them.
+ const old=hostLink;hostLink=peer=null;closeLink(old);try{p.destroy()}catch{}
+ if(!guestAccepted&&retry&&joinAttempt<JOIN_TRIES){netStatus('Connection interrupted · retrying '+joinTarget+'…');netLater(joinPeer,900*joinAttempt);return}
+ const wasRacing=racing;leaveNet();if(wasRacing)showGarage();netStatus(reason)
+}
+function joinPeer(){
+ if(mode!=='guest')return;const attempt=++joinAttempt;
+ netStatus('Joining '+joinTarget+' · attempt '+attempt+'/'+JOIN_TRIES+'…');
+ let p;try{p=peer=newPeer()}catch{leaveNet();netStatus('Could not start networking. Try again.');return}
+ const timeout=netLater(()=>joinFailed(p,'Could not reach room '+joinTarget+'. Check the code and that the host is waiting in the garage. If direct connections are blocked, try another network.'),18000);
+ p.on('open',()=>{
+  if(peer!==p)return;let conn;try{conn=hostLink=p.connect(APEX_ROOM_PREFIX+joinTarget,{reliable:true,metadata:{protocol:APEX_PROTOCOL}})}catch{joinFailed(p,'Connection failed. Try again.');return}
+  let gotWelcome=false;
+  function announce(){if(peer!==p||conn!==hostLink||guestAccepted)return;if(conn.open){if(gotWelcome)send(conn,{type:'car',car:+$('car').value,build:activeBuild()});else send(conn,{type:'hello',protocol:APEX_PROTOCOL})}netLater(announce,1200)}
+  conn.on('open',()=>{netStatus('Connected · confirming room…');announce()});if(conn.open)announce();
+  conn.on('data',m=>{
+   if(!m||conn!==hostLink||peer!==p)return;
+   if(m.type==='reject'){netCancel(timeout);joinFailed(p,typeof m.reason==='string'?m.reason:'Room full or race already started.',false);return}
+   if(m.type==='welcome'){if(m.protocol!==APEX_PROTOCOL||m.id!==p.id){joinFailed(p,'Room version mismatch. Update both players.',false);return}gotWelcome=true;localId=m.id;if(!garage.owned.includes(validCar(+$('car').value)))$('car').value=String(garage.selected);send(conn,{type:'car',car:+$('car').value,build:activeBuild()});return}
+   if(m.type==='accepted'){guestAccepted=true;netCancel(timeout);netStatus('Joined ROOM '+joinTarget+' · waiting for host');return}
+   if(m.type==='roster'){if(!Array.isArray(m.roster))return;if(m.rules){$('ruleDamage').checked=m.rules.damage!==false;$('ruleCustom').checked=m.rules.custom!==false}if(m.roster.some(r=>r.id===localId&&r.ready)){guestAccepted=true;netCancel(timeout)}netStatus('ROOM '+m.code+' · '+m.roster.map(p=>p.name).join(', ')+' · '+(guestAccepted?'Waiting for host':'Confirming connection…'))}
+   else if(m.type==='start'){if(!guestAccepted||!m.cfg||!Array.isArray(m.entries)||!m.entries.some(x=>x.id===localId))return;start(m.cfg,m.entries)}
+   else if(m.type==='crashFX'&&racing&&rules.damage){if([m.x,m.z,m.nx,m.nz,m.force,m.color,m.engine].every(Number.isFinite))crashBurst(m.x,m.z,clamp(m.nx,-1,1),clamp(m.nz,-1,1),clamp(m.force,0,80),m.color&0xffffff,clamp(m.engine,0,100))}else if(m.type==='snapshot'&&racing){let s=m.state;if(!s||!Array.isArray(s.cars))return;elapsed=s.elapsed;countdown=s.countdown;simTime=s.simTime;for(let a of s.cars){let c=vehicles.find(c=>c.id===a[0]);if(!c)continue;c.target={x:a[1],z:a[2],yaw:a[3],vx:a[4],vz:a[5],av:a[22]||0,at:performance.now()};const own=c.id===localId,err=Math.hypot(c.x-a[1],c.z-a[2]);if(err>12||countdown>0){c.x=a[1];c.z=a[2];c.yaw=a[3];}const saved=own&&countdown<=0&&err<=12?[c.vx,c.vz,c.steer,c.av,c.throttle,c.braking,c.driveGear,c.shiftTime,c.rpm,c.roll,c.pitch]:null;[c.vx,c.vz,c.hp,c.engine,c.dent,c.wheel,c.progress,c.lap,c.best,c.done,c.time,c.steer,c.gear,c.rpm,c.roll,c.pitch,c.off,c.contacts,c.av,c.throttle,c.braking,c.driveGear,c.shiftTime,c.longAcc,c.latAcc,c.slip]=a.slice(4);if(Array.isArray(a[30])&&a[30].length===4&&(!saved||!c.tireState))c.tireState=a[30].map(omega=>({omega,fx:0,fy:0,slip:0,angle:0}));if(saved){[c.vx,c.vz,c.steer,c.av,c.throttle,c.braking,c.driveGear,c.shiftTime,c.rpm,c.roll,c.pitch]=saved;c.vx=lerp(c.vx,a[4],.12);c.vz=lerp(c.vz,a[5],.12);}if(c.best===null)c.best=Infinity}}
+   else if(m.type==='garage'){showGarage();netStatus('Waiting for host to start another race.')}
+  });
+  conn.on('close',()=>{if(conn===hostLink)joinFailed(p,guestAccepted?'Host disconnected.':'Room connection closed. Check the room code and try again.')});
+  conn.on('error',()=>{if(conn===hostLink)joinFailed(p,'Connection failed. Try joining again.')});
+ });
+ p.on('disconnected',()=>{if(peer!==p)return;if(guestAccepted){netLater(()=>{if(peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},1200)}else joinFailed(p,'Room service disconnected. Try again.')});
+ p.on('error',e=>{if(peer!==p)return;if(guestAccepted&&!p.destroyed&&hostLink?.open)return;joinFailed(p,'Could not connect: '+(e.type||'network error')+'. Check the code and host lobby.')});
+}
+async function joinRoom(){
+ if(mode!=='solo')return;const code=$('joinCode').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(code)){netStatus('Enter a 5-letter room code.');return}
+ armCarAudio();leaveNet();mode='guest';joinTarget=code;netUI();netStatus('Connecting to room service…');const epoch=netEpoch;
+ if(!await ensurePeerLibrary()){if(epoch===netEpoch){leaveNet();netStatus('Room service unavailable. Try again.')}return}
+ if(epoch===netEpoch)joinPeer()
+}
+$('host').onclick=hostRoom;$('join').onclick=joinRoom;
+$('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinRoom()}});
+$('launch').onclick=()=>{if(!canLaunch()||!garage.owned.includes(validCar(+$('car').value)))return;let cfg=config(),entries=roster.map(p=>({...p,build:cfg.custom?p.build:null}));broadcast({type:'start',cfg,entries});start(cfg,entries)};
+$('leave').onclick=()=>{leaveNet();showGarage();netStatus('Left room.')};
 function pause(){if(!racing||finishShown)return;if(mode==='solo'){paused=!paused;$('pause').textContent=paused?'Resume':'Menu / Esc';if(paused){$('menu').hidden=false;$('solo').textContent='Restart race';$('room').textContent='Paused. Select Resume race to continue.'}else $('menu').hidden=true}else{paused=!paused;$('pause').textContent=paused?'Resume':'Menu / Esc';if(paused){$('menu').hidden=false;$('room').textContent='Online race continues while this menu is open.'}else $('menu').hidden=true}clearInput();if(mode==='guest'&&paused)send(hostLink,{type:'input',u:{t:0,b:0,s:0,h:0,r:0}});syncTouch();modelStatus()}
-$('pause').onclick=pause;$('resumeRace').onclick=pause;$('again').onclick=()=>{if(mode==='host')broadcast({type:'garage'});if(mode==='guest')leaveNet();showGarage();if(mode==='host')syncRoster();else netStatus('Ready to race.')};
+$('pause').onclick=pause;$('resumeRace').onclick=pause;$('again').onclick=()=>{if(mode==='host')broadcast({type:'garage'});if(mode==='guest'){showGarage();netStatus('Waiting for host to start another race.');return}showGarage();if(mode==='host')syncRoster();else netStatus('Ready to race.')};
 addEventListener('keydown',e=>{if(e.target.closest?.('input,select,textarea')&&e.code!=='Escape')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&racing)e.preventDefault();if(e.code==='Escape'&&!e.repeat){pause();return}if((e.code==='KeyV'||e.code==='KeyC')&&racing&&!paused){e.preventDefault();if(!e.repeat)switchView();return}keys.add(e.code)});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);
 const touch=$('touch');
