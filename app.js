@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "5.5.0";
+const APP_VERSION = "5.5.1";
 const UPDATE_LOG = [
+  { version: "5.5.1", notes: ["Added Apex Collision: 3D racing, three circuits, four custom cars, vehicle damage, AI opponents and online rooms."] },
   { version: "5.5.0", notes: ["Website Mode search opens in a browser tab, website tabs offer a direct browser link, and saved tabs return after unlocking."] },
   { version: "5.4.9", notes: ["Improved Website Mode unlock and fixed website view visibility on sign-in."] },
   { version: "5.4.8", notes: ["Added password-gated Website Mode with web tabs, address search, back/forward navigation, and saved website tabs. Sites that block embedding still require opening externally."] },
