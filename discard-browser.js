@@ -13,23 +13,6 @@
   ];
   const byId = Object.fromEntries(games.map(g => [g[0],g]));
   const tabs = ["discard"];
-  const webTabs = {};
-  const isWeb = id => id.startsWith("web:");
-  let webEnabled = false;
-  const WEB_MODE_PASSWORD="9021";
-  const webName=id=>{try{return webTabs[id]?.url?new URL(webTabs[id].url).hostname:"New tab"}catch{return "Website"}};
-  const webSearch = new URL("https://www.google.com/search");
-  const isSearch = url => url.origin===webSearch.origin && url.pathname===webSearch.pathname;
-  function toURL(value){
-    value=String(value).trim();if(!value)return "";
-    try {
-      if(!/^https?:\/\//i.test(value)){
-        if(/^[\w-]+(?:\.[\w-]+)+(?:[:/]|$)/i.test(value))value="https://"+value;
-        else value=webSearch.href+"?q="+encodeURIComponent(value);
-      }
-      const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:"";
-    }catch{return ""}
-  }
   let unreadCount=0;
   let active = "discard";
   const storageKey = "discard-browser-workspace-v2";
@@ -42,36 +25,20 @@
     if(Array.isArray(saved.tabs)) {
       for(const id of saved.tabs){
         if(byId[id]&&!tabs.includes(id))tabs.push(id);
-        else if(isWeb(id)&&saved.webTabs?.[id]&&tabs.length<40){
-          const old=saved.webTabs[id],history=Array.isArray(old.history)?old.history.filter(x=>typeof x==="string"&&/^https?:\/\//i.test(x)&&toURL(x)).slice(-50):[];
-          const pos=Math.max(-1,Math.min(history.length-1,Number(old.pos)||0));
-          webTabs[id]={url:history[pos]||"",history,pos};tabs.push(id);
-        }
       }
     }
     if(saved.active==="discard"||tabs.includes(saved.active))active=saved.active||"discard";
   } catch {}
-  if(isWeb(active))active="discard";
+
   let restoring = false;
   let restoreAttempted = false;
-  const saveWorkspace = () => {try{localStorage.setItem(storageKey,JSON.stringify({tabs,active,webTabs}));}catch{}};
+  const saveWorkspace = () => {try{localStorage.setItem(storageKey,JSON.stringify({tabs,active}));}catch{}};
   const saveSettings = () => {try{localStorage.setItem(settingsKey,JSON.stringify({theme:browserTheme}));}catch{}};
 
   const style = document.createElement("style");
   style.textContent = `
-  #discardBrowser{position:fixed;inset:0 0 auto;height:88px;z-index:2147483000;display:flex;flex-direction:column;background:#e7edf5;color:#253246;font:500 12px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 9px #14233b24;user-select:none;isolation:isolate}
+  #discardBrowser{position:fixed;inset:0 0 auto;height:var(--discard-tabs-height,52px);z-index:2147483000;display:flex;flex-direction:column;background:#e7edf5;color:#253246;font:500 12px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 9px #14233b24;user-select:none;isolation:isolate}
   #discardBrowser[hidden]{display:none!important}
-  #dbWebPages{position:fixed;inset:88px 0 0;z-index:2147482000;background:white}
-  #dbWebPages[hidden],#dbWebPages [hidden]{display:none!important}
-  #dbWebPages section{position:absolute;inset:0;display:flex;flex-direction:column}
-  #dbWebPages iframe{width:100%;flex:1;border:0}
-  #dbWebPages .db-web-notice{padding:8px 12px;background:#eaf2fc;font:12px system-ui;color:#345}
-  #dbWebPages .db-web-notice a{margin-left:12px;color:#146db6}
-  #dbWebPages .db-web-empty{flex:1;display:grid;place-content:center;text-align:center;background:#f2f5fb;font:16px system-ui;color:#345}
-  #discardBrowser .db-mode-input[hidden]{display:none!important}
-  #discardBrowser .db-mode-input{box-sizing:border-box;width:100%;margin:8px 0;padding:9px;border:1px solid #acbdd1;border-radius:8px;background:transparent;color:inherit}
-  #discardBrowser .db-mode-message{font-size:11px;line-height:1.4;margin:8px 4px}
-  body.db-app-fullscreen #dbWebPages{inset:0}
   #discardBrowser button{font:inherit;cursor:pointer}
   #discardBrowser button:focus-visible,#discardBrowser .db-address:focus-visible{outline:2px solid #1478d4;outline-offset:-2px}
   #discardBrowser .db-topline{display:flex;align-items:end;gap:6px;height:40px;padding:5px 12px 0;min-width:0;background:#dce5f0}
@@ -124,7 +91,7 @@
   #discardBrowser[data-browser-theme="dark"] .db-address{color:#e9f1fb}
   #discardBrowser[data-browser-theme="dark"] .db-lock{color:#c2d2e8}
   #discardBrowser[data-browser-theme="dark"] .db-window-title{color:#b8c5d6}
-  #discardBrowser .db-settings{position:absolute;z-index:10;right:10px;top:84px;min-width:260px;padding:13px;border:1px solid #d7e0ec;border-radius:12px;background:#fff;color:#26364c;box-shadow:0 16px 42px #0003;font:13px "Segoe UI",system-ui,sans-serif}
+  #discardBrowser .db-settings{position:absolute;z-index:10;right:10px;top:calc(var(--discard-tabs-height,52px) - 2px);min-width:260px;padding:13px;border:1px solid #d7e0ec;border-radius:12px;background:#fff;color:#26364c;box-shadow:0 16px 42px #0003;font:13px "Segoe UI",system-ui,sans-serif}
   #discardBrowser .db-settings[hidden]{display:none!important}
   #discardBrowser .db-settings h3{margin:3px 4px 12px;font-size:15px}
   #discardBrowser .db-settings label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 4px}
@@ -149,8 +116,8 @@
   #discardBrowser[data-browser-theme="dark"] .db-settings select{background:#242b34;color:#f4f7fa;border-color:#6e7a8b}
   #discardBrowser[data-browser-theme="dark"] .db-settings button{background:#475668;color:#f6f9fc}
 
-  body.db-ready #chatView:not(.hidden){height:calc(100dvh - 88px)!important;margin-top:88px}
-  body.db-ready #gamesHub:not(.hidden){top:88px!important;height:calc(100dvh - 88px)!important}
+  body.db-ready #chatView:not(.hidden){height:calc(100dvh - var(--discard-tabs-height,52px))!important;margin-top:var(--discard-tabs-height,52px)}
+  body.db-ready #gamesHub:not(.hidden){top:var(--discard-tabs-height,52px)!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important}
   /* Lock only the outer Discard document. Game roots are their own scrollports. */
   body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#brotatoRoot):not(.hidden):not(.db-away){
     overflow-x:hidden!important;overflow-y:auto!important;
@@ -168,7 +135,7 @@
   body.db-ready #bbRoot:not(.hidden):not(.db-away){
     position:fixed!important;
     inset-inline:0!important;
-    height:calc(100dvh - 88px)!important;
+    height:calc(100dvh - var(--discard-tabs-height,52px))!important;
     min-height:0!important;
     overflow-x:hidden!important;
     overflow-y:auto!important;
@@ -215,18 +182,25 @@
   }
 
     body.db-ready .db-away{display:none!important}
-  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#brotatoRoot):not(.hidden):not(.db-away){top:88px!important;bottom:0!important;height:calc(100dvh - 88px)!important;max-height:calc(100dvh - 88px)!important}
+  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#brotatoRoot):not(.hidden):not(.db-away){top:var(--discard-tabs-height,52px)!important;bottom:0!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important;max-height:calc(100dvh - var(--discard-tabs-height,52px))!important}
   /* Apply fullscreen overrides after normal browser spacing rules so games really fill the viewport. */
   body.db-ready.db-app-fullscreen #chatView:not(.hidden){margin-top:0!important;height:100dvh!important;max-height:100dvh!important}
   body.db-ready.db-app-fullscreen #gamesHub:not(.hidden){top:0!important;height:100dvh!important}
   body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#brotatoRoot):not(.hidden):not(.db-away){top:0!important;bottom:0!important;height:100dvh!important;max-height:100dvh!important}
   @media(max-width:700px){#discardBrowser .db-topline{padding-left:5px;padding-right:5px;gap:2px}#discardBrowser .db-tab{flex-basis:125px;padding:0 5px 0 8px;gap:4px}#discardBrowser .db-window-title{display:none}#discardBrowser .db-toolbar{padding-left:6px;padding-right:6px;gap:2px}#discardBrowser .db-address-wrap{padding:0 8px}#discardBrowser .db-tool{width:27px}}
+  :root{--discard-tabs-height:52px}
+  #discardBrowser .db-topline{height:100%;align-items:center;padding:4px 8px;gap:5px}
+  #discardBrowser .db-tabstrip{align-items:center;flex:1;min-width:0;touch-action:pan-x;overscroll-behavior-x:contain}
+  #discardBrowser .db-tab{height:42px;border-radius:10px;flex-basis:150px}
+  #discardBrowser .db-new,#discardBrowser .db-more{flex:0 0 44px;width:44px;height:44px;margin:0;font-size:21px}
+  #discardBrowser .db-close{width:28px;height:32px}
+  @media(max-width:760px){:root{--discard-tabs-height:calc(52px + env(safe-area-inset-top,0px))}#discardBrowser .db-topline{padding-top:calc(4px + env(safe-area-inset-top,0px))}#discardBrowser .db-tab{flex-basis:116px;min-width:104px;height:42px;gap:4px;padding:0 5px 0 8px}#discardBrowser .db-tab[aria-selected=true]{flex-basis:132px}#discardBrowser .db-title{font-size:13px}#discardBrowser .db-close{width:30px;height:38px}#discardBrowser .db-settings{min-width:0;width:min(300px,calc(100vw - 20px));box-sizing:border-box}}
   `;
   document.head.append(style);
   const bar = document.createElement("nav");
   bar.id = "discardBrowser";
   bar.hidden = true;
-  bar.setAttribute("aria-label","Discard browser tabs");
+  bar.setAttribute("aria-label","Discard game tabs");
   // Compact, stable tab previews: never clone full application DOM or run a
   // second copy of a game. Canvas games display their latest drawn frame.
   const preview=document.createElement("aside");
@@ -244,14 +218,6 @@
     previewTimer=setTimeout(()=>{
       if(!tab.isConnected||bar.hidden||document.body.classList.contains("db-app-fullscreen"))return;
       const data=byId[id];
-      if(isWeb(id)){
-        const h=document.createElement("div");h.className="db-preview-title";h.textContent="🌐 "+webName(id);
-        const a=document.createElement("div");a.className="db-preview-window";a.style.cssText="display:grid;place-items:center;color:#456";a.textContent="Website preview unavailable";
-        const f=document.createElement("div");f.className="db-preview-footer";f.textContent=webTabs[id]?.url||"New tab";
-        preview.append(h,a,f);
-        const b=tab.getBoundingClientRect();preview.style.left=Math.max(8,Math.min(window.innerWidth-298,b.left))+"px";
-        preview.style.top=Math.max(45,Math.min(window.innerHeight-240,b.bottom+8))+"px";preview.hidden=false;return;
-      }
       const title=document.createElement("div");
       title.className="db-preview-title";
       title.textContent=(data?data[2]+"  "+data[1]:"●  Discard")+" — Tab preview";
@@ -319,37 +285,15 @@
     activate("discard");
     document.getElementById("gamesToggle")?.click();
   };
-  function newWebTab(url=""){
-    if(!webEnabled){settingsPanel.hidden=false;modeMessage.textContent="Unlock Website Mode first.";modeInput.focus();return;}
-    const id="web:"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-    webTabs[id]={url:"",history:[],pos:-1};tabs.push(id);activate(id);
-    if(url)navigateWeb(id,url);
-  }
-  const newTab=tool("New tab","+ ",()=>webEnabled?newWebTab():openHub(),"db-new");
-  const windowTitle=document.createElement("span");windowTitle.className="db-window-title";windowTitle.textContent="Discard";
-  topLine.append(strip,newTab,windowTitle);
-  const toolbar=document.createElement("div");toolbar.className="db-toolbar";
-  const back=tool("Back","←",()=>goHistory(-1));
-  const forward=tool("Forward","→",()=>goHistory(1));
-  const reload=tool("Reload current tab","↻",()=>{
-    if(!isWeb(active)){window.location.reload();return;}
-    const frame=[...webPages.children].find(x=>x.dataset.id===active)?.querySelector("iframe");
-    if(frame?.dataset.url)frame.src=frame.dataset.url;
-  });
-  const home=tool("Discard home","⌂",()=>activate("discard"));
-  const addressWrap=document.createElement("div");addressWrap.className="db-address-wrap";
-  const lock=document.createElement("span");lock.className="db-lock";lock.textContent="◇";
-  const location=document.createElement("input");
-  location.className="db-address";location.setAttribute("aria-label","Discard address");
-  location.autocomplete="off";location.spellcheck=false;
-  location.placeholder="Search or enter website URL";
-  const more=tool("Browser settings","⋯",()=>{settingsPanel.hidden=!settingsPanel.hidden;});
+  const newTab=tool("Games","🎮",openHub,"db-new");
+  const more=tool("Tab settings","⋯",()=>{settingsPanel.hidden=!settingsPanel.hidden;});
   more.classList.add("db-more");
+  topLine.append(strip,newTab,more);
   const settingsPanel=document.createElement("section");settingsPanel.className="db-settings";settingsPanel.hidden=true;
-  settingsPanel.setAttribute("aria-label","Browser settings");
-  const settingsTitle=document.createElement("h3");settingsTitle.textContent="Browser settings";
+  settingsPanel.setAttribute("aria-label","Tab settings");
+  const settingsTitle=document.createElement("h3");settingsTitle.textContent="Tab settings";
   const themeLabel=document.createElement("label");themeLabel.textContent="Appearance";
-  const themeSelect=document.createElement("select");themeSelect.setAttribute("aria-label","Browser appearance");
+  const themeSelect=document.createElement("select");themeSelect.setAttribute("aria-label","Tab appearance");
   [["system","Use system"],["light","Light"],["dark","Dark"]].forEach(([value,label])=>{
     const option=document.createElement("option");option.value=value;option.textContent=label;themeSelect.append(option);
   });
@@ -386,7 +330,7 @@
     fullscreen.title=fullscreenText.textContent;
     fullscreen.setAttribute("aria-pressed",String(appFullscreen));
     settingsPanel.hidden=true;
-    if(appFullscreen && active!=="discard" && !isWeb(active) && !visible(root(active)))restoreActiveGame();
+    if(appFullscreen && active!=="discard" && !visible(root(active)))restoreActiveGame();
     window.dispatchEvent(new Event("resize"));
   };
   // Ctrl+F toggles the fake browser's current-tab fullscreen, not browser find
@@ -406,121 +350,27 @@
     }
   });
   setAppFullscreen(false);
-  const modeLabel=document.createElement("label");modeLabel.textContent="Website Mode password";
-  const modeInput=document.createElement("input");modeInput.type="password";modeInput.className="db-mode-input";modeInput.placeholder="Enter password";modeInput.autocomplete="off";
-  const modeButton=document.createElement("button");modeButton.type="button";
-  const modeMessage=document.createElement("p");modeMessage.className="db-mode-message";
-  const modeRefresh=()=>{
-    modeButton.textContent=webEnabled?"Lock Website Mode":"Unlock Website Mode";
-    modeMessage.textContent=webEnabled
-      ?"Website Mode enabled. Use + to open a website tab."
-      :"Enter the Website Mode password to unlock website tabs.";
-    modeInput.hidden=webEnabled;
-  };
-  modeButton.addEventListener("click",()=>{
-    if(webEnabled){
-      webEnabled=false;modeInput.value="";
-      activate("discard");
-      modeRefresh();return;
-    }
-    if(modeInput.value!==WEB_MODE_PASSWORD){
-      modeMessage.textContent="Incorrect password.";
-      modeInput.select();modeInput.focus();return;
-    }
-    webEnabled=true;modeInput.value="";
-    modeRefresh();render();
-    settingsPanel.hidden=true;
-    const savedTab=tabs.find(isWeb);
-    if(savedTab)activate(savedTab);else newWebTab();
-    location.focus();location.select();
-  });
-  modeInput.onkeydown=e=>{if(e.key==="Enter")modeButton.click()};
-  settingsPanel.append(settingsTitle,themeLabel,fullscreen,modeLabel,modeInput,modeButton,modeMessage);
-  modeRefresh();
+  settingsPanel.append(settingsTitle,themeLabel,fullscreen);
   updateTheme();
   document.addEventListener("pointerdown",event=>{
     if(!settingsPanel.hidden&&!settingsPanel.contains(event.target)&&event.target!==more)settingsPanel.hidden=true;
   });
-  location.addEventListener("blur",updateLocation);
-  location.addEventListener("keydown",event=>{
-    if(event.key==="Escape"){location.blur();return;}
-    if(event.key!=="Enter")return;
-    event.preventDefault();
-    const value=location.value.trim().toLowerCase();
-    const match=games.find(g=>value===g[0]||value===g[1].toLowerCase()||value==="discard://games/"+g[0]);
-    if(value==="discard"||value==="discard://home"||value==="discard://chats")activate("discard");
-    else if(value==="games"||value==="discard://games")openHub();
-    else if(match&&tabs.includes(match[0]))activate(match[0]);
-    else if(match)document.getElementById(match[3])?.click();
-    else if(!value)return;
-    else if(webEnabled){
-      const url=toURL(location.value);
-      if(!url){location.select();return;}
-      if(isWeb(active))navigateWeb(active,url);else newWebTab(url);
-      if(isSearch(new URL(url)))window.open(url,"_blank","noopener,noreferrer");
-    }else{settingsPanel.hidden=false;modeMessage.textContent="Unlock Website Mode to open websites.";modeInput.focus();}
-    location.blur();
-  });
-  addressWrap.append(lock,location);
-  toolbar.append(back,forward,reload,home,addressWrap,more);
-  const webPages=document.createElement("main");webPages.id="dbWebPages";webPages.hidden=true;document.body.append(webPages);
-  function navigateWeb(id,raw,backward=false){
-    const w=webTabs[id],url=toURL(raw);if(!w||!url||!webEnabled)return;
-    if(!backward){w.history=w.history.slice(0,w.pos+1);w.history.push(url);w.history=w.history.slice(-50);w.pos=w.history.length-1;}
-    w.url=url;saveWorkspace();syncWeb();updateLocation();
-  }
-  function goHistory(delta){
-    const w=isWeb(active)?webTabs[active]:null;if(!w||!webEnabled)return;
-    const pos=w.pos+delta;if(pos<0||pos>=w.history.length)return;w.pos=pos;navigateWeb(active,w.history[pos],true);
-  }
-  function updateLocation(){
-    const w=isWeb(active)?webTabs[active]:null;
-    back.disabled=!webEnabled||!w||w.pos<=0;forward.disabled=!webEnabled||!w||w.pos>=w.history.length-1;
-    if(document.activeElement!==location)location.value=w?(w.url||""):active==="discard"?"discard://chats":"discard://games/"+active;
-  }
-  function syncWeb(){
-    for(const el of [...webPages.children])if(!webTabs[el.dataset.id])el.remove();
-    for(const id of tabs.filter(isWeb)){
-      const w=webTabs[id];if(!w)continue;
-      let page=[...webPages.children].find(x=>x.dataset.id===id);
-      if(!page){
-        page=document.createElement("section");page.dataset.id=id;
-        const empty=document.createElement("div");empty.className="db-web-empty";empty.textContent="Search or enter a website above";
-        const note=document.createElement("div");note.className="db-web-notice";
-        const link=document.createElement("a");link.textContent="Open in browser";link.target="_blank";link.rel="noopener noreferrer";note.append(link);
-        const iframe=document.createElement("iframe");iframe.title="Website";iframe.referrerPolicy="strict-origin-when-cross-origin";
-        page.append(empty,note,iframe);webPages.append(page);
-      }
-      page.hidden=id!==active||!webEnabled;
-      const iframe=page.querySelector("iframe"),empty=page.querySelector(".db-web-empty"),note=page.querySelector(".db-web-notice");
-      const search=!!w.url&&isSearch(new URL(w.url));
-      empty.hidden=!!w.url&&!search;
-      empty.textContent=search?"Your search opens in a browser tab. Use Open in browser to reopen it.":"Search or enter a website above";
-      note.hidden=!w.url;
-      iframe.hidden=!w.url||search;
-      if(webEnabled&&w.url)note.querySelector("a").href=w.url;
-      if(webEnabled&&w.url&&!search){
-        if(iframe.dataset.url!==w.url&&(id===active||iframe.dataset.url)){iframe.src=w.url;iframe.dataset.url=w.url;}
-      }else if(iframe.dataset.url){iframe.removeAttribute("src");delete iframe.dataset.url;}
-    }
-    webPages.hidden=!webEnabled||!isWeb(active)||bar.hidden;
-  }
-  bar.append(topLine,toolbar,settingsPanel);
+  bar.append(topLine,settingsPanel);
   document.body.append(bar);
   function root(game) {return document.getElementById(byId[game]?.[4]);}
   function visible(el) {return !!el && !el.classList.contains("hidden") && !el.hasAttribute("hidden") && el.style.display!=="none";}
   function render() {
     hidePreview();
+    const oldScroll=strip.scrollLeft;
     strip.replaceChildren();
     for (const id of tabs) {
-      if(isWeb(id)&&!webEnabled)continue;
       const data = byId[id], tab = document.createElement("button");
       tab.type="button";tab.className="db-tab";tab.setAttribute("role","tab");
       tab.setAttribute("aria-selected",String(id===active));
-      tab.title=data?data[1]:isWeb(id)?webName(id):"Discard — your chats";
+      tab.title=data?data[1]:"Discard — your chats";
       const icon=document.createElement("span");icon.className="db-tab-icon";
-      if(data)icon.textContent=data[2];else if(isWeb(id))icon.textContent="🌐";else{const favicon=document.createElement("img");favicon.src="discard-icon.png";favicon.alt="";icon.append(favicon);}
-      const name=document.createElement("span");name.className="db-title";name.textContent=data?data[1]:isWeb(id)?webName(id):"Discard";
+      if(data)icon.textContent=data[2];else{const favicon=document.createElement("img");favicon.src="discard-icon.png";favicon.alt="";icon.append(favicon);}
+      const name=document.createElement("span");name.className="db-title";name.textContent=data?data[1]:"Discard";
       tab.append(icon,name);
       if(id==="discard"){
         const badge=document.createElement("span");badge.className="db-unread";
@@ -537,21 +387,23 @@
       tab.addEventListener("click",()=>activate(id));
       if (id!=="discard") {
         const close=document.createElement("button");
-        close.type="button";close.className="db-close";close.textContent="×";close.title="Close "+(data?.[1]||webName(id));
-        close.setAttribute("aria-label","Close "+(data?.[1]||webName(id))+" tab");
+        close.type="button";close.className="db-close";close.textContent="×";close.title="Close "+(data?.[1]||"Game");
+        close.setAttribute("aria-label","Close "+(data?.[1]||"Game")+" tab");
         close.addEventListener("click",e=>{e.stopPropagation();closeTab(id);});
         tab.append(close);
       }
       strip.append(tab);
     }
-    // Never overwrite in-progress address-bar input during notifications or rerenders.
-    updateLocation();
+    strip.scrollLeft=oldScroll;
+    const selected=strip.querySelector("[aria-selected=true]");
+    if(selected){const a=selected.getBoundingClientRect(),v=strip.getBoundingClientRect();if(a.left<v.left||a.right>v.right)selected.scrollIntoView({block:"nearest",inline:"nearest"});}
+
     for (const game of games) root(game[0])?.classList.toggle("db-away",game[0]!==active);
     // The browser bar is above game canvases and available even in full-screen game menus.
     const signedIn = visible(document.getElementById("chatView"));
     bar.hidden=!signedIn;
     document.body.classList.toggle("db-ready",signedIn);
-    syncWeb();
+
     if(!signedIn && appFullscreen)setAppFullscreen(false);
     if(signedIn && !restoreAttempted){
       restoreAttempted=true;
@@ -559,7 +411,7 @@
     }
   }
   function activate(id) {
-    if ((id!=="discard"&&!tabs.includes(id))||(isWeb(id)&&!webEnabled)) return;
+    if (id!=="discard"&&!tabs.includes(id)) return;
     hidePreview();
     active=id;
     saveWorkspace();
@@ -568,11 +420,11 @@
     }
     document.getElementById("gamesHub")?.classList.add("hidden");
     render();
-    if(id!=="discard"&&!isWeb(id))setTimeout(restoreActiveGame,0);
+    if(id!=="discard")setTimeout(restoreActiveGame,0);
     window.dispatchEvent(new Event("resize"));
   }
   function restoreActiveGame(){
-    if(restoring||active==="discard"||isWeb(active)||!tabs.includes(active))return;
+    if(restoring||active==="discard"||!tabs.includes(active))return;
     const game=byId[active];
     if(!game||visible(root(active)))return;
     const launcher=document.getElementById(game[3]);
@@ -596,12 +448,12 @@
     // Releasing an existing in-app game uses its own Leave/Back action where available.
     // The root is kept mounted until the game handles its own cleanup, so save/session
     // behavior is not silently reset by destroying its DOM.
-    if(isWeb(id))delete webTabs[id];else {root(id)?.classList.add("db-away");if(id==="racing")window.closeApexRacing?.();if(id==="brotato")window.closeBrotato?.();}
+    {root(id)?.classList.add("db-away");if(id==="racing")window.closeApexRacing?.();if(id==="brotato")window.closeBrotato?.();}
     saveWorkspace();
     document.getElementById("gamesHub")?.classList.add("hidden");
     if(active===id){
       const next=tabs[i]||tabs[i-1]||"discard";
-      activate(isWeb(next)&&!webEnabled?"discard":next);
+      activate(next);
     }
     else render();
   }
@@ -638,13 +490,11 @@
       e.preventDefault();closeTab(active);
     } else if((e.ctrlKey||e.metaKey)&&e.key==="Tab"){
       e.preventDefault();
-      const openTabs=webEnabled?tabs:tabs.filter(id=>!isWeb(id));
+      const openTabs=tabs;
       const i=openTabs.indexOf(active);
       activate(openTabs[(i+(e.shiftKey?-1:1)+openTabs.length)%openTabs.length]);
-    } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="t"&&webEnabled){
-      e.preventDefault();newWebTab();
-    } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="l"){
-      e.preventDefault();location.focus();location.select();
+    } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="t"){
+      e.preventDefault();openHub();
     } else if((e.ctrlKey||e.metaKey)&&e.key==="1"){
       e.preventDefault();activate("discard");
     }
@@ -676,6 +526,6 @@
     }).observe(el,{attributes:true,attributeFilter:["class","hidden","style"]});
   }
   // A chat invite can open a game without clicking the Games hub.
-  window.discardBrowserTabs={open:openGame,openWebsite:newWebTab,activate,close:closeTab,activeTab:()=>active};
+  window.discardBrowserTabs={open:openGame,activate,close:closeTab,activeTab:()=>active};
   render();
 })();
