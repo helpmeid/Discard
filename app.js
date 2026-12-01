@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.18";
+const APP_VERSION = "6.0.19";
 const UPDATE_LOG = [
+  { version: "6.0.19", notes: ["Apex: impact-localized six-zone roof collapse, buckled panels, preserved wheel sizes, stronger floor resistance, energy-based structural damage and synchronized deformation."] },
   { version: "6.0.18", notes: ["Apex: persistent chassis and roof collapse, vehicle-on-vehicle landing crush, stronger deformation, spatial obstacle indexing, snapshot coalescing and adaptive effects budgets."] },
   { version: "6.0.17", notes: ["Apex: vehicle fire and structural breakup, armor upgrades, reverse-to-forward transmission fix and closer Battle Bus camera."] },
   { version: "6.0.16", notes: ["Apex: free-roam recovery repairs and uprights your car at its current position and heading, aligning with local terrain instead of returning to the airstrip."] },
