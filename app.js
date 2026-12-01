@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.15";
+const APP_VERSION = "6.0.16";
 const UPDATE_LOG = [
+  { version: "6.0.16", notes: ["Apex: free-roam recovery repairs and uprights your car at its current position and heading, aligning with local terrain instead of returning to the airstrip."] },
   { version: "6.0.15", notes: ["Apex: low-latency realtime data channel with reliable lobby fallback, historical guest reconciliation, coherent interpolation, packet sequence protection, latency display and lighter multiplayer processing. Late joins no longer pause active free roam."] },
   { version: "6.0.14", notes: ["Apex: $15,000 nitrous upgrade for every car, Shift/controller/touch boost controls, traction-limited power, rechargeable tank and multiplayer synchronization."] },
   { version: "6.0.13", notes: ["Apex: 4.8 km Summit Playground, extra jumps and activity zones, mid-session vehicle switching and travel, late multiplayer joins, and continuous tire tread marks from individual wheel slip."] },
