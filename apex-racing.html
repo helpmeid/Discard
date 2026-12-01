@@ -709,6 +709,7 @@ function crushPoint(x,y,z,d,contacts,w,L,H){
 function roofField(c,x,z){const cells=c.roofCrush;if(!cells)return 0;const u=clamp((x+1)*.5,0,1),v=clamp((z+1)*1.0,0,2),j=Math.min(1,Math.floor(v)),t=v-j;return lerp(lerp(cells[j*2],cells[j*2+1],u),lerp(cells[(j+1)*2],cells[(j+1)*2+1],u),t);}
 function crushedPoint(x,y,z,c,w,L,H){
  const d=c.dent||[0,0,0,0],s=c.structure||[0,0,0],xn=clamp(x/w,-1,1),zn=clamp(z/L,-1,1);
+ if(!d.some(v=>v>0)&&!s.some(v=>v>0)&&!(c.roofCrush||[]).some(v=>v>0))return[x,y,z];
  const q=crushPoint(x,y,z,d,c.contacts,w,L,H),roof=roofField(c,xn,zn),t=clamp(y/H,0,1);
  const floor=Math.min(.32,H*.21),above=Math.max(0,y-floor),fold=Math.sin(xn*7.3+zn*8.7)*.55+Math.sin(zn*17.8-xn*5.1)*.45;
  const upper=clamp(above/Math.max(.1,H-floor),0,1),compression=roof*.91;
@@ -725,7 +726,7 @@ function refineCrashPanel(geo,transform,budget){
  if(n>420||n<6||budget.left<n*4||geo.morphAttributes.position?.length)return geo;
  if(!geo.boundingBox)geo.computeBoundingBox();const size=geo.boundingBox.clone().applyMatrix4(transform).getSize(v3(0,0,0));if(Math.max(size.x,size.y,size.z)<.6)return geo;
  const names=Object.keys(geo.attributes),out=Object.fromEntries(names.map(k=>[k,[]])),groups=geo.groups.length?geo.groups:[{start:0,count:n,materialIndex:0}],next=new T.BufferGeometry();
- const vertex=i=>Object.fromEntries(names.map(k=>{const a=geo.attributes[k],v=[];for(let j=0;j<a.itemSize;j++)v.push(a.getComponent(i,j));return[k,v]}));
+ const vertex=i=>Object.fromEntries(names.map(k=>{const a=geo.attributes[k],v=[];for(let j=0;j<a.itemSize;j++)v.push(j===0?a.getX(i):j===1?a.getY(i):j===2?a.getZ(i):j===3?a.getW(i):a.array[i*a.itemSize+j]);return[k,v]}));
  const midpoint=(a,b)=>Object.fromEntries(names.map(k=>[k,a[k].map((v,i)=>(v+b[k][i])*.5)]));
  const emit=(a,b,c)=>{for(const v of [a,b,c])for(const k of names)out[k].push(...v[k]);};
  for(const group of groups){const start=out.position.length/3;for(let i=group.start;i+2<Math.min(n,group.start+group.count);i+=3){const a=vertex(idx?idx.getX(i):i),b=vertex(idx?idx.getX(i+1):i+1),c=vertex(idx?idx.getX(i+2):i+2),ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a);emit(a,ab,ca);emit(ab,b,bc);emit(ca,bc,c);emit(ab,bc,ca);}if(geo.groups.length)next.addGroup(start,out.position.length/3-start,group.materialIndex);}
@@ -740,7 +741,7 @@ function prepareCrush(original,group,wheels=[]){
  for(let i=0;i<a.count;i++){point.set(a.getX(i),a.getY(i),a.getZ(i)).applyMatrix4(transform);base[i*3]=point.x;base[i*3+1]=point.y;base[i*3+2]=point.z}
  // Quantized/interleaved GLB attributes must be expanded before writing dents.
  let p=new Float32Array(a.count*3);for(let i=0;i<a.count;i++){p[i*3]=a.getX(i);p[i*3+1]=a.getY(i);p[i*3+2]=a.getZ(i)}g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));
- result.push({g,base,inverse});
+ const normals=g.attributes.normal,baseNormals=normals?new Float32Array(normals.count*3):null;if(normals)for(let i=0;i<normals.count;i++){baseNormals[i*3]=normals.getX(i);baseNormals[i*3+1]=normals.getY(i);baseNormals[i*3+2]=normals.getZ(i);}result.push({g,base,inverse,baseNormals});
  if(/headlight|taillight|tail_light|head_light|lamp|brakelight/.test(tags)){let center=new T.Box3().setFromObject(o).getCenter(v3(0,0,0)).applyMatrix4(groupInv);for(let m of mats)if(m.emissive&&'emissiveIntensity' in m)damageLights.push({m,intensity:m.emissiveIntensity,x:center.x,z:center.z})}
  });
  const wheelAnchors=wheels.map(({node})=>({node,base:node.position.clone(),p:node.getWorldPosition(v3(0,0,0)).applyMatrix4(groupInv),inverse:new T.Matrix4().multiplyMatrices(groupInv,node.parent.matrixWorld).invert()}));return{meshes:result,lights:damageLights,w,L,H,wheelAnchors};
@@ -749,7 +750,8 @@ function deformAsset(c){
  const cr=c.visual.asset.crush,d=c.dent;
  if(!cr){c.renderDamage=d.slice();return}
  const contacts=c.contacts||[0,0,0,0],point=new T.Vector3();
- for(const {g,base,inverse} of cr.meshes){
+ const structural=(c.structure||[]).some(v=>v>.2),wasStructural=(c.renderStructure||[]).some(v=>v>.2);
+ for(const {g,base,inverse,baseNormals} of cr.meshes){
   const position=g.attributes.position;
   for(let i=0;i<position.count;i++){
    const k=i*3;
@@ -759,7 +761,7 @@ function deformAsset(c){
   }
   // Preserve the GLB's authored shading and paint across deformed panel seams.
   position.needsUpdate=true;
-  if((c.structure||[]).some(v=>v>.2))g.computeVertexNormals();
+  if(structural)g.computeVertexNormals();else if(wasStructural&&baseNormals){g.setAttribute('normal',new T.BufferAttribute(baseNormals.slice(),3));}
   g.computeBoundingSphere();
   if(g.boundingBox)g.computeBoundingBox();
  }
@@ -1645,7 +1647,7 @@ function buildSplitVisual(c){
 }
 function updateSplitVisual(c,dt,inside){
  const v=c.visual;if(!c.split){if(v.splitVisual){dispose(v.splitVisual.root);v.splitVisual=null;}v.splitFailed=false;return;}
- if(v.splitVisual&&v.splitVisual.asset!==v.asset){dispose(v.splitVisual.root);v.splitVisual=null;v.splitFailed=false;}if(!v.splitVisual&&v.asset&&!v.splitFailed){try{v.splitVisual=buildSplitVisual(c);}catch(e){v.splitFailed=true;console.warn('Split geometry unavailable',e);}}
+ if(v.splitVisual&&v.splitVisual.asset!==v.asset){dispose(v.splitVisual.root);v.splitVisual=null;v.splitFailed=false;}if(!v.splitVisual&&v.asset&&!v.splitFailed){try{if(v.asset.crush)deformAsset(c);v.splitVisual=buildSplitVisual(c);}catch(e){v.splitFailed=true;console.warn('Split geometry unavailable',e);}}
  const fx=v.splitVisual;if(!fx)return;v.asset.group.visible=false;fx.root.visible=!inside;
  const inverse=new T.Quaternion().setFromAxisAngle(v3(0,1,0),-c.yaw),base=v.root.position;
  for(let k=0;k<2;k++){const b=c.split[k],part=fx.halves[k],p=v3(b.p[0]-base.x,b.p[1]-base.y,b.p[2]-base.z).applyQuaternion(inverse),q=inverse.clone().multiply(new T.Quaternion(...b.q));if(mode==='guest'&&fx.shown){part.position.lerp(p,1-Math.exp(-dt*22));part.quaternion.slerp(q,1-Math.exp(-dt*22));}else{part.position.copy(p);part.quaternion.copy(q);}}
