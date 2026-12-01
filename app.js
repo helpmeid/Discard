@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.7";
+const APP_VERSION = "6.0.8";
 const UPDATE_LOG = [
+  { version: "6.0.8", notes: ["Apex: dedicated Battle Bus first-person cab, improved momentum-based rollovers and automatic two-second AI recovery when stuck or wrecked."] },
   { version: "6.0.7", notes: ["Apex: 18 new paint patterns including flames, lightning, digital camo, honeycomb, carbon weave and rally liveries; consistent shader-based patterns on imported and built-in vehicles."] },
   { version: "6.0.6", notes: ["Apex: equip snowplows, V-plows or heavy armored plows on any car; visible garage parts, saved upgrades, extra mass, collision reach and frontal damage protection."] },
   { version: "6.0.5", notes: ["Apex: imported high-detail model sources for all 19 additional vehicles; common paint, lighting, wheel and damage hooks, with explicit lightweight fallback status."] },
