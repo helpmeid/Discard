@@ -1181,7 +1181,7 @@ function tickWreck(c,dt){
  c.flipAngle=Math.atan2(-up[0],up[1]);c.flipLift=Math.max(0,pos[1]-c.altitude-s.com);
  if(hit>3.2&&rules.damage&&simTime-(c.rbHitAt??-10)>.13){c.rbHitAt=simTime;c.hp=Math.max(0,c.hp-hit*1.3*armorFactor(c));c.engine=Math.max(0,c.engine-hit*.45*armorFactor(c));const side=up[1]<-.4?0:up[0]>0?2:3;crushStructure(c,hit*armorFactor(c),up[1]<.35?4:side);c.dent[side]=clamp(c.dent[side]+hit*.025*armorFactor(c),0,1);if(hitPoint)crashBurst(hitPoint[0],hitPoint[2],0,0,hit,c.color,c.engine);if(hit*armorFactor(c)>34&&c.hp<48&&up[1]>.35){ruptureCar(c,hit,0,0);return;}}
  const slow=contact&&rbLen(w)<.5&&rbLen(v)<1.05;c.rbRest=slow?(c.rbRest||0)+dt:0;
- if(c.rbRest>.45){if(up[1]>.89&&!c.exploded){const offset=rbRotate(q,[0,s.com,0]);c.x-=offset[0];c.z-=offset[2];c.altitude=freeGround(c.x,c.z);c.groundedWheels=4;c.rbQ=null;c.rbW=null;c.rbY=null;c.rbVY=0;c.flip=0;c.flipAngle=0;c.flipLift=0;c.roll=c.pitch=0;c.airVY=0;c.av=0;c.tireState=null;}else{c.flip=2;}}
+ if(c.rbRest>.45){if(up[1]>.89&&!c.exploded&&!(c.structure||[]).some(v=>v>.90)){const offset=rbRotate(q,[0,s.com,0]);c.x-=offset[0];c.z-=offset[2];c.altitude=freeGround(c.x,c.z);c.groundedWheels=4;c.rbQ=null;c.rbW=null;c.rbY=null;c.rbVY=0;c.flip=0;c.flipAngle=0;c.flipLift=0;c.roll=c.pitch=0;c.airVY=0;c.av=0;c.tireState=null;}else{c.flip=2;}}
  else c.flip=1;
 }
 function tickVehicleFire(c,dt){
@@ -1207,7 +1207,7 @@ function tickSplit(c,dt){
   b.v[1]-=9.81*dt;b.v=rbScale(b.v,Math.exp(-dt*.09));b.w=rbScale(b.w,Math.exp(-dt*.19));
   const spin=rbLen(b.w);if(spin>.0001)b.q=rbNormalize(rbMul(rbAxis(rbUnit(b.w),spin*dt),b.q));b.p=rbAdd(b.p,rbScale(b.v,dt));
   let deepest=0,point=null;for(const x of [-half[0],half[0]])for(const y of [-shape.com,shape.h-shape.com])for(const z of [-half[2],half[2]]){const r=rbRotate(b.q,[x,y,z]),p=rbAdd(b.p,r),d=freeGround(p[0],p[2])-p[1];if(d>deepest){deepest=d;point=r;}}
-  if(point){b.p[1]+=Math.min(deepest,.5);const vv=rbAdd(b.v,rbCross(b.w,point)),vn=vv[1];if(vn<0){const mass=shape.mass*.5,inv=[12/(mass*(s.roof*s.roof+4*half[2]*half[2])),12/(mass*(s.w*s.w+4*half[2]*half[2])),12/(mass*(s.w*s.w+s.roof*s.roof))],part={inv},n=[0,1,0],rn=rbCross(point,n),j=-vn*(vn< -2?1.28:1)/(1/mass+rbDot(rbCross(rbInvI(b.q,part,rn),point),n));b.v[1]+=j/mass;b.w=rbAdd(b.w,rbInvI(b.q,part,rbScale(rn,j)));}b.v[0]*=Math.exp(-dt*5);b.v[2]*=Math.exp(-dt*5);b.w=rbScale(b.w,Math.exp(-dt*4));}
+  if(point){b.p[1]+=Math.min(deepest,.5);const vv=rbAdd(b.v,rbCross(b.w,point)),vn=vv[1];if(vn<0){const mass=shape.mass*.5,inv=[12/(mass*(shape.h*shape.h+4*half[2]*half[2])),12/(mass*(4*half[0]*half[0]+4*half[2]*half[2])),12/(mass*(4*half[0]*half[0]+shape.h*shape.h))],part={inv},n=[0,1,0],rn=rbCross(point,n),j=-vn*(vn< -2?1.28:1)/(1/mass+rbDot(rbCross(rbInvI(b.q,part,rn),point),n));b.v[1]+=j/mass;b.w=rbAdd(b.w,rbInvI(b.q,part,rbScale(rn,j)));}b.v[0]*=Math.exp(-dt*5);b.v[2]*=Math.exp(-dt*5);b.w=rbScale(b.w,Math.exp(-dt*4));}
   if(track.free){for(const k of [0,2])if(Math.abs(b.p[k])>FREE_EDGE-3){b.p[k]=clamp(b.p[k],-FREE_EDGE+3,FREE_EDGE-3);b.v[k]*=-.25;}}
   else {const n=nearest(b.p[0],b.p[2]),limit=track.width*.5+2.5;if(Math.abs(n.lateral)>limit){const sign=Math.sign(n.lateral),dx=n.p.nx*sign,dz=n.p.nz*sign,over=Math.abs(n.lateral)-limit;b.p[0]-=dx*over;b.p[2]-=dz*over;const v=b.v[0]*dx+b.v[2]*dz;if(v>0){b.v[0]-=dx*v*1.2;b.v[2]-=dz*v*1.2;}}}
   b.rest=point&&rbLen(b.v)<.5&&rbLen(b.w)<.45?(b.rest||0)+dt:0;
@@ -1253,7 +1253,7 @@ function updateNitrous(c,u,dt,eligible){
 }
 const CAR_PHYSICS_DT=1/120;
 function drive(c,u,dt,predict=false){
- if(u.r&&!predict)recover(c);if(c.exploded||c.flip||c.split){c.nitrousActive=false;if(!predict){if(c.split)tickSplit(c,dt);else tickWreck(c,dt);}return;}if(track.free){c.freePrevX=c.x;c.freePrevZ=c.z;}
+ if(u.r&&!predict)recover(c);if(!predict&&!c.exploded&&!c.flip&&!c.split&&(c.structure||[]).some(v=>v>.90))rbStart(c);if(c.exploded||c.flip||c.split){c.nitrousActive=false;if(!predict){if(c.split)tickSplit(c,dt);else tickWreck(c,dt);}return;}if(track.free){c.freePrevX=c.x;c.freePrevZ=c.z;}
  const s=c.driveSpec||(c.driveSpec=tuned(c.car,c.build)),n=nearest(c.x,c.z),half=track.width/2,fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),rx=fz,rz=-fx,forward=c.vx*fx+c.vz*fz,side=c.vx*rx+c.vz*rz,speed=Math.hypot(c.vx,c.vz);
  c.roadLateral=n.lateral||0;c.roadNX=n.p?.nx||0;c.roadNZ=n.p?.nz||0;const contact=chassisContact(c,s,dt);const surface=track.free?freeSurface(c.x,c.z):tireSurface(n.dist,half,s.w,track.wet),assist=c.build?.assist!=='off',sus=c.build?.suspension||0,mass=s.mass,weight=mass*9.81,rad=.355,grip=s.grip*(1-c.wheel*.45);
  c.off=surface.runoff>.35;
@@ -1338,7 +1338,7 @@ let lap=track.open?(c.progress>=track.raceDistance-.05&&p>=track.finishIndex*tra
 function collision(a,b){if(a.split||b.split)return;if(Math.abs(a.x-b.x)>specs[a.car].len+specs[b.car].len+2||Math.abs(a.z-b.z)>specs[a.car].len+specs[b.car].len+2)return;const ay=a.rbQ?a.rbY-rbShape(a).com:a.altitude||0,by=b.rbQ?b.rbY-rbShape(b).com:b.altitude||0;if(Math.abs(ay-by)>Math.max(rbShape(a).h,rbShape(b).h)+.4)return;
  let sa=specs[a.car],sb=specs[b.car],ax=Math.sin(a.yaw),az=Math.cos(a.yaw),bx=Math.sin(b.yaw),bz=Math.cos(b.yaw);
  const pa=plowType(a),pb=plowType(b),ea=PLOW_REACH[pa],eb=PLOW_REACH[pb],ma=sa.mass+PLOW_MASS[pa]+ARMOR_MASS[armorType(a)],mb=sb.mass+PLOW_MASS[pb]+ARMOR_MASS[armorType(b)];
- const shape=(c,s,extra,p,fx,fz)=>({x:c.x+fx*extra*.5,z:c.z+fz*extra*.5,l:s.len*.48+extra*.5,w:s.w*.48*(PLOW_WIDTH[p]||1),fx,fz});
+ const shape=(c,s,extra,p,fx,fz)=>({x:c.x+fx*extra*.5,z:c.z+fz*extra*.5,l:s.len*.48*crashScale(c)[2]+extra*.5,w:s.w*.48*crashScale(c)[0]*(PLOW_WIDTH[p]||1),fx,fz});
  const A=shape(a,sa,ea,pa,ax,az),B=shape(b,sb,eb,pb,bx,bz),dx=B.x-A.x,dz=B.z-A.z;
  if(Math.abs(dx)>A.l+B.l+A.w+B.w||Math.abs(dz)>A.l+B.l+A.w+B.w)return;
  let min=Infinity,nx=0,nz=0;
