@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.2";
+const APP_VERSION = "6.0.3";
 const UPDATE_LOG = [
+  { version: "6.0.3", notes: ["Apex: all 23 vehicles have local model assets; 19 new lightweight models, shared garage/AI/multiplayer rendering, paint and damage integration, and model retries."] },
   { version: "6.0.2", notes: ["Apex: $50,000 Battle Bus, rollover physics, explosions and repairable wrecks."] },
   { version: "6.0.1", notes: ["Apex: smoother guest driving, buffered remote cars, fixed-step prediction and reduced network congestion."] },
   { version: "6.0.0", notes: ["Apex: restored Canyon Sprint, Midnight Expressway and Forest Highway, with lighter scenery, safer race startup and finish-line handling."] },
