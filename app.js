@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.1.11";
+const APP_VERSION = "6.1.12";
 const UPDATE_LOG = [
+  { version: "6.1.12", notes: ["Profile pictures: crop, drag, zoom, rotate and preview before applying."] },
   { version: "6.1.11", notes: ["Apex: independent bundled glTF reader, reliable car fallback, race startup without waiting for model downloads, engine retry and startup diagnostics."] },
   { version: "6.1.10", notes: ["Apex: follow the front half of a split vehicle with a stable chase camera; restore the selected view on repair."] },
   { version: "6.1.9", notes: ["Apex: impact-localized six-zone roof collapse, buckled panels, preserved wheel sizes, stronger floor resistance, energy-based structural damage and synchronized deformation."] },
@@ -4438,6 +4439,151 @@ function resizeImage(file) {
   });
 }
 
+
+// Edit the square avatar before sending it through the existing profile API.
+let avatarEditorOpen = false;
+async function editProfileAvatar(file) {
+  if (avatarEditorOpen) return null;
+  avatarEditorOpen = true;
+  const url = URL.createObjectURL(file);
+  let dialog;
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("That file is not a readable image."));
+      img.src = url;
+    });
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error("Invalid image.");
+    dialog = document.createElement("dialog");
+    dialog.setAttribute("aria-label", "Edit profile picture");
+    dialog.style.cssText = "position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;border:1px solid var(--line,#aaa);border-radius:16px;background:var(--white,#fff);color:var(--ink,#222);box-shadow:0 15px 65px #0008;font:14px system-ui;text-align:center;";
+    dialog.innerHTML = '<h2 style="margin:0 0 6px;font-size:19px">Edit profile picture</h2><p style="margin:0 0 12px;font-size:13px">Drag to position. Scroll or pinch to zoom.</p><div style="position:relative;width:min(100%,280px);margin:auto;overflow:hidden;border-radius:10px;aspect-ratio:1;background:#222"><canvas width="320" height="320" tabindex="0" aria-label="Picture crop. Arrow keys move the picture; plus and minus zoom." style="display:block;width:100%;height:100%;touch-action:none;cursor:grab"></canvas><div style="position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 150px #0009,inset 0 0 0 2px #fff9;pointer-events:none"></div></div><label style="display:flex;align-items:center;gap:10px;margin:14px 0 10px">Zoom <input data-zoom type="range" min="1" max="5" step="0.01" value="1" style="flex:1;min-width:0"><span data-percent style="width:46px">100%</span></label><div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:14px"><button class="profile-btn" data-left type="button" aria-label="Rotate left">↶ Rotate</button><button class="profile-btn" data-right type="button" aria-label="Rotate right">↷ Rotate</button><button class="profile-btn" data-reset type="button">Reset</button></div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="profile-btn" data-cancel type="button">Cancel</button><button class="profile-btn primary" data-apply type="button">Apply picture</button></div>';
+    document.body.append(dialog);
+    const canvas = dialog.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    const range = dialog.querySelector("[data-zoom]");
+    const percent = dialog.querySelector("[data-percent]");
+    const N = canvas.width, half = N / 2;
+    let x = 0, y = 0, zoom = 1, turns = 0;
+    const pointers = new Map();
+    const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
+    const scale = () => N / Math.min(image.naturalWidth, image.naturalHeight) * zoom;
+    function draw() {
+      const rotated = Math.abs(turns % 2) === 1;
+      const w = (rotated ? image.naturalHeight : image.naturalWidth) * scale();
+      const h = (rotated ? image.naturalWidth : image.naturalHeight) * scale();
+      x = clamp(x, Math.max(0, (w - N) / 2));
+      y = clamp(y, Math.max(0, (h - N) / 2));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, N, N);
+      ctx.save();
+      ctx.translate(half + x, half + y);
+      ctx.rotate(turns * Math.PI / 2);
+      ctx.scale(scale(), scale());
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      ctx.restore();
+      range.value = String(zoom);
+      percent.textContent = Math.round(zoom * 100) + "%";
+    }
+    function setZoom(value, anchorX = half, anchorY = half) {
+      const next = Math.max(1, Math.min(5, value));
+      const ratio = next / zoom;
+      x = anchorX - half - (anchorX - half - x) * ratio;
+      y = anchorY - half - (anchorY - half - y) * ratio;
+      zoom = next;
+      draw();
+    }
+    function point(event) {
+      const rect = canvas.getBoundingClientRect();
+      return {x:(event.clientX - rect.left) * N / rect.width, y:(event.clientY - rect.top) * N / rect.height};
+    }
+    canvas.addEventListener("pointerdown", event => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      canvas.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, point(event));
+      canvas.style.cursor = "grabbing";
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (!pointers.has(event.pointerId)) return;
+      const before = pointers.get(event.pointerId), after = point(event);
+      if (pointers.size === 1) {
+        x += after.x - before.x; y += after.y - before.y;
+        pointers.set(event.pointerId, after); draw();
+      } else {
+        const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
+        if (!other) return;
+        const oldDistance = Math.hypot(before.x - other.x, before.y - other.y);
+        const newDistance = Math.hypot(after.x - other.x, after.y - other.y);
+        if (oldDistance > 1) {
+          setZoom(zoom * newDistance / oldDistance, (before.x + other.x) / 2, (before.y + other.y) / 2);
+          x += (after.x - before.x) / 2; y += (after.y - before.y) / 2;
+          draw();
+        }
+        pointers.set(event.pointerId, after);
+      }
+    });
+    const releasePointer = event => {
+      pointers.delete(event.pointerId);
+      if (!pointers.size) canvas.style.cursor = "grab";
+    };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => canvas.addEventListener(type, releasePointer));
+    canvas.addEventListener("wheel", event => {
+      event.preventDefault();
+      const p = point(event);
+      setZoom(zoom * Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.035 : 0.002)), p.x, p.y);
+    }, {passive:false});
+    canvas.addEventListener("keydown", event => {
+      const step = event.shiftKey ? 15 : 4;
+      if (event.key === "ArrowLeft") x -= step;
+      else if (event.key === "ArrowRight") x += step;
+      else if (event.key === "ArrowUp") y -= step;
+      else if (event.key === "ArrowDown") y += step;
+      else if (event.key === "+" || event.key === "=") setZoom(zoom * 1.1);
+      else if (event.key === "-") setZoom(zoom / 1.1);
+      else return;
+      event.preventDefault(); draw();
+    });
+    range.addEventListener("input", () => setZoom(Number(range.value)));
+    function rotate(direction) {
+      turns = (turns + direction + 4) % 4;
+      const oldX = x;
+      x = -direction * y; y = direction * oldX;
+      draw();
+    }
+    dialog.querySelector("[data-left]").onclick = () => rotate(-1);
+    dialog.querySelector("[data-right]").onclick = () => rotate(1);
+    dialog.querySelector("[data-reset]").onclick = () => { x = y = turns = 0; zoom = 1; draw(); };
+    draw();
+    return await new Promise((resolve, reject) => {
+      let result = null;
+      dialog.addEventListener("close", () => resolve(result), {once:true});
+      dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
+      dialog.querySelector("[data-apply]").onclick = () => {
+        try {
+          const output = document.createElement("canvas");
+          output.width = output.height = 256;
+          const out = output.getContext("2d");
+          out.imageSmoothingQuality = "high";
+          out.drawImage(canvas, 0, 0, 256, 256);
+          result = output.toDataURL("image/jpeg", 0.87);
+          if (result.length > 300000) result = output.toDataURL("image/jpeg", 0.65);
+          if (!result.startsWith("data:image/jpeg;base64,") || result.length > 300000) throw new Error("Could not prepare that profile picture.");
+          dialog.close();
+        } catch (error) { reject(error); }
+      };
+      dialog.showModal();
+    });
+  } finally {
+    dialog?.remove();
+    URL.revokeObjectURL(url);
+    avatarEditorOpen = false;
+  }
+}
+
 document.querySelector("#profileSave").addEventListener("click", () => saveProfile({ displayName: displayNameInput.value }, "Name saved"));
 document.querySelector("#avatarRemove").addEventListener("click", () => saveProfile({ avatar: null }, "Picture removed"));
 document.querySelector("#avatarFile").addEventListener("change", async event => {
@@ -4445,7 +4591,8 @@ document.querySelector("#avatarFile").addEventListener("change", async event => 
   event.target.value = "";
   if (!file) return;
   try {
-    await saveProfile({ avatar: await resizeImage(file) }, "Picture updated");
+    const avatar = await editProfileAvatar(file);
+    if (avatar !== null) await saveProfile({ avatar }, "Picture updated");
   } catch (error) {
     settingsStatus.textContent = error.message;
   }
