@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.5";
+const APP_VERSION = "6.0.6";
 const UPDATE_LOG = [
+  { version: "6.0.6", notes: ["Apex: equip snowplows, V-plows or heavy armored plows on any car; visible garage parts, saved upgrades, extra mass, collision reach and frontal damage protection."] },
   { version: "6.0.5", notes: ["Apex: imported high-detail model sources for all 19 additional vehicles; common paint, lighting, wheel and damage hooks, with explicit lightweight fallback status."] },
   { version: "6.0.4", notes: ["Apex: independent local graphics for each player, longer view distance, sharper textures, optional fixed resolution and anti-aliasing, improved Ultra shadow and mirror performance, and spatial scenery batching."] },
   { version: "6.0.3", notes: ["Apex: all 23 vehicles have local model assets; 19 new lightweight models, shared garage/AI/multiplayer rendering, paint and damage integration, and model retries."] },
