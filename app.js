@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.12";
+const APP_VERSION = "6.0.13";
 const UPDATE_LOG = [
+  { version: "6.0.13", notes: ["Apex: 4.8 km Summit Playground, extra jumps and activity zones, mid-session vehicle switching and travel, late multiplayer joins, and continuous tire tread marks from individual wheel slip."] },
   { version: "6.0.12", notes: ["Apex: load committed vehicle assets first, preserve vehicle meshes during render recovery, isolate optional graphics errors and extend the Battle Bus chase camera."] },
   { version: "6.0.11", notes: ["Apex: four-wheel sprung suspension and physical terrain contact, independent airborne motion, hill traction and gravity, underbody impacts, weight transfer and improved tire-force steering."] },
   { version: "6.0.10", notes: ["Apex: center-of-mass rigid-body crash rotation with terrain contact and friction, synchronized 3D tumbling, redesigned Battle Bus first-person view and mirrors, and corrected chase/bumper cameras."] },

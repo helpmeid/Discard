@@ -974,7 +974,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=6.0.12"></script>
+  <script src="app.js?v=6.0.13"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1017,11 +1017,11 @@
        if(signal.aborted)request.abort();
        const timer=setTimeout(cancel,22000);
        try{
-         if(value!==pinned)url.searchParams.set("v","1.8.1-"+Date.now());
+         if(value!==pinned)url.searchParams.set("v","1.8.2-"+Date.now());
          const res=await fetch(url.href,{cache:value===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});
          if(!res.ok)throw Error("HTTP "+res.status);
          const t=await res.text();
-         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build" content="1.8.1"')||!t.includes('id="stage"'))throw Error("Invalid game file");
+         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build" content="1.8.2"')||!t.includes('id="stage"'))throw Error("Invalid game file");
          return t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');
        }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
      });
@@ -1043,7 +1043,7 @@
 })();</script>
 
   <script src="rumble.js?v=2.1.0"></script>
-  <script src="discard-browser.js?v=6.0.12"></script>
+  <script src="discard-browser.js?v=6.0.13"></script>
   <script src="update-check.js?v=1.5.0"></script>
   <script src="mobile.js?v=5.6.9"></script>
 </body>
