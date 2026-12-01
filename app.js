@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.10";
+const APP_VERSION = "6.0.11";
 const UPDATE_LOG = [
+  { version: "6.0.11", notes: ["Apex: four-wheel sprung suspension and physical terrain contact, independent airborne motion, hill traction and gravity, underbody impacts, weight transfer and improved tire-force steering."] },
   { version: "6.0.10", notes: ["Apex: center-of-mass rigid-body crash rotation with terrain contact and friction, synchronized 3D tumbling, redesigned Battle Bus first-person view and mirrors, and corrected chase/bumper cameras."] },
   { version: "6.0.9", notes: ["Apex: Summit Playground, a 2.4 km free-roam world with driveable mountains, hills, six jumps, airstrip, dirt arena, slalom, crash blocks, AI and multiplayer."] },
   { version: "6.0.8", notes: ["Apex: dedicated Battle Bus first-person cab, improved momentum-based rollovers and automatic two-second AI recovery when stuck or wrecked."] },
