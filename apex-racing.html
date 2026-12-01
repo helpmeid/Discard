@@ -1163,7 +1163,7 @@ function tickWreck(c,dt){
  c.x=pos[0];c.z=pos[2];c.rbY=pos[1];c.rbQ=q;c.rbW=w;c.rbVY=v[1];c.vx=v[0];c.vz=v[2];c.av=w[1];c.altitude=freeGround(c.x,c.z);
  const forward=rbRotate(q,[0,0,1]),up=rbRotate(q,[0,1,0]);if(Math.hypot(forward[0],forward[2])>.1)c.yaw=Math.atan2(forward[0],forward[2]);
  c.flipAngle=Math.atan2(-up[0],up[1]);c.flipLift=Math.max(0,pos[1]-c.altitude-s.com);
- if(hit>3.2&&rules.damage&&simTime-(c.rbHitAt??-10)>.13){c.rbHitAt=simTime;c.hp=Math.max(0,c.hp-hit*1.3*armorFactor(c));c.engine=Math.max(0,c.engine-hit*.45*armorFactor(c));const side=up[1]<-.4?0:up[0]>0?2:3;c.dent[side]=clamp(c.dent[side]+hit*.025*armorFactor(c),0,1);if(hitPoint)crashBurst(hitPoint[0],hitPoint[2],0,0,hit,c.color,c.engine);}
+ if(hit>3.2&&rules.damage&&simTime-(c.rbHitAt??-10)>.13){c.rbHitAt=simTime;c.hp=Math.max(0,c.hp-hit*1.3*armorFactor(c));c.engine=Math.max(0,c.engine-hit*.45*armorFactor(c));const side=up[1]<-.4?0:up[0]>0?2:3;c.dent[side]=clamp(c.dent[side]+hit*.025*armorFactor(c),0,1);if(hitPoint)crashBurst(hitPoint[0],hitPoint[2],0,0,hit,c.color,c.engine);if(hit*armorFactor(c)>30&&c.hp<48){ruptureCar(c,hit,0,0);return;}}
  const slow=contact&&rbLen(w)<.5&&rbLen(v)<1.05;c.rbRest=slow?(c.rbRest||0)+dt:0;
  if(c.rbRest>.45){if(up[1]>.89&&!c.exploded){const offset=rbRotate(q,[0,s.com,0]);c.x-=offset[0];c.z-=offset[2];c.altitude=freeGround(c.x,c.z);c.groundedWheels=4;c.rbQ=null;c.rbW=null;c.rbY=null;c.rbVY=0;c.flip=0;c.flipAngle=0;c.flipLift=0;c.roll=c.pitch=0;c.airVY=0;c.av=0;c.tireState=null;}else{c.flip=2;}}
  else c.flip=1;
@@ -1262,7 +1262,7 @@ function drive(c,u,dt,predict=false){
  c.driveGear=gear;c.shiftTime=Math.max(0,(c.shiftTime||0)-dt);c.gear=reverse||forward<-.7?0:gear;
  let rpm=clamp(wheelRPM*ratios[gear-1]+(!ev?t*Math.max(0,1200-wheelRPM*ratios[gear-1]):0),ev?0:850,redline);c.rpm=lerp(c.rpm||850,rpm,1-Math.exp(-dt*16));
  const torque=s.power*1000/((ev?10500:5900)*TAU/60)*(ev?clamp(1.16-rpm/21000,.34,1):(.71+.31*Math.sin(clamp((rpm-850)/6800,0,1)*Math.PI)));
- let driveForce=boost*t*Math.min(torque*ratios[gear-1]*final*.9/rad,s.power*1000/Math.max(5,Math.abs(forward)))*(.20+.80*c.engine/100)*(c.shiftTime>0?.16:1)*(1-clamp((forward-maxSpeed+3)/7,0,1));
+ let driveForce=boost*t*Math.min(torque*ratios[gear-1]*final*.9/rad,s.power*1000/Math.max(5,Math.abs(forward)))*(c.engine>0?.20+.80*c.engine/100:0)*(c.shiftTime>0?.16:1)*(1-clamp((forward-maxSpeed+3)/7,0,1));
  let brakeForce=bped*weight*(1.08+.08*(c.build?.brakes||0));
  if(reverse){driveForce=-Math.min(4200,mass*2.8)*bped*(1-clamp((-forward-9)/5,0,1));brakeForce=0}if(changingToForward&&forward<-.55){driveForce=0;brakeForce=weight*.85*gas;}else if(gas>.12){brakeForce=0;}
  const down=Math.min(weight*.38,speed*speed*(c.build?.aero?1.8:.55)),transfer=clamp((c.longAcc||0)*(.53-sus*.035)/(s.base*9.81),-.20,.20),loadF=clamp(staticFront-transfer,.24,.76),latTransfer=clamp((c.latAcc||0)*(.52-sus*.03)/(s.w*9.81),-.25,.25);
@@ -1308,7 +1308,7 @@ function drive(c,u,dt,predict=false){
  if(speed<.24&&gas<.035&&t<.035&&!reverse&&contact.contacts>=2&&Math.hypot(slopeLong,slopeSide)<.20){c.vx=c.vz=c.av=0;for(const w of wheelState)w.omega=0;}
  c.yaw=wrap(c.yaw+c.av*dt);c.x+=c.vx*dt;c.z+=c.vz*dt;
  chassisIntegrate(c,s,contact,dt,long,lateral,tireY,predict);
- if(c.flip)return;
+ if(c.flip||c.exploded||c.split)return;
  if(!predict&&rules.damage&&contact.contacts>0&&Math.abs(c.roll)>.38&&Math.abs(lateral)>7&&speed>16)beginFlip(c,Math.sign(c.roll),Math.abs(lateral)*.65);
  const rSlip=slipRear;
  if(!predict&&(!c.lastMarkTick||simTime-c.lastMarkTick>=1/30)){c.lastMarkTick=simTime;tireTrails(c,1/30);}
@@ -1589,7 +1589,7 @@ function buildSplitVisual(c){
 }
 function updateSplitVisual(c,dt,inside){
  const v=c.visual;if(!c.split){if(v.splitVisual){dispose(v.splitVisual.root);v.splitVisual=null;}v.splitFailed=false;return;}
- if(!v.splitVisual&&v.asset&&!v.splitFailed){try{v.splitVisual=buildSplitVisual(c);}catch(e){v.splitFailed=true;console.warn('Split geometry unavailable',e);}}
+ if(v.splitVisual&&v.splitVisual.asset!==v.asset){dispose(v.splitVisual.root);v.splitVisual=null;v.splitFailed=false;}if(!v.splitVisual&&v.asset&&!v.splitFailed){try{v.splitVisual=buildSplitVisual(c);}catch(e){v.splitFailed=true;console.warn('Split geometry unavailable',e);}}
  const fx=v.splitVisual;if(!fx)return;v.asset.group.visible=false;fx.root.visible=!inside;
  const inverse=new T.Quaternion().setFromAxisAngle(v3(0,1,0),-c.yaw),base=v.root.position;
  for(let k=0;k<2;k++){const b=c.split[k],part=fx.halves[k],p=v3(b.p[0]-base.x,b.p[1]-base.y,b.p[2]-base.z).applyQuaternion(inverse),q=inverse.clone().multiply(new T.Quaternion(...b.q));if(mode==='guest'&&fx.shown){part.position.lerp(p,1-Math.exp(-dt*22));part.quaternion.slerp(q,1-Math.exp(-dt*22));}else{part.position.copy(p);part.quaternion.copy(q);}}
