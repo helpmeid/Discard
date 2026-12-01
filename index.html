@@ -974,7 +974,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=6.1.10"></script>
+  <script src="app.js?v=6.1.11"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -997,7 +997,7 @@
  const root=document.getElementById("apexRoot"),frame=document.getElementById("apexFrame");
  const status=document.createElement("div");status.style.cssText="flex:1;display:grid;place-content:center;text-align:center;padding:24px;color:#eef5ff;background:#10151c;font:15px system-ui;gap:12px";status.setAttribute("role","status");
  const message=document.createElement("div"),retry=document.createElement("button");retry.type="button";retry.textContent="Retry loading game";retry.style.cssText="padding:12px;border:1px solid #60788d;border-radius:8px;background:#233544;color:white;cursor:pointer";status.append(message,retry);frame.before(status);frame.style.display="none";
- let generation=0,loading=false,loaded=false,controller=null;
+ let generation=0,loading=false,loaded=false,controller=null,bootTimer=null;
  function msg(s){try{frame.contentWindow.postMessage(s,frame.hasAttribute("src")?"https://helpmeid.github.io":self.origin==="null"?"*":self.origin)}catch{}}
  function showStatus(t,canRetry){message.textContent=t;retry.hidden=!canRetry;status.style.display="grid";frame.style.display="none";}
  async function load(){
@@ -1017,33 +1017,34 @@
        if(signal.aborted)request.abort();
        const timer=setTimeout(cancel,22000);
        try{
-         if(value!==pinned)url.searchParams.set("v","1.8.9-"+Date.now());
+         if(value!==pinned)url.searchParams.set("v","1.8.10-"+Date.now());
          const res=await fetch(url.href,{cache:value===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});
          if(!res.ok)throw Error("HTTP "+res.status);
          const t=await res.text();
-         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build" content="1.8.9"')||!t.includes('id="stage"'))throw Error("Invalid game file");
+         if(!/<title>Apex Collision<\/title>/i.test(t)||!t.includes('name="apex-build" content="1.8.10"')||!t.includes('id="stage"'))throw Error("Invalid game file");
          return t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');
        }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
      });
      let html=null,errors=[];try{html=await Promise.any(attempts)}catch(e){errors=(e.errors||[e]).map(x=>String(x?.message||x));}
      if(run!==generation||signal.aborted)return;
-     if(html){frame.srcdoc=html;loaded=true;status.style.display="none";frame.style.display="block";return;}
+     if(html){frame.srcdoc=html;loaded=true;status.style.display="none";frame.style.display="block";clearTimeout(bootTimer);bootTimer=setTimeout(()=>{if(run===generation&&loaded){loaded=false;showStatus("Apex did not finish starting. Retry loading game.",true);}},25000);return;}
      // Do not navigate the iframe to a potentially stale or restricted external error page.
      loaded=false;frame.removeAttribute("src");frame.removeAttribute("srcdoc");
      showStatus("Apex could not load its current game file. "+(errors.some(x=>/Invalid game file/.test(x))?"The server returned a different version. Refresh Discard and retry.":"The game file could not be reached. Check your connection or permitted network access and retry."),true);
    }catch(e){if(run===generation)showStatus("Couldn't load Apex Collision: "+(e?.message||"network error")+". Retry.",true);}
    finally{if(run===generation){loading=false;controller=null;}}
  }
- retry.addEventListener("click",()=>{generation++;controller?.abort();controller=null;loaded=false;loading=false;frame.removeAttribute("src");frame.removeAttribute("srcdoc");load();});
+ window.addEventListener("message",e=>{if(e.source!==frame.contentWindow)return;if(e.data?.type==="apex-ready"){clearTimeout(bootTimer);loaded=true;status.style.display="none";frame.style.display="block";}else if(e.data?.type==="apex-error"){clearTimeout(bootTimer);loaded=false;showStatus("Apex startup error: "+String(e.data.message||"Unknown error").slice(0,200),true);}});
+ retry.addEventListener("click",()=>{clearTimeout(bootTimer);generation++;controller?.abort();controller=null;loaded=false;loading=false;frame.removeAttribute("src");frame.removeAttribute("srcdoc");load();});
  window.openApexRacing=function(){document.getElementById("gamesHub").classList.add("hidden");root.classList.remove("hidden");window.discardBrowserTabs?.open("racing");load();};
- window.closeApexRacing=function(){generation++;controller?.abort();controller=null;loading=false;loaded=false;msg("apex:close");root.classList.add("hidden");frame.removeAttribute("srcdoc");frame.removeAttribute("src");showStatus("Loading Apex Collision…",false);};
+ window.closeApexRacing=function(){clearTimeout(bootTimer);generation++;controller?.abort();controller=null;loading=false;loaded=false;msg("apex:close");root.classList.add("hidden");frame.removeAttribute("srcdoc");frame.removeAttribute("src");showStatus("Loading Apex Collision…",false);};
  document.getElementById("hubPlayRacing").addEventListener("click",window.openApexRacing);
  document.getElementById("apexExit").addEventListener("click",()=>window.discardBrowserTabs?.activate("discard"));
  new MutationObserver(()=>{if(root.classList.contains("db-away")||root.classList.contains("hidden"))msg("apex:hide")}).observe(root,{attributes:true,attributeFilter:["class"]});
 })();</script>
 
   <script src="rumble.js?v=2.1.0"></script>
-  <script src="discard-browser.js?v=6.1.10"></script>
+  <script src="discard-browser.js?v=6.1.11"></script>
   <script src="update-check.js?v=1.5.0"></script>
   <script src="mobile.js?v=5.6.9"></script>
 </body>
