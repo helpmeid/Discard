@@ -408,8 +408,8 @@ function chassisIntegrate(c,s,ct,dt,long,lateral,tireY,predict){
  const mass=s.mass,com=rbShape(c).com,ix=mass*(s.len*s.len+s.roof*s.roof)/12,iz=mass*(s.w*s.w+s.roof*s.roof)/12;
  const oldVy=c.airVY||0,oldGrounded=c.groundedWheels??4,vertical=(ct.fy+tireY)/mass-9.81;
  c.airVY=clamp(oldVy+vertical*dt,-75,65);c.altitude+=c.airVY*dt;
- c.pitchVel=clamp(((c.pitchVel||0)+(ct.pt+mass*long*com*.68)/ix*dt)*Math.exp(-dt*(ct.contacts?1.6:.08)),-5,5);
- c.rollVel=clamp(((c.rollVel||0)+(ct.rt-mass*lateral*com*.68)/iz*dt)*Math.exp(-dt*(ct.contacts?1.6:.08)),-5,5);
+ c.pitchVel=clamp(((c.pitchVel||0)+(ct.pt-mass*long*com*.68)/ix*dt)*Math.exp(-dt*(ct.contacts?1.6:.08)),-5,5);
+ c.rollVel=clamp(((c.rollVel||0)+(ct.rt+mass*lateral*com*.68)/iz*dt)*Math.exp(-dt*(ct.contacts?1.6:.08)),-5,5);
  c.pitch=wrap(c.pitch+c.pitchVel*dt);c.roll=wrap(c.roll+c.rollVel*dt);
  c.groundedWheels=ct.contacts;c.terrainPitch=c.terrainRoll=0;
  if(!predict&&rules.damage&&oldGrounded===0&&ct.contacts>0&&oldVy< -6.5){impact(c,(-oldVy-3)*mass*.48,Math.sin(c.yaw),Math.cos(c.yaw));}
