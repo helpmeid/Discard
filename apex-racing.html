@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Apex Collision</title><meta name="apex-build" content="1.8.9"><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Apex Collision</title><meta name="apex-build" content="1.8.10"><style>
 *{box-sizing:border-box}body{margin:0;background:#10151c;color:#edf5ff;font:14px system-ui,sans-serif;overflow:hidden}canvas{display:block}button,select,input{font:inherit;color:inherit;background:#253443;border:1px solid #43586c;border-radius:9px;padding:10px 14px}button{cursor:pointer;font-weight:700}button:hover{background:#39536c}button:disabled{opacity:.45;cursor:default}button.primary{background:#a9f255;color:#142409;border-color:#a9f255}button.primary:hover{background:#c6ff8b}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a9f255}#stage{position:absolute;inset:0}#menu{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;background:linear-gradient(110deg,#10151cef,#10151c88);padding:18px}#menu[hidden],#hud[hidden],#touch[hidden],#finish[hidden]{display:none}.panel{width:min(920px,100%);background:#101820e8;border:1px solid #ffffff24;border-radius:20px;padding:clamp(14px,3vw,32px);box-shadow:0 20px 80px #0008}.eyebrow{color:#a9f255;font-weight:800;font-size:11px;letter-spacing:.2em}h1{font-size:clamp(32px,6vw,64px);font-style:italic;line-height:.92;margin:12px 0 8px;letter-spacing:-.06em}h2{margin:10px 0}p{color:#aebed0;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}.grid label{display:flex;flex-direction:column;gap:6px;color:#b5c4d6;font-size:12px;font-weight:700}.grid select{width:100%}.trackcards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.trackcard{text-align:left;padding:12px;min-height:88px;background:linear-gradient(135deg,#293e50,#182330)}.trackcard[aria-pressed=true]{border-color:#a9f255;box-shadow:inset 0 0 0 1px #a9f255}.trackcard span{display:block;font-weight:400;color:#9eb0c1;font-size:11px;margin-top:4px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.small{font-size:12px;color:#aebed0}#room{font-weight:700;color:#a9f255;min-height:22px;overflow-wrap:anywhere}#joinCode{width:100px;text-transform:uppercase}#hud{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px}.hudtop,.hudbottom{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hudbox{background:#111b26dc;border:1px solid #fff2;border-radius:13px;padding:10px 14px;backdrop-filter:blur(5px);min-width:120px}.hudbox small{font-size:10px;letter-spacing:.1em;color:#b0becb}.big{font-size:30px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}.speed{font-size:52px;font-style:italic;letter-spacing:-.07em}.meter{height:6px;background:#344351;overflow:hidden;border-radius:6px;margin:5px 0}.meter i{display:block;height:100%;background:#a9f255;transition:width .1s}#map{width:150px;height:106px}#center{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);font-size:clamp(36px,8vw,80px);font-weight:900;font-style:italic;text-shadow:0 3px 20px #000;white-space:nowrap}#notice{position:absolute;top:51%;left:50%;transform:translateX(-50%);color:#ffc96a;font-weight:800;text-shadow:0 2px 8px #000;white-space:nowrap}.hudtop button{pointer-events:auto}#touch{position:absolute;bottom:95px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}#touch div{display:flex;gap:8px}#touch button{pointer-events:auto;touch-action:none;user-select:none;width:55px;height:55px;background:#122131b9;font-size:21px}#finish{position:absolute;inset:0;background:#10151cbb;display:grid;place-items:center;padding:14px}#finish .panel{max-width:470px}.result{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #fff2}@media(max-width:580px){.trackcards{grid-template-columns:1fr}.trackcard{min-height:0}.grid{gap:8px}.hudbox{min-width:0;padding:7px}.speed{font-size:34px}#map{width:90px;height:70px}.hudtop .big{font-size:21px}}
 
 /* Touch cockpit: no browser selection, callouts, or sticky hover states. */
@@ -69,7 +69,9 @@ html.cockpit-active #hud .hudbottom .hudbox:last-child .speed{font-size:27px}
 (async function(){
 'use strict';
 const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), TAU=Math.PI*2;
-let T;try{T=await import('three')}catch(e){$('loadDetail').textContent='3D engine could not load. Reload the game.';return}
+let T;
+const bootTimeout=(work,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Download timed out')),ms);Promise.resolve(work).then(v=>{clearTimeout(timer);resolve(v)},e=>{clearTimeout(timer);reject(e)});});
+try{T=await bootTimeout(Promise.any([import('three'),import('https://unpkg.com/three@0.160.1/build/three.module.js')]),12000);}catch(e){$('loadDetail').textContent='The 3D engine could not load. Check your connection and retry.';$('loadRetry').hidden=false;$('loadRetry').textContent='Retry Apex';$('loadRetry').onclick=()=>location.reload();throw Error('3D engine download failed');}
 const specs=[
 {name:'GT Muscle',real:'V8 Muscle Coupe',mass:1740,power:340,grip:1.03,drive:0,max:76,len:4.78,w:1.93,base:2.72,color:0x3067db,hood:1.15,cab:0.12,roof:1.27},
 {name:'R35 AWD',real:'AWD Grand Tourer',mass:1745,power:415,grip:1.12,drive:1,max:86,len:4.71,w:1.90,base:2.78,color:0xced6df,hood:0.95,cab:0.05,roof:1.30},
@@ -108,9 +110,8 @@ const extraCars=[
 for(const [name,style,mass,power,grip,drive,max,len,w,base,color,roof,price] of extraCars){const i=specs.length;specs.push({name,real:name,style,mass,power,grip,drive,max,len,w,base,color,roof,price,hood:1,cab:0,ev:name==='Volt XR'});const option=document.createElement('option');option.value=i;option.textContent=name+' · '+(drive?'AWD':'RWD');$('car').append(option);}
 // Every car ID maps to one repository-local model; preserve existing save IDs.
 const bundledModels=["classic-v8-fastback","electric-gt","classic-touring-coupe","mid-engine-track","pocket-rocket","street-samurai","rally-rs","v12-strada","nightblade-gt","executive-rs","desert-raider","retro-turbo","aero-prototype","volt-xr","v8-outlaw","roadster-86","gt-estate","hypernova","battle-bus"];
-const detailedSources={"classic-v8-fastback":"https://vinish-models.pages.dev/sports-cars/classic-v8-fastback.glb","electric-gt":"https://models.vinish.dev/realistic-cars/electric-fastback.glb","classic-touring-coupe":"https://vinish-models.pages.dev/muscle-cars/muscle-hardtop.glb","mid-engine-track":"https://vinish-models.pages.dev/sports-cars/mid-engine-sports-coupe.glb","pocket-rocket":"https://vinish-models.pages.dev/sports-cars/pocket-rocket-hatch.glb","street-samurai":"https://vinish-models.pages.dev/sports-cars/widebody-drift-coupe.glb","rally-rs":"https://vinish-models.pages.dev/sports-cars/rally-hatchback.glb","v12-strada":"https://vinish-models.pages.dev/supercars/v12-grand-tourer.glb","nightblade-gt":"https://vinish-models.pages.dev/supercars/wedge-supercar.glb","executive-rs":"https://models.vinish.dev/realistic-cars/executive-sedan.glb","desert-raider":"https://vinish-models.pages.dev/pickups-and-suvs/trail-pickup.glb","retro-turbo":"https://vinish-models.pages.dev/sports-cars/track-day-coupe.glb","aero-prototype":"https://vinish-models.pages.dev/supercars/gt-race-supercar.glb","volt-xr":"https://vinish-models.pages.dev/sports-cars/electric-sports-saloon.glb","v8-outlaw":"https://vinish-models.pages.dev/muscle-cars/supercharged-street-machine.glb","roadster-86":"https://vinish-models.pages.dev/sports-cars/targa-sports-car.glb","gt-estate":"https://vinish-models.pages.dev/muscle-cars/muscle-wagon.glb","hypernova":"https://vinish-models.pages.dev/sports-cars/hypercar.glb","battle-bus":"https://vinish-models.pages.dev/buses/school-bus.glb"};
-for(let i=4;i<specs.length;i++){const model=bundledModels[i-4];specs[i].asset={provider:'vinish',model,source:detailedSources[model],fallback:{provider:'bundled',model}};}
-for(let i=0;i<4;i++)delete specs[i].asset.fallback;
+for(let i=4;i<specs.length;i++)specs[i].asset={provider:'bundled',model:bundledModels[i-4]};
+for(let i=0;i<4;i++)specs[i].asset={provider:'vinish',model:heroModels[i].model,fallback:{provider:'bundled',model:bundledModels[i]}};
 const SAVE_KEY='apex-garage-v2';
 function cleanBuild(raw,car){const s=specs[car]||specs[0],v=raw&&typeof raw==='object'?raw:{};return{name:String(v.name||'').slice(0,24),color:typeof v.color==='string'&&/^#[0-9a-f]{6}$/i.test(v.color)?v.color:'#'+s.color.toString(16).padStart(6,'0'),finish:['gloss','metal','matte','satin','chrome'].includes(v.finish)?v.finish:'gloss',wheels:['silver','black','bronze','white','gold','gunmetal'].includes(v.wheels)?v.wheels:'silver',pattern:['solid','stripe','center','diagonal','camo','check','gradient','flames','lightning','sides','twoTone','zebra','digital','hex','carbon','dots','chevron','wave','splatter','sunburst','diamond','tribal','hood','roof','rally'].includes(v.pattern)?v.pattern:'solid',patternColor:typeof v.patternColor==='string'&&/^#[0-9a-f]{6}$/i.test(v.patternColor)?v.patternColor:'#ffffff',suspension:clamp(Math.floor(Number(v.suspension)||0),0,2),brakes:clamp(Math.floor(Number(v.brakes)||0),0,2),assist:v.assist==='off'?'off':'full',aero:v.aero===1?1:0,nitrous:Number(v.nitrous)===1?1:0,armor:clamp(Math.floor(Number(v.armor)||0),0,3),engine:Math.max(0,Math.min(3,Math.floor(Number(v.engine)||0))),tires:Math.max(0,Math.min(2,Math.floor(Number(v.tires)||0))),glow:Math.max(0,Math.min(3,Math.floor(Number(v.glow)||0))),rimDesign:clamp(Math.floor(Number(v.rimDesign)||0),0,7),rimSize:clamp(Math.floor(Number(v.rimSize)||0),0,3),stance:clamp(Math.floor(Number(v.stance)||0),0,3),bumper:clamp(Math.floor(Number(v.bumper)||0),0,3),plow:clamp(Math.floor(Number(v.plow)||0),0,3),spoiler:clamp(Math.floor(Number(v.spoiler)||0),0,3),exhaust:clamp(Math.floor(Number(v.exhaust)||0),0,3),hoodStyle:clamp(Math.floor(Number(v.hoodStyle)||0),0,3),tint:clamp(Math.floor(Number(v.tint)||0),0,3),lightColor:clamp(Math.floor(Number(v.lightColor)||0),0,3),caliper:clamp(Math.floor(Number(v.caliper)||0),0,4),fenders:clamp(Math.floor(Number(v.fenders)||0),0,2),roofStyle:clamp(Math.floor(Number(v.roofStyle)||0),0,2),skirt:clamp(Math.floor(Number(v.skirt)||0),0,2),plate:clamp(Math.floor(Number(v.plate)||0),0,3)}}
 let garage={cash:25000,builds:{},owned:[0,1,2,3,4,8],races:0,wins:0,selected:0,control:'buttons',steering:'balanced'};
@@ -167,7 +168,7 @@ function mesh(g,m,parent=world){const o=new T.Mesh(g,m);parent.add(o);return o}
 function localPref(key,fallback){try{return localStorage.getItem('apex-'+key)||fallback}catch{return fallback}}
 function saveLocalPref(key,value){try{localStorage.setItem('apex-'+key,value)}catch{}}
 const startupQuality=localPref('graphics','auto'),startupAA=localPref('aa','auto');const useAA=startupAA==='on'||(startupAA==='auto'&&(startupQuality==='high'||startupQuality==='medium'||(startupQuality==='auto'&&!touchMode()&&navigator.hardwareConcurrency>4)));
-try{renderer=new T.WebGLRenderer({antialias:useAA,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,touchMode()?1.25:1.45));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('stage').append(renderer.domElement)}catch(e){$('loadDetail').textContent='WebGL unavailable on this device.';return}
+try{renderer=new T.WebGLRenderer({antialias:useAA,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,touchMode()?1.25:1.45));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('stage').append(renderer.domElement)}catch(e){$('loadDetail').textContent='WebGL unavailable on this device.';throw Error('WebGL unavailable: '+String(e?.message||e));}
 scene=new T.Scene();camera=new T.PerspectiveCamera(66,1,.12,1600);
 const hemi=new T.HemisphereLight(0xc4dbff,0x665646,1.5),sun=new T.DirectionalLight(0xffe2bb,2.7);scene.add(hemi,sun,sun.target);sun.position.set(-55,75,-40);sun.castShadow=true;sun.shadow.camera.left=-46;sun.shadow.camera.right=46;sun.shadow.camera.top=46;sun.shadow.camera.bottom=-46;sun.shadow.camera.near=1;sun.shadow.camera.far=180;sun.shadow.bias=-.0003;sun.shadow.normalBias=.035;sun.shadow.radius=3;
 const pmrem=new T.PMREMGenerator(renderer);
@@ -627,26 +628,44 @@ function getGLTFLoader(){
  }
  return gltfLoaderPromise;
 }
+// Native reader for the repository's self-contained uncompressed glTF models.
+function parseBundledModel(doc){
+ if(doc.asset?.version!=='2.0'||!doc.nodes||!doc.meshes||!doc.buffers)throw Error('Invalid bundled glTF');
+ const buffers=doc.buffers.map(b=>{const m=/^data:[^,]*;base64,(.*)$/.exec(b.uri||'');if(!m)throw Error('External model buffer');const raw=atob(m[1]),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);if(bytes.byteLength<b.byteLength)throw Error('Truncated model buffer');return bytes;});
+ const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},width={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
+ function attribute(id){
+  const a=doc.accessors[id],v=doc.bufferViews[a.bufferView],Ctor=types[a.componentType],n=width[a.type];
+  if(!Ctor||!n||a.sparse||!v||!Number.isInteger(a.count)||a.count<1)throw Error('Unsupported model accessor');
+  const data=buffers[v.buffer],start=(v.byteOffset||0)+(a.byteOffset||0),stride=v.byteStride||n*Ctor.BYTES_PER_ELEMENT,span=(a.count-1)*stride+n*Ctor.BYTES_PER_ELEMENT;
+  if(!data||start<0||start+span>data.byteLength||span+(a.byteOffset||0)>v.byteLength)throw Error('Model accessor out of bounds');
+  let arr;if(stride===n*Ctor.BYTES_PER_ELEMENT&&start%Ctor.BYTES_PER_ELEMENT===0)arr=new Ctor(data.buffer,start,a.count*n).slice();
+  else{arr=new Ctor(a.count*n);for(let i=0;i<a.count;i++){const off=start+i*stride;const slice=data.slice(off,off+n*Ctor.BYTES_PER_ELEMENT);arr.set(new Ctor(slice.buffer),i*n);}}
+  return new T.BufferAttribute(arr,n,!!a.normalized);
+ }
+ const materials=(doc.materials||[]).map(m=>{const p=m.pbrMetallicRoughness||{},f=p.baseColorFactor||[1,1,1,1],e=m.emissiveFactor||[0,0,0],mat=new T.MeshStandardMaterial({color:new T.Color(f[0],f[1],f[2]),opacity:f[3],transparent:m.alphaMode==='BLEND',alphaTest:m.alphaMode==='MASK'?(m.alphaCutoff??.5):0,roughness:p.roughnessFactor??1,metalness:p.metallicFactor??1,emissive:new T.Color(...e),side:m.doubleSided?T.DoubleSide:T.FrontSide});mat.name=m.name||'';return mat;});
+ const meshes=doc.meshes.map(m=>m.primitives.map(p=>{if(p.mode!==undefined&&p.mode!==4)throw Error('Unsupported primitive');const geo=new T.BufferGeometry();const names={POSITION:'position',NORMAL:'normal',TEXCOORD_0:'uv',TEXCOORD_1:'uv1',COLOR_0:'color',TANGENT:'tangent'};for(const [key,id] of Object.entries(p.attributes))if(names[key])geo.setAttribute(names[key],attribute(id));if(!geo.attributes.position)throw Error('No vehicle vertices');if(p.indices!==undefined)geo.setIndex(attribute(p.indices));if(!geo.attributes.normal)geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();const mat=materials[p.material]||new T.MeshStandardMaterial({color:0x777777});return{geo,mat};}));
+ function node(id,depth=0){if(depth>40||!doc.nodes[id])throw Error('Invalid node tree');const n=doc.nodes[id],o=new T.Group();o.name=n.name||'';if(n.matrix){o.matrix.fromArray(n.matrix);o.matrix.decompose(o.position,o.quaternion,o.scale);}else{if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale);}if(n.mesh!==undefined)for(const p of meshes[n.mesh]){const m=new T.Mesh(p.geo,p.mat);m.name=n.name||doc.meshes[n.mesh].name||'';m.frustumCulled=false;o.add(m);}for(const id of n.children||[])o.add(node(id,depth+1));return o;}
+ const scene=new T.Group();for(const id of doc.scenes[doc.scene||0].nodes)scene.add(node(id));scene.updateMatrixWorld(true);return scene;
+}
 function modelURL(a,detail){if(a.url)return a.url;return new URL('apex-models/'+a.model+(a.provider==='vinish'?'.glb':'.gltf'),document.baseURI).href}
 function bundledAsset(a){return a.fallback||a}
 function assetCandidates(a){
- const local=bundledAsset(a),path='apex-models/'+local.model+(local.provider==='vinish'?'.glb':'.gltf');
- const urls=[modelURL(local), 'https://raw.githubusercontent.com/helpmeid/Discard/main/'+path, 'https://helpmeid.github.io/Discard/'+path];
- return [...new Set(urls)].map(url=>({...local,url}));
+ const paths=[a,...(a.fallback?[a.fallback]:[])],out=[];
+ for(const local of paths){const path='apex-models/'+local.model+(local.provider==='vinish'?'.glb':'.gltf'),urls=[modelURL(local),'https://raw.githubusercontent.com/helpmeid/Discard/main/'+path,'https://helpmeid.github.io/Discard/'+path];for(const url of new Set(urls))out.push({...local,url});}
+ return out;
 }
 function fetchAsset(a,detail,retry){
  const url=modelURL(a,detail);
  if(!assetCache.has(url)){
   const work=(async()=>{
-   const loader=await getGLTFLoader();
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
    let bytes;
    try{
     const response=await fetch(url,{signal:controller.signal,cache:retry?'reload':'default'});
     if(!response.ok)throw Error('Model download returned HTTP '+response.status);
     bytes=await response.arrayBuffer();
    }finally{clearTimeout(timer)}
-   const {scene:template}=await withModelTimeout(loader.parseAsync(bytes,new URL('.',url).href),8500);
+   let template;if(a.provider==='bundled'){template=parseBundledModel(JSON.parse(new TextDecoder().decode(bytes)));}else{const loader=await getGLTFLoader();({scene:template}=await withModelTimeout(loader.parseAsync(bytes,new URL('.',url).href),6500));}
    const size=new T.Box3().setFromObject(template).getSize(v3(0,0,0));
    if(![size.x,size.y,size.z].every(Number.isFinite)||size.z<=.5||size.y<=.2)throw Error('Invalid vehicle bounds');
    return {template,provider:a.provider};
@@ -656,15 +675,10 @@ function fetchAsset(a,detail,retry){
  return assetCache.get(url);
 }
 async function assetTemplate(s,c,retry){
- const a=s.asset;
- // Use a committed model first; never wait for unverified remote models before showing a car.
- let last;for(const candidate of assetCandidates(a)){try{return await fetchAsset(candidate,'local',retry)}catch(e){last=e}}
- throw last||Error('No bundled car model could be loaded');
-}
-async function highDetailTemplate(a,retry){
- const mirror='https://raw.githubusercontent.com/helpmeid/Discard/main/apex-models/detail/'+a.model+'.glb';
- for(const url of [mirror,a.source].filter(Boolean)){try{return await fetchAsset({...a,url},'detail',retry)}catch(e){}}
- return null;
+ const candidates=assetCandidates(s.asset),primary=candidates.filter(a=>a.provider===s.asset.provider),backup=candidates.filter(a=>a.provider!==s.asset.provider);
+ // Race the same verified repository asset across available origins; never fetch invented model URLs.
+ if(backup.length){try{return await withModelTimeout(Promise.any(primary.map(a=>fetchAsset(a,'local',retry))),9500);}catch(e){return Promise.any(backup.map(a=>fetchAsset(a,'local',retry)));}}
+ return Promise.any(primary.map(a=>fetchAsset(a,'local',retry)));
 }
 let readySent=false,loadStarted=0;const readyPeers=new Set();
 function loadProgress(title,detail,pct,failed=false){$('raceLoading').hidden=false;$('loadTitle').textContent=title;$('loadDetail').textContent=detail;$('loadFill').style.width=pct+'%';$('loadFill').parentElement.setAttribute('aria-valuenow',String(pct));$('loadRetry').hidden=!failed;$('loadCancel').hidden=!racing;}
@@ -672,8 +686,8 @@ function modelStatus(){
  if(!racing){
   const v=garageCar?.visual;
   if(!v)return;
-  $('assetState').textContent=v.asset?(v.asset.provider==='vinish'?'High-detail imported model':v.asset.provider==='bundled'?'Bundled 3D car model · retry for high detail':v.loading?'Loading bundled 3D car model…':'Built-in car · retry bundled model'):v.loading?'Loading detailed 3D model…':'Car model unavailable';
-  $('retryPreview').hidden=!specs[garageCar.car].asset||v.loading||(v.asset&&v.asset.provider==='vinish');
+  $('assetState').textContent=v.asset?(v.asset.provider==='vinish'?'High-detail imported model':v.asset.provider==='bundled'?'Bundled 3D car model':v.loading?'Loading bundled 3D car model…':'Built-in car · retry bundled model'):v.loading?'Loading detailed 3D model…':'Car model unavailable';
+  $('retryPreview').hidden=!specs[garageCar.car].asset||v.loading||(v.asset&&v.asset.provider!=='local');
   $('modelCredits').hidden=v.asset?.provider!=='vinish';
   return;
  }
@@ -685,7 +699,7 @@ function modelStatus(){
  $('leaveModelLoading').hidden=mode!=='solo';
  const ready=vehicles.filter(c=>!!c.visual.asset).length,total=vehicles.length;
  if(total&&ready===total&&mode==='guest'&&!readySent){readySent=true;send(hostLink,{type:'ready'});}
- if(!paused&&!finishShown&&pending&&countdown>0&&performance.now()-loadStarted<5000)loadProgress(track?.name||'Preparing race','Loading bundled car models…',Math.round(100*vehicles.filter(c=>!c.visual.loading).length/Math.max(1,total)),false);
+ if(!paused&&!finishShown&&ready<total&&countdown>0&&performance.now()-loadStarted<5000)loadProgress(track?.name||'Preparing race','Loading bundled car models…',Math.round(100*vehicles.filter(c=>!c.visual.loading).length/Math.max(1,total)),false);
  else $('raceLoading').hidden=true;
 }
 function findNode(root,name){return root.getObjectByName(name)||(()=>{let hit=null;root.traverse(o=>{if(!hit&&o.name.toLowerCase()===name.toLowerCase())hit=o});return hit})()}
@@ -816,10 +830,10 @@ function applyLivery(original,group,c,s){
  });
 }
 async function attachAsset(c,retry=false){
-const s=specs[c.car],v=c.visual;if(!s.asset||v.loading||v.asset?.provider==='vinish'||(v.asset?.provider==='bundled'&&!retry))return;v.loading=true;
+const s=specs[c.car],v=c.visual;if(!s.asset||v.loading||(!retry&&v.asset?.provider!=='local'))return;v.loading=true;
 const active=()=>v.root.parent===world&&c.visual===v;
 let group;
-try{let loaded=retry&&v.asset?.provider==='bundled'?await withModelTimeout(highDetailTemplate(s.asset,true),30000):await withModelTimeout(assetTemplate(s,c,retry),38000);if(!loaded||!active())return;let {template,provider}=loaded;
+try{let loaded=await withModelTimeout(assetTemplate(s,c,retry),19000);if(!loaded||!active())return;let {template,provider}=loaded;
 let original=template.clone(true);group=new T.Group();group.add(original);let wheels=[],steerNodes=[];
 original.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();const mats=Array.isArray(o.material)?o.material:[o.material];const cloned=mats.map(m=>m.clone());o.material=Array.isArray(o.material)?cloned:cloned[0];o.visible=true;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;for(let m of cloned){if(m.isMaterial){m.side=T.DoubleSide;if(m.opacity<=.01&&!/glass|window/i.test(m.name||'')){m.opacity=1;m.transparent=false;}}const name=(m.name+' '+o.name).toLowerCase();if(isPaint(m,o)&&m.color)paintFinish(m,c);if(c.build&&/rim|spoke|wheel_metal|wheel_rim|alloy/.test(name)&&m.color)m.color.set(wheelColors[c.build.wheels]??wheelColors.silver)}}});
 original.updateMatrixWorld(true);const wheelAliases={wheel_FL:'Wheel_Front_L',wheel_FR:'Wheel_Front_R',wheel_RL:'Wheel_Rear_L',wheel_RR:'Wheel_Rear_R'};
@@ -1661,7 +1675,7 @@ function emitVehicleFire(c,dt){
 }
 function protectVehicleModels(){
  for(const c of vehicles){const v=c.visual,a=v?.asset;if(!a)continue;
-  if(a.previous?.group&&performance.now()-(a.acceptedAt||0)>900){dispose(a.previous.group);a.previous=null;}
+  if(a.previous?.group&&a.drawn&&performance.now()-(a.acceptedAt||0)>1400){dispose(a.previous.group);a.previous=null;}a.drawn=true;
   if(a.group.parent!==v.root)v.root.add(a.group);
  }
 }
@@ -1674,7 +1688,7 @@ function recoverRenderError(error){
   if(a.group.parent!==v.root)v.root.add(a.group);
   if(!v.renderFailures){v.renderFailures=1;a.crush=null;
    a.original.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m)continue;m.onBeforeCompile=()=>{};m.customProgramCacheKey=()=>'';m.needsUpdate=true;}});
-  }
+  }else if(a.previous?.group){const prev=a.previous;dispose(a.group);v.asset=prev;prev.group.visible=true;v.root.visible=true;v.loading=false;v.renderFailures=0;}
  }
  const message='Graphics warning: '+String(error?.message||error).slice(0,125);
  if(menuPreview)$('assetState').textContent=message;else $('notice').textContent=message;
@@ -1740,7 +1754,7 @@ if(shake>.001){const phase=performance.now()*.052,amplitude=shake*(cameraMode===
 if(performance.now()-lastHud>=100){lastHud=performance.now();$('position').textContent=track.free?'FREE ROAM':(rank().indexOf(p)+1)+' / '+vehicles.length;$('lap').textContent=track.free?(p.progress/1000).toFixed(2)+' km driven':p.done?'FINISHED':track.open?Math.max(0,Math.ceil(track.raceDistance-p.progress))+' m TO FINISH':'LAP '+Math.min(p.lap+1,raceLaps)+' / '+raceLaps;$('clock').textContent=fmt(p.done?p.time:elapsed);$('best').textContent=track.free?'Altitude '+Math.round(p.altitude||0)+' m':(track.open?'Sprint ':'Best ')+fmt(p.best);$('speed').textContent=Math.round(Math.hypot(p.vx,p.vz)*2.23694);$('gear').textContent='GEAR '+(p.gear===0?'R':p.gear);$('rpm').style.width=clamp((p.rpm||900)/7800*100,0,100)+'%';const equipped=!!p.build?.nitrous,fuel=clamp((p.nitrousFuel??(equipped?NITROUS_SECONDS:0))/NITROUS_SECONDS,0,1);$('nitrousHUD').hidden=!equipped;$('nitrousTouch').hidden=!equipped;$('nitrousFill').style.width=(fuel*100)+'%';$('nitrousText').textContent=(p.nitrousActive?'BOOST':fuel<1&&p.nitrousDelay<=0?'RECHARGING':'NITROUS')+' '+Math.round(fuel*100)+'%';$('engine').style.width=p.engine+'%';$('body').style.width=p.hp+'%';$('damage').textContent=p.split?'CHASSIS SEVERED · R to repair':p.exploded?'DESTROYED · R to repair':p.burning?'ON FIRE · R to repair':p.flip?'ROLLED OVER · R to reset':p.hp>95?'No damage':p.hp>55?'Body damage':p.engine<35?'Engine critical':'Heavy damage';$('surface').textContent=track.free?((p.groundedWheels===0||p.rbQ)?'AIRBORNE':roadSurface.runoff>.3?'OFF ROAD':'ASPHALT'):roadSurface.runoff>.35?'RUNOFF':roadSurface.kerb>.28?'KERB':track.wet?'WET ASPHALT':'ASPHALT';$('center').textContent=countdown>0?Math.max(1,Math.ceil(countdown-.5)):elapsed<.8?'GO!':paused?'PAUSED':'';if(simTime>lastNotice)$('notice').textContent='';drawMap();if(p.done)showResults()}}
 function drawMap(){let c=$('map'),g=c.getContext('2d');if(track.free&&!mapCache){let canvas=document.createElement('canvas');canvas.width=c.width;canvas.height=c.height;let bg=canvas.getContext('2d'),xy=(x,z)=>[c.width*.5+x*(c.height-8)/(FREE_EDGE*2),c.height*.5+z*(c.height-8)/(FREE_EDGE*2)];bg.fillStyle='#263d32';bg.fillRect(0,0,c.width,c.height);bg.strokeStyle='#8796a2';bg.lineWidth=1;for(let k of [-1600,-520,0,520,1600]){bg.beginPath();bg.moveTo(...xy(k,-FREE_EDGE));bg.lineTo(...xy(k,FREE_EDGE));bg.moveTo(...xy(-FREE_EDGE,k));bg.lineTo(...xy(FREE_EDGE,k));bg.stroke();}for(const zone of FREE_ZONES){let [x,z]=xy(zone.x,zone.z);bg.fillStyle='#efbe67';bg.fillRect(x-2,z-2,4,4);}mapCache={canvas,xy};}if(!mapCache){let canvas=document.createElement('canvas');canvas.width=c.width;canvas.height=c.height;let bg=canvas.getContext('2d'),xs=road.map(p=>p.x),zs=road.map(p=>p.z),minX=Math.min(...xs),minZ=Math.min(...zs),scale=Math.min((c.width-20)/(Math.max(...xs)-minX),(c.height-20)/(Math.max(...zs)-minZ));let xy=(x,z)=>[10+(x-minX)*scale,10+(z-minZ)*scale];bg.beginPath();road.forEach((p,i)=>{let a=xy(p.x,p.z);i?bg.lineTo(...a):bg.moveTo(...a)});if(!track.open)bg.closePath();bg.strokeStyle='#8394a6';bg.lineWidth=5;bg.stroke();if(track.open){for(const [i,color] of [[track.startIndex,'#a9f255'],[track.finishIndex,'#ffffff']]){const p=roadAt(i),[x,z]=xy(p.x,p.z);bg.fillStyle=color;bg.fillRect(x-3,z-3,6,6);}}mapCache={canvas,xy}}
 g.clearRect(0,0,c.width,c.height);g.drawImage(mapCache.canvas,0,0);for(let p of vehicles){g.beginPath();g.arc(...mapCache.xy(p.x,p.z),p.id===localId?4:2.8,0,TAU);g.fillStyle=p.id===localId?'#a9f255':p.ai?'#ddd':'#57d2ff';g.fill()}}
-let prev=performance.now(),acc=0,lastSend=0,renderDt=0,playClock=performance.now(),playCarry=0;function loop(now){requestAnimationFrame(loop);let dt=clamp((now-prev)/1000,0,.10);prev=now;const realDelta=clamp((now-playClock)/1000,0,.25);playClock=now;if(racing&&!paused&&!finishShown&&!document.hidden&&countdown<=0&&$('raceLoading').hidden){playCarry+=realDelta;if(playCarry>=1){try{parent.postMessage({type:'discard-game-playtime',game:'racing',seconds:playCarry},'*')}catch{}playCarry=0;}}else playCarry=0;if(document.hidden&&!racing){perfStart=perfFrames=0;renderDt=0;return}if(racing){if(mode!=='guest'&&(!paused||mode==='host') ){const assetsReady=vehicles.every(c=>!!c.visual.asset)&&(!vehicles.some(c=>c.visual.loading)||now-loadStarted>5000),peersReady=mode!=='host'||[...links.keys()].every(id=>readyPeers.has(id)),timedOut=now-loadStarted>20000,canStep=raceRunning||assetsReady&&(peersReady||timedOut);if(canStep){if(countdown<=0)raceRunning=true;hostFrameInput=paused?null:input();acc=Math.min(acc+dt,.075);const tick=CAR_PHYSICS_DT;let steps=0;while(acc>=tick&&steps++<9){step(tick);acc-=tick}if(!paused)$('raceLoading').hidden=true;}else{acc=0;if(assetsReady&&!paused)loadProgress('Waiting for drivers',readyPeers.size+' of '+links.size+' guests ready',100);}if(mode==='host'&&(netTick+=dt)>=.05){netTick%=.05;const packet={type:'snapshot',session:sessionId,state:state()};broadcast(packet)}}else if(mode==='guest'){if(pendingSnapshot){const s=pendingSnapshot;pendingSnapshot=null;receiveRaceSnapshot(s,pendingSnapshotAt);}if(countdown<=0)$('raceLoading').hidden=true;const u=paused||finishShown?{t:0,b:1,s:0,h:0,r:0}:input();if(now-lastSend>=33){lastSend=now;send(hostLink,{type:'input',session:sessionId,seq:++inputSeq,u})}if(now-lastPing>1500){lastPing=now;send(hostLink,{type:'ping',session:sessionId,at:now});}advanceGuest(now,dt,u);}}
+let prev=performance.now(),acc=0,lastSend=0,renderDt=0,playClock=performance.now(),playCarry=0;function loop(now){requestAnimationFrame(loop);let dt=clamp((now-prev)/1000,0,.10);prev=now;const realDelta=clamp((now-playClock)/1000,0,.25);playClock=now;if(racing&&!paused&&!finishShown&&!document.hidden&&countdown<=0&&$('raceLoading').hidden){playCarry+=realDelta;if(playCarry>=1){try{parent.postMessage({type:'discard-game-playtime',game:'racing',seconds:playCarry},'*')}catch{}playCarry=0;}}else playCarry=0;if(document.hidden&&!racing){perfStart=perfFrames=0;renderDt=0;return}if(racing){if(mode!=='guest'&&(!paused||mode==='host') ){const assetsReady=vehicles.every(c=>!!c.visual.asset),peersReady=mode!=='host'||[...links.keys()].every(id=>readyPeers.has(id)),timedOut=now-loadStarted>20000,canStep=raceRunning||assetsReady&&(peersReady||timedOut);if(canStep){if(countdown<=0)raceRunning=true;hostFrameInput=paused?null:input();acc=Math.min(acc+dt,.075);const tick=CAR_PHYSICS_DT;let steps=0;while(acc>=tick&&steps++<9){step(tick);acc-=tick}if(!paused)$('raceLoading').hidden=true;}else{acc=0;if(assetsReady&&!paused)loadProgress('Waiting for drivers',readyPeers.size+' of '+links.size+' guests ready',100);}if(mode==='host'&&(netTick+=dt)>=.05){netTick%=.05;const packet={type:'snapshot',session:sessionId,state:state()};broadcast(packet)}}else if(mode==='guest'){if(pendingSnapshot){const s=pendingSnapshot;pendingSnapshot=null;receiveRaceSnapshot(s,pendingSnapshotAt);}if(countdown<=0)$('raceLoading').hidden=true;const u=paused||finishShown?{t:0,b:1,s:0,h:0,r:0}:input();if(now-lastSend>=33){lastSend=now;send(hostLink,{type:'input',session:sessionId,seq:++inputSeq,u})}if(now-lastPing>1500){lastPing=now;send(hostLink,{type:'ping',session:sessionId,at:now});}advanceGuest(now,dt,u);}}
 
 renderDt+=dt;let cap=targetFPS();if(menuPreview&&cap)cap=Math.min(cap,45);if(paused&&mode==='solo'&&cap)cap=Math.min(cap,30);let interval=cap?1000/cap:0;if(interval&&lastRender&&now-lastRender<interval-1.4)return;lastRender=interval&&lastRender?Math.min(now,lastRender+interval+(now-lastRender>interval*3?Math.floor((now-lastRender)/interval-1)*interval:0)):now;if(!contextLost){try{syncCanvasSize();display(Math.min(.12,renderDt))}catch(error){recoverRenderError(error);}}renderDt=0;if(!document.hidden)measureFPS(now)}requestAnimationFrame(loop);
 function activeBuild(){const car=validCar(+$('car').value);return useCustom&&garage.owned.includes(car)?garage.builds[car]||null:null}
@@ -1939,6 +1953,6 @@ addEventListener('message',e=>{if(e.source!==parent||(self.origin!=='null'&&e.or
 $('retryPreview').onclick=()=>{if(!racing&&garageCar){attachAsset(garageCar,true);modelStatus()}};
 $('retryModels').onclick=()=>{vehicles.forEach(c=>attachAsset(c,true));modelStatus()};
 $('leaveModelLoading').onclick=showGarage;$('loadRetry').onclick=()=>{vehicles.forEach(c=>attachAsset(c,true));modelStatus()};$('loadCancel').onclick=()=>{if(mode!=='solo')leaveNet();showGarage()};
-$('car').value=String(garage.selected);$('room').textContent='Ready to race. Choose a circuit or sprint route.';refreshSpec();netUI();$('raceLoading').hidden=true;
-})().catch(e=>{document.getElementById('room').textContent='Game error: '+e.message;document.getElementById('loadDetail').textContent='Game error: '+e.message;const retry=document.getElementById('loadRetry');retry.hidden=false;retry.textContent='Reload Apex';retry.onclick=()=>location.reload();console.error(e)});
+$('car').value=String(garage.selected);$('room').textContent='Ready to race. Choose a circuit or sprint route.';refreshSpec();netUI();$('raceLoading').hidden=true;try{parent.postMessage({type:'apex-ready',build:'1.8.10'},'*')}catch{}
+})().catch(e=>{try{parent.postMessage({type:'apex-error',message:String(e?.message||e)},'*')}catch{}document.getElementById('room').textContent='Game error: '+e.message;document.getElementById('loadDetail').textContent='Game error: '+e.message;const retry=document.getElementById('loadRetry');retry.hidden=false;retry.textContent='Reload Apex';retry.onclick=()=>location.reload();console.error(e)});
 </script></body></html>
