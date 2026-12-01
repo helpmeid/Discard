@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.14";
+const APP_VERSION = "6.0.15";
 const UPDATE_LOG = [
+  { version: "6.0.15", notes: ["Apex: low-latency realtime data channel with reliable lobby fallback, historical guest reconciliation, coherent interpolation, packet sequence protection, latency display and lighter multiplayer processing. Late joins no longer pause active free roam."] },
   { version: "6.0.14", notes: ["Apex: $15,000 nitrous upgrade for every car, Shift/controller/touch boost controls, traction-limited power, rechargeable tank and multiplayer synchronization."] },
   { version: "6.0.13", notes: ["Apex: 4.8 km Summit Playground, extra jumps and activity zones, mid-session vehicle switching and travel, late multiplayer joins, and continuous tire tread marks from individual wheel slip."] },
   { version: "6.0.12", notes: ["Apex: load committed vehicle assets first, preserve vehicle meshes during render recovery, isolate optional graphics errors and extend the Battle Bus chase camera."] },
