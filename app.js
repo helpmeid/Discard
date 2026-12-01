@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.0.16";
+const APP_VERSION = "6.0.17";
 const UPDATE_LOG = [
+  { version: "6.0.17", notes: ["Apex: vehicle fire and structural breakup, armor upgrades, reverse-to-forward transmission fix and closer Battle Bus camera."] },
   { version: "6.0.16", notes: ["Apex: free-roam recovery repairs and uprights your car at its current position and heading, aligning with local terrain instead of returning to the airstrip."] },
   { version: "6.0.15", notes: ["Apex: low-latency realtime data channel with reliable lobby fallback, historical guest reconciliation, coherent interpolation, packet sequence protection, latency display and lighter multiplayer processing. Late joins no longer pause active free roam."] },
   { version: "6.0.14", notes: ["Apex: $15,000 nitrous upgrade for every car, Shift/controller/touch boost controls, traction-limited power, rechargeable tank and multiplayer synchronization."] },
