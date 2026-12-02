@@ -336,7 +336,13 @@
   };
   // Ctrl+F toggles the fake browser's current-tab fullscreen, not browser find
   // or the operating system's fullscreen mode.
+  function gameOwnsKeyboard(){return active!=="discard"&&visible(root(active));}
+  function gameShortcut(event){
+    if(isTypingTarget(event.target)||!(event.ctrlKey||event.metaKey)||!/^Key[A-Z]$/.test(event.code)||(event.shiftKey&&event.code==="KeyR"))return;
+    if(event.cancelable)event.preventDefault();
+  }
   window.addEventListener("keydown",event=>{
+    if(gameOwnsKeyboard()){gameShortcut(event);return;}
     if(!event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.key.toLowerCase()!=="f")return;
     if(!visible(document.getElementById("chatView"))||event.repeat||isTypingTarget(event.target))return;
     event.preventDefault();
@@ -497,7 +503,7 @@
   }, true);
   document.addEventListener("keydown",e=>{
     if(!visible(document.getElementById("chatView")))return;
-    if(isTypingTarget(e.target))return;
+    if(isTypingTarget(e.target)||gameOwnsKeyboard())return;
     if((e.ctrlKey||e.metaKey)&&e.key==="Tab"){
       e.preventDefault();
       const openTabs=tabs;
