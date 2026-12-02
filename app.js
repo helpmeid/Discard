@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.2.12";
+const APP_VERSION = "6.2.13";
 const UPDATE_LOG = [
+  { version: "6.2.13", notes: ["Apex: named saved car collection, full customization snapshots, thumbnails and equip/view controls."] },
   { version: "6.2.12", notes: ["Apex: stronger nitrous, dynamic boost FOV, blue screen edges and exhaust flames, gear-shift backfire and manual transmission (Q/E)."] },
   { version: "6.2.11", notes: ["Apex: start/finish line lap timing, stable race positions, synchronized lap clocks and reduced physics/network workload."] },
   { version: "6.2.10", notes: ["Validate local AI model configuration downloads and report invalid server responses."] },
