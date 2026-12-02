@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.1.12";
+const APP_VERSION = "6.1.13";
 const UPDATE_LOG = [
+  { version: "6.1.13", notes: ["Apex: smoother multiplayer prediction, faster updates, post-race spectating, fastest-lap, lapping and clean-finish cash bonuses."] },
   { version: "6.1.12", notes: ["Profile pictures: crop, drag, zoom, rotate and preview before applying."] },
   { version: "6.1.11", notes: ["Apex: independent bundled glTF reader, reliable car fallback, race startup without waiting for model downloads, engine retry and startup diagnostics."] },
   { version: "6.1.10", notes: ["Apex: follow the front half of a split vehicle with a stable chase camera; restore the selected view on repair."] },
