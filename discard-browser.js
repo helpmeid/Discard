@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   const games = [
+    ["gemini","Gemini","✦","hubPlayGemini","geminiRoot"],
     ["experimental","Experimental Games","🧪","hubPlayExperimental","experimentalRoot"],
     ["horizon","Event Horizon","🌌","hubPlayHorizon","vfRoot"],
     ["oakhaven","Oakhaven","⚔️","hubPlayOakhaven","oakRoot"],
@@ -110,7 +111,7 @@
   body.db-app-fullscreen #dbTabPreview{display:none!important}
   body.db-app-fullscreen #chatView:not(.hidden){margin-top:0!important;height:100dvh!important}
   body.db-app-fullscreen #gamesHub:not(.hidden){top:0!important;height:100dvh!important}
-  body.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot):not(.hidden):not(.db-away){top:0!important;height:100dvh!important;max-height:100dvh!important}
+  body.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:0!important;height:100dvh!important;max-height:100dvh!important}
   body.db-app-fullscreen #dbFullscreenExit:focus-visible{outline:3px solid #7dc6ff}
 
   #discardBrowser[data-browser-theme="dark"] .db-settings{background:#343d49;border-color:#586474;color:#f4f7fa}
@@ -120,7 +121,7 @@
   body.db-ready #chatView:not(.hidden){height:calc(100dvh - var(--discard-tabs-height,52px))!important;margin-top:var(--discard-tabs-height,52px)}
   body.db-ready #gamesHub:not(.hidden){top:var(--discard-tabs-height,52px)!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important}
   /* Lock only the outer Discard document. Game roots are their own scrollports. */
-  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot):not(.hidden):not(.db-away){
+  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){
     overflow-x:hidden!important;overflow-y:auto!important;
     overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
     touch-action:pan-y pinch-zoom;
@@ -183,11 +184,11 @@
   }
 
     body.db-ready .db-away{display:none!important}
-  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot):not(.hidden):not(.db-away){top:var(--discard-tabs-height,52px)!important;bottom:0!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important;max-height:calc(100dvh - var(--discard-tabs-height,52px))!important}
+  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:var(--discard-tabs-height,52px)!important;bottom:0!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important;max-height:calc(100dvh - var(--discard-tabs-height,52px))!important}
   /* Apply fullscreen overrides after normal browser spacing rules so games really fill the viewport. */
   body.db-ready.db-app-fullscreen #chatView:not(.hidden){margin-top:0!important;height:100dvh!important;max-height:100dvh!important}
   body.db-ready.db-app-fullscreen #gamesHub:not(.hidden){top:0!important;height:100dvh!important}
-  body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot):not(.hidden):not(.db-away){top:0!important;bottom:0!important;height:100dvh!important;max-height:100dvh!important}
+  body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:0!important;bottom:0!important;height:100dvh!important;max-height:100dvh!important}
   @media(max-width:700px){#discardBrowser .db-topline{padding-left:5px;padding-right:5px;gap:2px}#discardBrowser .db-tab{flex-basis:125px;padding:0 5px 0 8px;gap:4px}#discardBrowser .db-window-title{display:none}#discardBrowser .db-toolbar{padding-left:6px;padding-right:6px;gap:2px}#discardBrowser .db-address-wrap{padding:0 8px}#discardBrowser .db-tool{width:27px}}
   :root{--discard-tabs-height:52px}
   #discardBrowser .db-topline{height:100%;align-items:center;padding:4px 8px;gap:5px}
@@ -289,7 +290,8 @@
   const newTab=tool("Games","🎮",openHub,"db-new");
   const more=tool("Tab settings","⋯",()=>{settingsPanel.hidden=!settingsPanel.hidden;});
   more.classList.add("db-more");
-  topLine.append(strip,newTab,more);
+  const aiTab=tool("Gemini","✦",()=>window.openDiscardGemini?.(),"db-new");
+  topLine.append(strip,newTab,aiTab,more);
   const settingsPanel=document.createElement("section");settingsPanel.className="db-settings";settingsPanel.hidden=true;
   settingsPanel.setAttribute("aria-label","Tab settings");
   const settingsTitle=document.createElement("h3");settingsTitle.textContent="Tab settings";
@@ -336,7 +338,7 @@
   };
   // Ctrl+F toggles the fake browser's current-tab fullscreen, not browser find
   // or the operating system's fullscreen mode.
-  function gameOwnsKeyboard(){return active!=="discard"&&visible(root(active));}
+  function gameOwnsKeyboard(){return active!=="discard"&&active!=="gemini"&&visible(root(active));}
   function gameShortcut(event){
     if(isTypingTarget(event.target)||!(event.ctrlKey||event.metaKey)||!/^Key[A-Z]$/.test(event.code)||(event.shiftKey&&event.code==="KeyR"))return;
     if(event.cancelable)event.preventDefault();
