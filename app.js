@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.2.8";
+const APP_VERSION = "6.2.9";
 const UPDATE_LOG = [
+  { version: "6.2.9", notes: ["Replaced Gemini API chat with experimental local Discard AI; no API key required. Initial model download required."] },
   { version: "6.2.8", notes: ["Improved Gemini API connection, model selection, connection testing, and error reporting."] },
   { version: "6.1.17", notes: ["Gemini now connects directly with a personal API key; no backend setup required for personal testing. Automatic model selection and disconnect control."] },
   { version: "6.1.16", notes: ["Added Gemini AI chat tab with a configurable private backend, session conversation history, copy responses and cancel requests. Backend setup required."] },
