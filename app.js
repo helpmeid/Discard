@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.1.16";
+const APP_VERSION = "6.1.17";
 const UPDATE_LOG = [
+  { version: "6.1.17", notes: ["Gemini now connects directly with a personal API key; no backend setup required for personal testing. Automatic model selection and disconnect control."] },
   { version: "6.1.16", notes: ["Added Gemini AI chat tab with a configurable private backend, session conversation history, copy responses and cancel requests. Backend setup required."] },
   { version: "6.1.15", notes: ["Game keyboard shortcuts take priority; Apex: $2,000 clean finish, individual lap/sprint pace rewards, smoother multiplayer prediction and swept barrier collisions."] },
   { version: "6.1.14", notes: ["Added a locked Experimental Games tab with six procedural 3D arena prototypes, solo and online room options, and per-account local active playtime."] },
