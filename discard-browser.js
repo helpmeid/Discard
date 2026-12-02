@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const games = [
-    ["gemini","Gemini","✦","hubPlayGemini","geminiRoot"],
+    ["gemini","Discard AI","✦","hubPlayGemini","geminiRoot"],
     ["experimental","Experimental Games","🧪","hubPlayExperimental","experimentalRoot"],
     ["horizon","Event Horizon","🌌","hubPlayHorizon","vfRoot"],
     ["oakhaven","Oakhaven","⚔️","hubPlayOakhaven","oakRoot"],
