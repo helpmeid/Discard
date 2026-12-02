@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.1.14";
+const APP_VERSION = "6.1.15";
 const UPDATE_LOG = [
+  { version: "6.1.15", notes: ["Game keyboard shortcuts take priority; Apex: $2,000 clean finish, individual lap/sprint pace rewards, smoother multiplayer prediction and swept barrier collisions."] },
   { version: "6.1.14", notes: ["Added a locked Experimental Games tab with six procedural 3D arena prototypes, solo and online room options, and per-account local active playtime."] },
   { version: "6.1.13", notes: ["Apex: smoother multiplayer prediction, faster updates, post-race spectating, fastest-lap, lapping and clean-finish cash bonuses."] },
   { version: "6.1.12", notes: ["Profile pictures: crop, drag, zoom, rotate and preview before applying."] },
