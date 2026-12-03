@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.2.14";
+const APP_VERSION = "6.2.15";
 const UPDATE_LOG = [
+  { version: "6.2.15", notes: ["Added Shifting Worlds with free robot and vehicle customization, open-world multiplayer combat and embedded Discard game tab.", "Apex: fixed startup exhaust variable and enforced per-gear redline speed limits."] },
   { version: "6.2.14", notes: ["Experimental Games rebuilt into six independent genres, with a password-protected catalog inside Games, local playtime and online score challenges."] },
   { version: "6.2.13", notes: ["Apex: named saved car collection, full customization snapshots, thumbnails and equip/view controls."] },
   { version: "6.2.12", notes: ["Apex: stronger nitrous, dynamic boost FOV, blue screen edges and exhaust flames, gear-shift backfire and manual transmission (Q/E)."] },
