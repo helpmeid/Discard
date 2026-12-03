@@ -49,7 +49,7 @@
   const validRef=r=>typeof r==="string"&&/^[a-f0-9]{40}$/.test(r);
   async function prepare(m){
     if(!validRef(m.ref)||!versionParts(m.version))throw Error("Invalid published release");
-    const base=rawBase+m.ref+"/",abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),90000);
+    const base=rawBase+m.ref+"/",abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),180000);
     const fetchText=async path=>{let error;for(let attempt=0;attempt<2&&!abort.signal.aborted;attempt++){try{const response=await fetch(base+path,{cache:attempt?"reload":"default",credentials:"omit",signal:abort.signal});if(!response.ok)throw Error(path+": HTTP "+response.status);const value=await response.text();if(!value.trim())throw Error(path+" is empty");return value;}catch(e){error=e;}}throw error||Error(path+": download cancelled");};
     try{
       let page=await fetchText("index.html");
@@ -59,8 +59,8 @@
       const entries=scripts.map(x=>x[1].split("?")[0]);
       const styles=[...page.matchAll(/<link rel="stylesheet" href="((?!https?:)[^"]+)"/g)].map(x=>x[1].split("?")[0]);
       const files=[...new Set([...entries,...styles,"apex-racing.html"])];
-      const content=new Map();let cursor=0;
-      await Promise.all(Array.from({length:Math.min(6,files.length)},async()=>{while(cursor<files.length){const path=files[cursor++];content.set(path,await fetchText(path));}}));
+      const content=new Map();let cursor=0,finished=0;
+      await Promise.all(Array.from({length:Math.min(4,files.length)},async()=>{while(cursor<files.length){const path=files[cursor++];content.set(path,await fetchText(path));desc.textContent="Downloading Discard "+m.version+" · "+(++finished)+"/"+files.length+" files";}}));
       const actual=content.get("app.js")?.match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
       if(actual!==version||!entries.includes("update-check.js"))throw Error("App version mismatch");
       for(const [file,marker] of [["apex-racing.html","apex-build"]]){const game=content.get(file),build=game.match(new RegExp('name="'+marker+'" content="([^"]+)"'))?.[1];if(!build||!page.includes('name="'+marker+'" content="'+build+'"'))throw Error(file+" build mismatch");}
@@ -78,8 +78,8 @@
       try{sessionStorage.removeItem("discard-update-snooze");sessionStorage.setItem("discard-loader-release-ref",ref);}catch{}
       try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-prepared-release",JSON.stringify({version,ref}));}catch{}
       desc.textContent="Installing Discard "+version+"…";
-      if(localLoader){location.reload();return;}
-      const url=new URL("discard-loader.html",location.href);url.searchParams.set("release",version);location.replace(url.href);
+      if(localLoader){const url=new URL(location.href);url.searchParams.set("ref",ref);url.searchParams.set("_discard_update",version);location.replace(url.href);return;}
+      const url=new URL("discard-loader.html",location.href);url.searchParams.set("release",version);url.searchParams.set("ref",ref);location.replace(url.href);
     }catch(e){desc.textContent="Update "+available+" could not download: "+(e.message||"network error")+". Retry installation.";status.textContent=desc.textContent;refreshing=false;refresh.disabled=later.disabled=false;}
   });
   async function check(force=false){
