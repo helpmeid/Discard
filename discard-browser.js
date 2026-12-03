@@ -290,7 +290,7 @@
   const newTab=tool("Games","🎮",openHub,"db-new");
   const more=tool("Tab settings","⋯",()=>{settingsPanel.hidden=!settingsPanel.hidden;});
   more.classList.add("db-more");
-  const aiTab=tool("Gemini","✦",()=>window.openDiscardGemini?.(),"db-new");
+  const aiTab=tool("Discard AI","✦",()=>window.openDiscardGemini?.(),"db-new");
   topLine.append(strip,newTab,aiTab,more);
   const settingsPanel=document.createElement("section");settingsPanel.className="db-settings";settingsPanel.hidden=true;
   settingsPanel.setAttribute("aria-label","Tab settings");
