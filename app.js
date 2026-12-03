@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.3.8";
+const APP_VERSION = "6.3.9";
 const UPDATE_LOG = [
+  { version: "6.3.9", notes: ["Discard AI: offline model and runtime folder import, local storage and no remote AI resource fallback; low-memory Chromebook inference."] },
   { version: "6.3.8", notes: ["Improved update delivery: lower concurrent downloads, longer timeouts, retries, progress indicators and explicit release references. Includes Chromebook low-memory Discard AI."] },
   { version: "6.2.17", notes: ["Discard AI: 4 GB Chromebook low-memory mode, limited attention context and short generation, automatic model unloading when idle or switching tabs, and efficient streaming."] },
   { version: "6.2.16", notes: ["Discard AI: real on-device SmolLM2 language model with WASM worker inference, token streaming, cancellation, conversation context, download status and no API key."] },
