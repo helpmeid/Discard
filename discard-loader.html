@@ -20,18 +20,18 @@
       const versionParts = v => /^\d+\.\d+\.\d+$/.test(v || "") ? v.split(".").map(Number) : null;
       function newer(a,b){const x=versionParts(a),y=versionParts(b);if(!x||!y)return false;for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false;}
       const read = async (url, json=false) => {
-        const u=new URL(url);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);
+        const u=new URL(url);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),60000);
         if(!/^https:\/\/raw\.githubusercontent\.com\/helpmeid\/Discard\/[a-f0-9]{40}\//.test(u.href))u.searchParams.set("update",Date.now()+"-"+Math.random().toString(36).slice(2));
         try{const response=await fetch(u.href,{cache:"no-store",mode:"cors",credentials:"omit",signal:controller.signal});if(!response.ok)throw new Error("HTTP "+response.status);return json?await response.json():await response.text();}finally{clearTimeout(timer);}
       };
       const inline = code => code.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
-      const get = (ref,name) => read(root+ref+"/"+name);
+      const get = async (ref,name) => {let error;for(let i=0;i<2;i++){try{return await read(root+ref+"/"+name);}catch(e){error=e;}}throw Error(name+": "+(error?.message||"download failed"));};
       const pageVersion = page => page.match(/<script src="app\.js\?v=(\d+\.\d+\.\d+)"><\/script>/)?.[1];
       let html,offlineReason="";
       try{const pending=JSON.parse(sessionStorage.getItem("discard-prepared-release")||"null");sessionStorage.removeItem("discard-prepared-release");const saved=localStorage.getItem(cacheKey);if(pending&&validRef(pending.ref)&&versionParts(pending.version)&&saved&&saved.includes('data-discard-ref="'+pending.ref+'"')&&saved.includes('const APP_VERSION = "'+pending.version+'";')){document.open();document.write(saved);document.close();return;}}catch{}
       try{
         let requested=null;
-        try{requested=sessionStorage.getItem("discard-loader-release-ref");}catch{}
+        try{requested=new URL(location.href).searchParams.get("ref")||sessionStorage.getItem("discard-loader-release-ref");}catch{}
         // Read only the published manifest. A valid commit SHA pins
         // every file to one snapshot, avoiding CDN races between HTML and JS.
         const candidates=[];
@@ -48,14 +48,16 @@
             status.textContent="Loading Discard "+release.version+"…";
             let page=release.page;
             const scripts=[...page.matchAll(/<script src="((?!https?:)[^"]+)"><\/script>/g)];
-            const sources=await Promise.all(scripts.map(match=>get(release.ref,match[1].split("?")[0])));
+            const sources=new Array(scripts.length);let cursor=0,finished=0;
+            await Promise.all(Array.from({length:Math.min(4,scripts.length)},async()=>{while(cursor<scripts.length){const i=cursor++;sources[i]=await get(release.ref,scripts[i][1].split("?")[0]);status.textContent="Loading Discard "+release.version+" · "+(++finished)+"/"+scripts.length+" scripts";}}));
             const appIndex=scripts.findIndex(match=>match[1].startsWith("app.js?v="));
             const actual=appIndex<0?"":sources[appIndex].match(/const APP_VERSION\s*=\s*["']([^"']+)/)?.[1];
             if(actual!==release.version)throw Error("Downloaded version mismatch");
             scripts.forEach((match,index)=>{page=page.replace(match[0],()=>"<script>"+inline(sources[index])+"<"+"/script>");});
             // Keep asset paths stable; future update checks must use main, not the pinned snapshot.
             html=page.replace("<head>",'<head><base href="'+root+release.ref+'/" data-discard-ref="'+release.ref+'">');
-            try{localStorage.setItem(cacheKey,html);}catch{}
+            try{localStorage.setItem(cacheKey,html);sessionStorage.setItem("discard-loader-release-ref",release.ref);}catch{}
+            if(manifest&&newer(manifest.version,release.version))offlineReason="Version "+manifest.version+" could not finish downloading. "+(lastError?.message||"Retry the update.");
             break;
           }catch(e){lastError=e;}
         }
@@ -63,7 +65,7 @@
       }catch(error){
         offlineReason=error?.message||"The latest download failed";
         try{html=localStorage.getItem(cacheKey);}catch{}
-        if(!html){status.textContent="Could not load Discard. Check your internet connection and reload.";return;}
+        if(!html){status.textContent="Could not load Discard: "+offlineReason+". Check your approved network connection and reload.";return;}
       }
       document.open();
       document.write(html);
