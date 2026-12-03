@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - build-offline-ai.py
+      - gemini.js
+      - test-offline-ai.cjs
       - .github/workflows/offline-ai.yml
 permissions:
   contents: read
@@ -17,6 +19,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python build-offline-ai.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node test-offline-ai.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: discard-ai-offline
