@@ -45,17 +45,23 @@ function localBrain(){
       const map=new Map(packFiles.map(f=>[f.name,f]));
       const fileURL=(name,type)=>URL.createObjectURL(new Blob([map.get(name)],{type}));
       const runtime=fileURL("transformers.min.js","text/javascript");
-      const mjs=fileURL("ort-wasm-simd-threaded.jsep.mjs","text/javascript");
+      // Emscripten resolves relative assets using import.meta.url. A blob URL
+      // cannot be used as a base for relative URLs, even when WASM bytes are supplied.
+      // Use an absolute, non-routable local namespace for that base; the fetch
+      // handler below serves the matching installed files without network access.
+      const moduleName="ort-wasm-simd-threaded.jsep.mjs";
+      const moduleSource=(await map.get(moduleName).text()).replace(/\bimport\.meta\.url\b/g,JSON.stringify("https://discard-offline.invalid/runtime/"+moduleName));
+      const mjs=URL.createObjectURL(new Blob([moduleSource],{type:"text/javascript"}));
       const wasm=fileURL("ort-wasm-simd-threaded.jsep.wasm","application/wasm");
       // Only local files and blob URLs are allowed; there is no network fallback.
       const originalFetch=self.fetch.bind(self);
       self.fetch=async (input,init)=>{
         const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
         if(url.startsWith("blob:")||url.startsWith("data:"))return originalFetch(input,init);
-        if(url.startsWith("https://discard-offline.invalid/models/")){
+        if(url.startsWith("https://discard-offline.invalid/models/")||url.startsWith("https://discard-offline.invalid/runtime/")){
           const name=url.split("/").at(-1).split("?")[0],file=map.get(name);
           if(!file)return new Response(null,{status:404});
-          return new Response(file,{headers:{"Content-Length":String(file.size),"Content-Type":name.endsWith(".json")?"application/json":"application/octet-stream"}});
+          return new Response(file,{headers:{"Content-Length":String(file.size),"Content-Type":name.endsWith(".json")?"application/json":name.endsWith(".wasm")?"application/wasm":"application/octet-stream"}});
         }
         throw Error("Offline AI refused an external resource request.");
       };
@@ -135,7 +141,7 @@ function scheduleIdle(){
 }
 function fail(reason,id){
   if(id&&id!==active)return;
-  lastDiagnostic="Discard AI 6.3.11 | "+String(reason).slice(0,2500);dispose();
+  lastDiagnostic="Discard AI 6.3.12 | "+String(reason).slice(0,2500);dispose();
   loading=false;busy=false;active=0;
   if(messages.at(-1)?.pending){messages.pop();const last=messages.at(-1);if(last?.role==="user"){input.value=last.content;messages.pop();}}
   render();controls();config.hidden=false;
