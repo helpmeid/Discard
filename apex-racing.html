@@ -1095,7 +1095,7 @@ function makeCar(c){
  }
  const tailGlow=groundGlow(0,-L-.6,3.4,0xff293a,0,root),frontGlow=groundGlow(0,L+2.5,5.5,0xddefff,0,root);const nitrousGlow=groundGlow(0,-L-1.2,3.0,0x49caff,0,root);
  groundGlow(0,0,5.2,[0,0xa250ff,0x419dff,0xff334a][c.build?.glow||0],c.build?.glow?.48:0,root);
- const exhaustFX=new T.Group();root.add(exhaustFX);for(const side of [-1,1]){const flame=new T.Group();flame.position.set(side*W*.32,.35,-L*.5-.12);for(const [radius,length,color] of [[.13,.95,0x176aff],[.075,.64,0x8feaff]]){const jet=new T.Mesh(new T.ConeGeometry(radius,length,8),new T.MeshBasicMaterial({color,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending}));jet.rotation.x=-Math.PI/2;jet.position.z=-length*.5;flame.add(jet);}exhaustFX.add(flame);}exhaustFX.visible=false;
+ const exhaustFX=new T.Group();root.add(exhaustFX);for(const side of [-1,1]){const flame=new T.Group();flame.position.set(side*w*.32,.35,-L*.5-.12);for(const [radius,length,color] of [[.13,.95,0x176aff],[.075,.64,0x8feaff]]){const jet=new T.Mesh(new T.ConeGeometry(radius,length,8),new T.MeshBasicMaterial({color,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending}));jet.rotation.x=-Math.PI/2;jet.position.z=-length*.5;flame.add(jet);}exhaustFX.add(flame);}exhaustFX.visible=false;
  c.visual={root,beams,tailGlow,frontGlow,nitrousGlow,exhaustFX,asset:null,loading:false};
  c.renderDamage=[0,0,0,0];
  safeVehicle(c);if(s.asset)attachAsset(c);
