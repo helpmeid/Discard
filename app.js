@@ -216,9 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.3.13";
+const APP_VERSION = "6.4.3";
 const UPDATE_LOG = [
-  { version: "6.3.13", notes: ["Apex: F1 Grand Prix and Thunder Dome circuits, stronger nitrous and directional minimap arrows."] },
+  { version: "6.4.3", notes: ["Apex: F1 Grand Prix and Thunder Dome circuits, stronger nitrous and directional minimap arrows."] },
   { version: "6.3.12", notes: ["Offline AI: correct invalid relative asset URL in ONNX WebAssembly module initialization; reuse existing offline packs."] },
   { version: "6.3.11", notes: ["Offline AI: explicit local WASM binary initialization, storage timeouts, individual-file import fallback, detailed startup diagnostics and inference watchdog."] },
   { version: "6.3.10", notes: ["Block Blast co-op: preserve the held piece and pointer capture when a teammate places a block; update shared board cells in place and recheck placement previews."] },
