@@ -2,7 +2,6 @@
   "use strict";
   const games = [
     ["gemini","Discard AI","✦","hubPlayGemini","geminiRoot"],
-    ["experimental","Experimental Games","🧪","hubPlayExperimental","experimentalRoot"],
     ["horizon","Event Horizon","🌌","hubPlayHorizon","vfRoot"],
     ["oakhaven","Oakhaven","⚔️","hubPlayOakhaven","oakRoot"],
     ["freedraw","Free Draw","🎨","hubPlayFreeDraw","freeDrawRoot"],
@@ -338,7 +337,7 @@
   };
   // Ctrl+F toggles the fake browser's current-tab fullscreen, not browser find
   // or the operating system's fullscreen mode.
-  function gameOwnsKeyboard(){return active!=="discard"&&active!=="gemini"&&visible(root(active));}
+  function gameOwnsKeyboard(){return visible(document.getElementById("experimentalRoot"))||active!=="discard"&&active!=="gemini"&&visible(root(active));}
   function gameShortcut(event){
     if(isTypingTarget(event.target)||!(event.ctrlKey||event.metaKey)||!/^Key[A-Z]$/.test(event.code)||(event.shiftKey&&event.code==="KeyR"))return;
     if(event.cancelable)event.preventDefault();
@@ -438,6 +437,7 @@
     }
   }
   function activate(id) {
+    if(id!=="discard")window.closeExperimental?.();
     if (id!=="discard"&&!tabs.includes(id)) return;
     hidePreview();
     active=id;
