@@ -1363,7 +1363,9 @@ function drive(c,u,dt,predict=false){
  c.driveGear=gear;c.shiftTime=Math.max(0,(c.shiftTime||0)-dt);c.gear=reverse||forward<-.7?0:gear;
  let rpm=clamp(wheelRPM*ratios[gear-1]+(!ev?t*Math.max(0,1200-wheelRPM*ratios[gear-1]):0),ev?0:850,redline);c.rpm=lerp(c.rpm||850,rpm,1-Math.exp(-dt*16));
  const torque=s.power*1000/((ev?10500:5900)*TAU/60)*(ev?clamp(1.16-rpm/21000,.34,1):(.71+.31*Math.sin(clamp((rpm-850)/6800,0,1)*Math.PI)));
- let driveForce=boost*t*Math.min(torque*ratios[gear-1]*final*.9/rad,s.power*1000/Math.max(5,Math.abs(forward)))*(c.engine>0?.20+.80*c.engine/100:0)*(c.shiftTime>0?.16:1)*(1-clamp((forward-maxSpeed+3)/7,0,1));
+ const gearLimit=Math.min(maxSpeed,redline*TAU*rad/(60*final*ratios[gear-1]));
+ const gearLimiter=1-clamp((forward-gearLimit+.65)/.65,0,1);
+ let driveForce=gearLimiter*boost*t*Math.min(torque*ratios[gear-1]*final*.9/rad,s.power*1000/Math.max(5,Math.abs(forward)))*(c.engine>0?.20+.80*c.engine/100:0)*(c.shiftTime>0?.16:1)*(1-clamp((forward-maxSpeed+3)/7,0,1));
  let brakeForce=bped*weight*(1.08+.08*(c.build?.brakes||0));
  if(reverse){driveForce=-Math.min(4200,mass*2.8)*bped*(1-clamp((-forward-9)/5,0,1));brakeForce=0}if(changingToForward&&forward<-.55){driveForce=0;brakeForce=weight*.85*gas;}else if(gas>.12){brakeForce=0;}
  const down=Math.min(weight*.38,speed*speed*(c.build?.aero?1.8:.55)),transfer=clamp((c.longAcc||0)*(.53-sus*.035)/(s.base*9.81),-.20,.20),loadF=clamp(staticFront-transfer,.24,.76),latTransfer=clamp((c.latAcc||0)*(.52-sus*.03)/(s.w*9.81),-.25,.25);
@@ -1407,6 +1409,8 @@ function drive(c,u,dt,predict=false){
  c.longAcc=long;c.latAcc=lateral;c.slip=slipMax;c.tireSlip=slipRear;
  c.vx+=(fx*(long+slopeLong)+rx*(lateral+slopeSide))*dt;c.vz+=(fz*(long+slopeLong)+rz*(lateral+slopeSide))*dt;
  if(speed<.24&&gas<.035&&t<.035&&!reverse&&contact.contacts>=2&&Math.hypot(slopeLong,slopeSide)<.20){c.vx=c.vz=c.av=0;for(const w of wheelState)w.omega=0;}
+ // Limit powered acceleration at redline; smoothly engine-brake an over-rev after downshifting.
+ if(!reverse&&contact.contacts>=2){const vForward=c.vx*fx+c.vz*fz;const excess=vForward-gearLimit;if(excess>0){const reduction=forward<=gearLimit?excess:Math.min(excess,dt*(5+excess*2));c.vx-=fx*reduction;c.vz-=fz*reduction;}}
  c.yaw=wrap(c.yaw+c.av*dt);c.x+=c.vx*dt;c.z+=c.vz*dt;
  chassisIntegrate(c,s,contact,dt,long,lateral,tireY,predict);
  if(c.flip||c.exploded||c.split){raceWall(c,predict,wallStartX,wallStartZ);return;}
