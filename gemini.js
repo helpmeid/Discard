@@ -1,21 +1,68 @@
 (()=>{
 "use strict";
 const root=document.createElement("section");root.id="geminiRoot";root.className="hidden db-away";
-root.innerHTML='<style>#geminiRoot{position:fixed;inset:0;z-index:1100;background:#11151d;color:#e8edf6;display:flex;flex-direction:column;font:15px system-ui,sans-serif;box-sizing:border-box}#geminiRoot.hidden,#geminiRoot.db-away,body:not(.db-ready) #geminiRoot{display:none!important}#geminiRoot .ga-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #303747}#geminiRoot .ga-head strong{font-size:19px;color:#b9c9ff;flex:1}#geminiRoot button{background:#29334a;color:#eef4ff;border:1px solid #414e69;border-radius:9px;padding:9px 14px;cursor:pointer;font:inherit}#geminiRoot button:disabled{opacity:.5;cursor:default}#geminiRoot .ga-messages{flex:1;min-height:0;overflow:auto;padding:20px max(16px,calc((100% - 800px)/2));display:flex;flex-direction:column;gap:14px}#geminiRoot .ga-msg{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:13px 16px;border-radius:14px;background:#202938}#geminiRoot .ga-user{align-self:flex-end;background:#394a77}#geminiRoot .ga-model{align-self:flex-start}#geminiRoot .ga-compose{display:flex;gap:8px;padding:12px max(16px,calc((100% - 800px)/2)) 18px;align-items:flex-end}#geminiRoot textarea,#geminiRoot input{background:#1c2534;border:1px solid #46546f;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box}#geminiRoot textarea{resize:vertical;min-height:56px;max-height:160px;flex:1;min-width:0}#geminiRoot .ga-status{padding:0 20px;color:#b2bfd7;font-size:12px;text-align:center;min-height:20px}#geminiRoot .ga-config{padding:12px 20px;background:#1c2534;display:grid;gap:8px}#geminiRoot .ga-config[hidden]{display:none}#geminiRoot .ga-config input{width:100%}#geminiRoot .ga-config p{margin:0;color:#b2bfd7;font-size:13px}#geminiRoot .ga-copy{display:block;margin-top:8px;padding:4px 8px;font-size:12px}</style><header class="ga-head"><strong>✦ Discard AI</strong><button id="gaNew">New chat</button><button id="gaSettings">Model info</button></header><div class="ga-config"><p>Chromebook low-memory mode · 135M parameter local AI · 8-bit CPU model (137 MB plus runtime). Short replies and limited recent context reduce RAM use. The AI unloads when you leave this tab or after 90 seconds idle. Your conversation stays here until you sign out. First use requires an approved connection.</p><button id="gaSave">Start AI</button></div><div class="ga-messages" role="log" aria-live="polite"></div><div class="ga-status" role="status"></div><form class="ga-compose"><textarea placeholder="Message Discard AI…" maxlength="1200" aria-label="Message Discard AI"></textarea><button type="submit">Send</button><button id="gaStop" type="button" hidden>Stop</button></form>';
+root.innerHTML='<style>#geminiRoot{position:fixed;inset:0;z-index:1100;background:#11151d;color:#e8edf6;display:flex;flex-direction:column;font:15px system-ui,sans-serif;box-sizing:border-box}#geminiRoot.hidden,#geminiRoot.db-away,body:not(.db-ready) #geminiRoot{display:none!important}#geminiRoot .ga-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #303747}#geminiRoot .ga-head strong{font-size:19px;color:#b9c9ff;flex:1}#geminiRoot button{background:#29334a;color:#eef4ff;border:1px solid #414e69;border-radius:9px;padding:9px 14px;cursor:pointer;font:inherit}#geminiRoot button:disabled{opacity:.5;cursor:default}#geminiRoot .ga-messages{flex:1;min-height:0;overflow:auto;padding:20px max(16px,calc((100% - 800px)/2));display:flex;flex-direction:column;gap:14px}#geminiRoot .ga-msg{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:13px 16px;border-radius:14px;background:#202938}#geminiRoot .ga-user{align-self:flex-end;background:#394a77}#geminiRoot .ga-model{align-self:flex-start}#geminiRoot .ga-compose{display:flex;gap:8px;padding:12px max(16px,calc((100% - 800px)/2)) 18px;align-items:flex-end}#geminiRoot textarea,#geminiRoot input{background:#1c2534;border:1px solid #46546f;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box}#geminiRoot textarea{resize:vertical;min-height:56px;max-height:160px;flex:1;min-width:0}#geminiRoot .ga-status{padding:0 20px;color:#b2bfd7;font-size:12px;text-align:center;min-height:20px}#geminiRoot .ga-config{padding:12px 20px;background:#1c2534;display:grid;gap:8px}#geminiRoot .ga-config[hidden]{display:none}#geminiRoot .ga-config input{width:100%}#geminiRoot .ga-config p{margin:0;color:#b2bfd7;font-size:13px}#geminiRoot .ga-copy{display:block;margin-top:8px;padding:4px 8px;font-size:12px}</style><header class="ga-head"><strong>✦ Discard AI</strong><button id="gaNew">New chat</button><button id="gaSettings">Model info</button></header><div class="ga-config"><p>Offline Chromebook mode · 135M parameter AI · Import the official offline AI folder once, with permission on managed devices. Model and runtime files stay on your device. No network calls are made by the AI.</p><input type="file" id="gaPack" webkitdirectory multiple hidden aria-label="Offline AI folder"><button id="gaImport">Import offline AI folder</button><button id="gaSave">Start AI</button></div><div class="ga-messages" role="log" aria-live="polite"></div><div class="ga-status" role="status"></div><form class="ga-compose"><textarea placeholder="Message Discard AI…" maxlength="1200" aria-label="Message Discard AI"></textarea><button type="submit">Send</button><button id="gaStop" type="button" hidden>Stop</button></form>';
 
 document.body.append(root);
 const $=s=>root.querySelector(s),log=$(".ga-messages"),status=$(".ga-status"),config=$(".ga-config"),input=$("textarea"),send=$("button[type=submit]"),stop=$("#gaStop"),start=$("#gaSave");
 let worker=null,workerURL=null,ready=false,loading=false,busy=false,messages=[],request=0,active=0,idleTimer=null,paintFrame=0;
+const required=["transformers.min.js","ort-wasm-simd-threaded.jsep.mjs","ort-wasm-simd-threaded.jsep.wasm","config.json","generation_config.json","tokenizer.json","tokenizer_config.json","model_int8.onnx"];
+let pack=null;
+const openPackDB=()=>new Promise((resolve,reject)=>{const req=indexedDB.open("discard-offline-ai",1);req.onupgradeneeded=()=>req.result.createObjectStore("packs");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+async function storedPack(value){
+  const db=await openPackDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction("packs",value?"readwrite":"readonly");const store=tx.objectStore("packs");const req=value?store.put(value,"smollm2-int8-v1"):store.get("smollm2-int8-v1");tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+}
+function validatePack(files){
+  const map=new Map();for(const f of files){if(required.includes(f.name)){if(map.has(f.name))throw Error("Duplicate "+f.name);map.set(f.name,f);}}
+  for(const name of required)if(!map.get(name)?.size)throw Error("Missing "+name);
+  if(map.get("model_int8.onnx").size<100000000||map.get("ort-wasm-simd-threaded.jsep.wasm").size<10000000)throw Error("Model or runtime file is incomplete");
+  return [...map.values()];
+}
+let packRestore=storedPack().then(x=>{if(x&&!pack){pack=validatePack(x);statusText("Offline AI pack installed.");}}).catch(()=>{});
+$("#gaImport").onclick=()=>$("#gaPack").click();
+$("#gaPack").onchange=async e=>{
+  if(busy||loading){statusText("Stop the AI before changing packs.");return;}
+  try{
+    const chosen=validatePack([...e.target.files]);
+    for(const name of ["config.json","generation_config.json","tokenizer.json","tokenizer_config.json"])JSON.parse(await chosen.find(f=>f.name===name).text());
+    dispose();pack=chosen;
+    try{await storedPack(pack);statusText("Offline AI installed. Start AI whenever you are ready.");}
+    catch{statusText("Pack ready for this session. Browser storage unavailable; re-import after closing.");}
+  }catch(err){statusText("Cannot import AI pack: "+err.message);}
+  finally{e.target.value="";controls();}
+};
 function localBrain(){
-  let lib=null,engine=null,loading=null,cancel=null,generating=false;
+  let lib=null,engine=null,loading=null,cancel=null,generating=false,packFiles=null;
   const tell=(kind,data={})=>self.postMessage({kind,...data});
   async function load(){
     if(engine)return engine;if(loading)return loading;
     loading=(async()=>{
       tell("status",{text:"Starting local inference runtime…"});
-      lib=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js");
-      lib.env.allowLocalModels=false;
-      lib.env.useBrowserCache=true;
+      if(!packFiles)throw Error("Import the offline AI folder first.");
+      const map=new Map(packFiles.map(f=>[f.name,f]));
+      const fileURL=(name,type)=>URL.createObjectURL(new Blob([map.get(name)],{type}));
+      const runtime=fileURL("transformers.min.js","text/javascript");
+      const mjs=fileURL("ort-wasm-simd-threaded.jsep.mjs","text/javascript");
+      const wasm=fileURL("ort-wasm-simd-threaded.jsep.wasm","application/wasm");
+      // Only local files and blob URLs are allowed; there is no network fallback.
+      const originalFetch=self.fetch.bind(self);
+      self.fetch=async (input,init)=>{
+        const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+        if(url.startsWith("blob:")||url.startsWith("data:"))return originalFetch(input,init);
+        if(url.startsWith("https://discard-offline.invalid/models/")){
+          const name=url.split("/").at(-1).split("?")[0],file=map.get(name);
+          if(!file)return new Response(null,{status:404});
+          return new Response(file,{headers:{"Content-Length":String(file.size),"Content-Type":name.endsWith(".json")?"application/json":"application/octet-stream"}});
+        }
+        throw Error("Offline AI refused an external resource request.");
+      };
+      lib=await import(runtime);
+      lib.env.allowLocalModels=true;
+      lib.env.allowRemoteModels=false;
+      lib.env.localModelPath="https://discard-offline.invalid/models/";
+      lib.env.useBrowserCache=false;
+      lib.env.useFSCache=false;
+      lib.env.backends.onnx.wasm.wasmPaths={mjs,wasm};
       lib.env.backends.onnx.wasm.numThreads=1;
       lib.env.backends.onnx.wasm.proxy=false;
       const files=new Map();
@@ -26,7 +73,7 @@ function localBrain(){
           if(p.status==="progress"){
             files.set(p.file,{loaded:p.loaded||0,total:p.total||0});
             const totals=[...files.values()].reduce((a,b)=>({loaded:a.loaded+b.loaded,total:a.total+b.total}),{loaded:0,total:0});
-            tell("status",{text:"Downloading "+(p.file||"AI assets")+" · "+Math.round(p.progress||0)+"%"+(totals.total?" · "+Math.round(totals.loaded/1048576)+" MB received":"")});
+            tell("status",{text:"Reading "+(p.file||"AI assets")+" · "+Math.round(p.progress||0)+"%"+(totals.total?" · "+Math.round(totals.loaded/1048576)+" MB received":"")});
           }else if(p.status==="initiate")tell("status",{text:"Preparing "+(p.file||"model")+"…"});
           else if(p.status==="done")tell("status",{text:"Loaded "+(p.file||"AI asset")});
         }
@@ -36,6 +83,7 @@ function localBrain(){
     try{return await loading;}finally{loading=null;}
   }
   self.onmessage=async({data:m})=>{
+    if(m.kind==="pack"){packFiles=m.files;return;}
     if(m.kind==="stop"){cancel?.interrupt();return;}
     if(m.kind==="load"){try{await load();}catch(e){tell("error",{id:0,text:String(e?.message||e)});}return;}
     if(m.kind!=="generate"||generating)return;
@@ -87,13 +135,15 @@ function fail(reason,id){
   loading=false;busy=false;active=0;
   if(messages.at(-1)?.pending){messages.pop();const last=messages.at(-1);if(last?.role==="user"){input.value=last.content;messages.pop();}}
   render();controls();config.hidden=false;
-  statusText("AI could not finish. "+String(reason).slice(0,220)+" · Retry on an approved network or check device memory.");
+  statusText("AI could not finish. "+String(reason).slice(0,220)+" · Check the offline pack and device memory.");
 }
 function ensure(){
   if(worker)return;
+  if(!pack)throw Error("Import the offline AI folder first.");
   try{
     workerURL=URL.createObjectURL(new Blob(["("+localBrain.toString()+")();"],{type:"text/javascript"}));
     worker=new Worker(workerURL,{type:"module",name:"discard-local-ai"});
+    worker.postMessage({kind:"pack",files:pack});
     worker.onmessage=({data:m})=>{
       if(m.kind==="status"){statusText(m.text);return;}
       if(m.kind==="ready"){ready=true;loading=false;config.hidden=true;controls();statusText(busy?"Generating on your device…":"Local AI ready · low-memory mode");scheduleIdle();return;}
@@ -111,7 +161,8 @@ function ensure(){
     worker.onerror=e=>{e.preventDefault();fail(e.message||"This browser could not start the local AI worker.");};
   }catch(e){dispose();throw e;}
 }
-function beginLoad(){
+async function beginLoad(){
+  await packRestore;
   if(ready||loading)return;
   try{ensure();loading=true;controls();statusText("Starting local AI…");worker.postMessage({kind:"load"});}
   catch(e){fail(e.message);}
@@ -127,8 +178,8 @@ function cancelRun(){
 }
 stop.onclick=cancelRun;
 $("#gaNew").onclick=()=>{cancelRun();messages=[];input.value="";render();statusText(ready?"Local AI ready":"New chat. Send a message to start.");};
-$(".ga-compose").onsubmit=e=>{
-  e.preventDefault();const prompt=input.value.trim();if(!prompt||busy)return;
+$(".ga-compose").onsubmit=async e=>{
+  e.preventDefault();await packRestore;const prompt=input.value.trim();if(!prompt||busy)return;
   try{
     ensure();clearTimeout(idleTimer);busy=true;active=++request;if(!ready)loading=true;
     messages.push({role:"user",content:prompt});if(messages.length>40)messages.splice(0,messages.length-39);input.value="";
@@ -142,7 +193,7 @@ $(".ga-compose").onsubmit=e=>{
 };
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$(".ga-compose").requestSubmit();}});
 const launch=document.createElement("button");launch.id="hubPlayGemini";launch.type="button";launch.hidden=true;document.body.append(launch);
-launch.onclick=()=>{root.classList.remove("hidden");window.discardBrowserTabs?.open("gemini");if(!ready)config.hidden=false;};
+launch.onclick=()=>{root.classList.remove("hidden");window.discardBrowserTabs?.open("gemini");if(!ready)config.hidden=false;if(!pack)statusText("Import the offline AI folder to begin.");};
 window.openDiscardGemini=()=>launch.click();
 function releaseWhenAway(){
   if(!worker)return;
