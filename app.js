@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.3.9";
+const APP_VERSION = "6.3.10";
 const UPDATE_LOG = [
+  { version: "6.3.10", notes: ["Block Blast co-op: preserve the held piece and pointer capture when a teammate places a block; update shared board cells in place and recheck placement previews."] },
   { version: "6.3.9", notes: ["Discard AI: offline model and runtime folder import, local storage and no remote AI resource fallback; low-memory Chromebook inference."] },
   { version: "6.3.8", notes: ["Improved update delivery: lower concurrent downloads, longer timeouts, retries, progress indicators and explicit release references. Includes Chromebook low-memory Discard AI."] },
   { version: "6.2.17", notes: ["Discard AI: 4 GB Chromebook low-memory mode, limited attention context and short generation, automatic model unloading when idle or switching tabs, and efficient streaming."] },
