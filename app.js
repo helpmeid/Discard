@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.2.15";
+const APP_VERSION = "6.2.16";
 const UPDATE_LOG = [
+  { version: "6.2.16", notes: ["Discard AI: real on-device SmolLM2 language model with WASM worker inference, token streaming, cancellation, conversation context, download status and no API key."] },
   { version: "6.2.15", notes: ["Added Shifting Worlds with free robot and vehicle customization, open-world multiplayer combat and embedded Discard game tab.", "Apex: fixed startup exhaust variable and enforced per-gear redline speed limits."] },
   { version: "6.2.14", notes: ["Experimental Games rebuilt into six independent genres, with a password-protected catalog inside Games, local playtime and online score challenges."] },
   { version: "6.2.13", notes: ["Apex: named saved car collection, full customization snapshots, thumbnails and equip/view controls."] },
