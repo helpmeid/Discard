@@ -1,11 +1,11 @@
 (()=>{
 "use strict";
 const root=document.createElement("section");root.id="geminiRoot";root.className="hidden db-away";
-root.innerHTML='<style>#geminiRoot{position:fixed;inset:0;z-index:1100;background:#11151d;color:#e8edf6;display:flex;flex-direction:column;font:15px system-ui,sans-serif;box-sizing:border-box}#geminiRoot.hidden,#geminiRoot.db-away,body:not(.db-ready) #geminiRoot{display:none!important}#geminiRoot .ga-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #303747}#geminiRoot .ga-head strong{font-size:19px;color:#b9c9ff;flex:1}#geminiRoot button{background:#29334a;color:#eef4ff;border:1px solid #414e69;border-radius:9px;padding:9px 14px;cursor:pointer;font:inherit}#geminiRoot button:disabled{opacity:.5;cursor:default}#geminiRoot .ga-messages{flex:1;min-height:0;overflow:auto;padding:20px max(16px,calc((100% - 800px)/2));display:flex;flex-direction:column;gap:14px}#geminiRoot .ga-msg{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:13px 16px;border-radius:14px;background:#202938}#geminiRoot .ga-user{align-self:flex-end;background:#394a77}#geminiRoot .ga-model{align-self:flex-start}#geminiRoot .ga-compose{display:flex;gap:8px;padding:12px max(16px,calc((100% - 800px)/2)) 18px;align-items:flex-end}#geminiRoot textarea,#geminiRoot input{background:#1c2534;border:1px solid #46546f;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box}#geminiRoot textarea{resize:vertical;min-height:56px;max-height:160px;flex:1;min-width:0}#geminiRoot .ga-status{padding:0 20px;color:#b2bfd7;font-size:12px;text-align:center;min-height:20px}#geminiRoot .ga-config{padding:12px 20px;background:#1c2534;display:grid;gap:8px}#geminiRoot .ga-config[hidden]{display:none}#geminiRoot .ga-config input{width:100%}#geminiRoot .ga-config p{margin:0;color:#b2bfd7;font-size:13px}#geminiRoot .ga-copy{display:block;margin-top:8px;padding:4px 8px;font-size:12px}</style><header class="ga-head"><strong>✦ Discard AI</strong><button id="gaNew">New chat</button><button id="gaSettings">Model info</button></header><div class="ga-config"><p>A real 135-million-parameter language model runs on this device, not on a chat API. First use needs approximately 140 MB plus runtime downloads on an approved connection. Your messages stay in this tab.</p><button id="gaSave">Start AI</button></div><div class="ga-messages" role="log" aria-live="polite"></div><div class="ga-status" role="status"></div><form class="ga-compose"><textarea placeholder="Message Discard AI…" maxlength="12000" aria-label="Message Discard AI"></textarea><button type="submit">Send</button><button id="gaStop" type="button" hidden>Stop</button></form>';
+root.innerHTML='<style>#geminiRoot{position:fixed;inset:0;z-index:1100;background:#11151d;color:#e8edf6;display:flex;flex-direction:column;font:15px system-ui,sans-serif;box-sizing:border-box}#geminiRoot.hidden,#geminiRoot.db-away,body:not(.db-ready) #geminiRoot{display:none!important}#geminiRoot .ga-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #303747}#geminiRoot .ga-head strong{font-size:19px;color:#b9c9ff;flex:1}#geminiRoot button{background:#29334a;color:#eef4ff;border:1px solid #414e69;border-radius:9px;padding:9px 14px;cursor:pointer;font:inherit}#geminiRoot button:disabled{opacity:.5;cursor:default}#geminiRoot .ga-messages{flex:1;min-height:0;overflow:auto;padding:20px max(16px,calc((100% - 800px)/2));display:flex;flex-direction:column;gap:14px}#geminiRoot .ga-msg{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:13px 16px;border-radius:14px;background:#202938}#geminiRoot .ga-user{align-self:flex-end;background:#394a77}#geminiRoot .ga-model{align-self:flex-start}#geminiRoot .ga-compose{display:flex;gap:8px;padding:12px max(16px,calc((100% - 800px)/2)) 18px;align-items:flex-end}#geminiRoot textarea,#geminiRoot input{background:#1c2534;border:1px solid #46546f;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box}#geminiRoot textarea{resize:vertical;min-height:56px;max-height:160px;flex:1;min-width:0}#geminiRoot .ga-status{padding:0 20px;color:#b2bfd7;font-size:12px;text-align:center;min-height:20px}#geminiRoot .ga-config{padding:12px 20px;background:#1c2534;display:grid;gap:8px}#geminiRoot .ga-config[hidden]{display:none}#geminiRoot .ga-config input{width:100%}#geminiRoot .ga-config p{margin:0;color:#b2bfd7;font-size:13px}#geminiRoot .ga-copy{display:block;margin-top:8px;padding:4px 8px;font-size:12px}</style><header class="ga-head"><strong>✦ Discard AI</strong><button id="gaNew">New chat</button><button id="gaSettings">Model info</button></header><div class="ga-config"><p>Chromebook low-memory mode · 135M parameter local AI · 8-bit CPU model (137 MB plus runtime). Short replies and limited recent context reduce RAM use. The AI unloads when you leave this tab or after 90 seconds idle. Your conversation stays here until you sign out. First use requires an approved connection.</p><button id="gaSave">Start AI</button></div><div class="ga-messages" role="log" aria-live="polite"></div><div class="ga-status" role="status"></div><form class="ga-compose"><textarea placeholder="Message Discard AI…" maxlength="1200" aria-label="Message Discard AI"></textarea><button type="submit">Send</button><button id="gaStop" type="button" hidden>Stop</button></form>';
 
 document.body.append(root);
 const $=s=>root.querySelector(s),log=$(".ga-messages"),status=$(".ga-status"),config=$(".ga-config"),input=$("textarea"),send=$("button[type=submit]"),stop=$("#gaStop"),start=$("#gaSave");
-let worker=null,workerURL=null,ready=false,loading=false,busy=false,messages=[],request=0,active=0;
+let worker=null,workerURL=null,ready=false,loading=false,busy=false,messages=[],request=0,active=0,idleTimer=null,paintFrame=0;
 function localBrain(){
   let lib=null,engine=null,loading=null,cancel=null,generating=false;
   const tell=(kind,data={})=>self.postMessage({kind,...data});
@@ -21,7 +21,7 @@ function localBrain(){
       const files=new Map();
       const model="onnx-community/SmolLM2-135M-Instruct-ONNX-MHA";
       engine=await lib.pipeline("text-generation",model,{
-        device:"wasm",dtype:"q8",
+        device:"wasm",dtype:"int8",
         progress_callback:p=>{
           if(p.status==="progress"){
             files.set(p.file,{loaded:p.loaded||0,total:p.total||0});
@@ -42,10 +42,15 @@ function localBrain(){
     generating=true;const id=m.id;
     try{
       const ai=await load();
+      // Limit context before allocating the attention cache, including unusual Unicode inputs.
+      const history=m.history.map(x=>({...x}));
+      const count=()=>ai.tokenizer.apply_chat_template(history,{tokenize:true,add_generation_prompt:true,return_tensor:false}).length;
+      while(history.length>2&&count()>448)history.splice(1,Math.min(2,history.length-2));
+      while(count()>448&&history.at(-1).content.length>32)history.at(-1).content=history.at(-1).content.slice(0,Math.floor(history.at(-1).content.length*.75));
       cancel=new lib.InterruptableStoppingCriteria();
       let streamed="";
       const streamer=new lib.TextStreamer(ai.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:part=>{streamed+=part;tell("token",{id,part});}});
-      const out=await ai(m.history,{max_new_tokens:192,do_sample:false,return_full_text:false,repetition_penalty:1.12,streamer,stopping_criteria:[cancel]});
+      const out=await ai(history,{max_new_tokens:96,do_sample:false,return_full_text:false,repetition_penalty:1.12,streamer,stopping_criteria:[cancel]});
       let answer=out?.[0]?.generated_text;
       if(Array.isArray(answer))answer=answer.at(-1)?.content;
       answer=typeof answer==="string"?answer.trim():streamed.trim();
@@ -68,12 +73,17 @@ function render(){
 }
 function controls(){send.disabled=busy;start.disabled=loading||ready;start.textContent=ready?"AI ready":loading?"Loading…":"Start AI";stop.hidden=!busy&&!loading;}
 function dispose(){
+  clearTimeout(idleTimer);idleTimer=null;
   if(worker)worker.terminate();if(workerURL)URL.revokeObjectURL(workerURL);
   worker=null;workerURL=null;ready=false;loading=false;
 }
+function scheduleIdle(){
+  clearTimeout(idleTimer);idleTimer=null;
+  if(ready&&!busy&&!loading)idleTimer=setTimeout(()=>{if(!busy&&!loading){dispose();controls();statusText("AI sleeping to save RAM. Send a message to wake it.");}},90000);
+}
 function fail(reason,id){
   if(id&&id!==active)return;
-  if(!ready)dispose();
+  dispose();
   loading=false;busy=false;active=0;
   if(messages.at(-1)?.pending){messages.pop();const last=messages.at(-1);if(last?.role==="user"){input.value=last.content;messages.pop();}}
   render();controls();config.hidden=false;
@@ -86,16 +96,16 @@ function ensure(){
     worker=new Worker(workerURL,{type:"module",name:"discard-local-ai"});
     worker.onmessage=({data:m})=>{
       if(m.kind==="status"){statusText(m.text);return;}
-      if(m.kind==="ready"){ready=true;loading=false;config.hidden=true;controls();statusText(busy?"Generating on your device…":"Local AI ready");return;}
+      if(m.kind==="ready"){ready=true;loading=false;config.hidden=true;controls();statusText(busy?"Generating on your device…":"Local AI ready · low-memory mode");scheduleIdle();return;}
       if(m.kind==="error"){fail(m.text,m.id);return;}
       if(m.id!==active)return;
       const last=messages.at(-1);
-      if(m.kind==="token"&&last?.pending){last.content+=m.part;render();}
+      if(m.kind==="token"&&last?.pending){last.content+=m.part;if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;const current=messages.at(-1);if(current?.pending){const body=log.lastElementChild?.firstElementChild;if(body){body.textContent=current.content;log.scrollTop=log.scrollHeight;}}});}
       if(m.kind==="done"){
         if(!last?.pending)return;
         last.content=(m.answer||last.content).trim();
         if(!last.content){fail("The model returned no text.",m.id);return;}
-        last.pending=false;busy=false;active=0;render();controls();statusText("Local AI ready");
+        last.pending=false;busy=false;active=0;render();controls();statusText("Local AI ready · low-memory mode");scheduleIdle();
       }
     };
     worker.onerror=e=>{e.preventDefault();fail(e.message||"This browser could not start the local AI worker.");};
@@ -120,9 +130,9 @@ $("#gaNew").onclick=()=>{cancelRun();messages=[];input.value="";render();statusT
 $(".ga-compose").onsubmit=e=>{
   e.preventDefault();const prompt=input.value.trim();if(!prompt||busy)return;
   try{
-    ensure();busy=true;active=++request;if(!ready)loading=true;
-    messages.push({role:"user",content:prompt});input.value="";
-    const history=[{role:"system",content:"You are Discard AI, a helpful assistant. Give clear, concise answers. If uncertain, say so."},...messages.filter(x=>!x.pending).slice(-7).map(x=>({role:x.role,content:x.content.slice(0,1200)}))];
+    ensure();clearTimeout(idleTimer);busy=true;active=++request;if(!ready)loading=true;
+    messages.push({role:"user",content:prompt});if(messages.length>40)messages.splice(0,messages.length-39);input.value="";
+    const history=[{role:"system",content:"You are Discard AI, a helpful assistant. Give clear, concise answers. If uncertain, say so."},...messages.filter(x=>!x.pending).slice(-3).map(x=>({role:x.role,content:x.content.slice(0,x===messages.at(-1)?1200:320)}))];
     // Keep the history starting on a user turn.
     if(history[1]?.role==="assistant")history.splice(1,1);
     messages.push({role:"assistant",content:"",pending:true});render();controls();
@@ -134,6 +144,13 @@ input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isCompo
 const launch=document.createElement("button");launch.id="hubPlayGemini";launch.type="button";launch.hidden=true;document.body.append(launch);
 launch.onclick=()=>{root.classList.remove("hidden");window.discardBrowserTabs?.open("gemini");if(!ready)config.hidden=false;};
 window.openDiscardGemini=()=>launch.click();
+function releaseWhenAway(){
+  if(!worker)return;
+  if(busy||loading)cancelRun();else dispose();
+  controls();statusText("AI unloaded to save RAM. Send a message to resume.");
+}
+new MutationObserver(()=>{if(root.classList.contains("db-away")||root.classList.contains("hidden"))releaseWhenAway();}).observe(root,{attributes:true,attributeFilter:["class"]});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseWhenAway();});
 const chat=document.getElementById("chatView");
 if(chat)new MutationObserver(()=>{if(chat.classList.contains("hidden")){dispose();active=0;busy=false;messages=[];input.value="";render();controls();config.hidden=false;root.classList.add("hidden");statusText("");}}).observe(chat,{attributes:true,attributeFilter:["class"]});
 render();controls();
