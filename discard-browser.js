@@ -8,6 +8,7 @@
     ["mtd","Tower Defense","🛡️","hubPlayMemeTD","mtdRoot"],
     ["blockblast","Block Blast","🧩","hubPlayBlockBlast","bbRoot"],
     ["tetris","Tetris","🟪","hubPlayTetris","tetRoot"],
+    ["shifting","Shifting Worlds","🤖","hubPlayShifting","shiftingRoot"],
     ["racing","Apex Collision","🏎️","hubPlayRacing","apexRoot"],
     ["rumble","Rumble Rooftops","🥊","hubPlayRumble","rumbleRoot"],
     ["deadzone","Dead Zone","🧟","hubPlayDeadZone","deadZoneRoot"]
@@ -110,7 +111,7 @@
   body.db-app-fullscreen #dbTabPreview{display:none!important}
   body.db-app-fullscreen #chatView:not(.hidden){margin-top:0!important;height:100dvh!important}
   body.db-app-fullscreen #gamesHub:not(.hidden){top:0!important;height:100dvh!important}
-  body.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:0!important;height:100dvh!important;max-height:100dvh!important}
+  body.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#shiftingRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:0!important;height:100dvh!important;max-height:100dvh!important}
   body.db-app-fullscreen #dbFullscreenExit:focus-visible{outline:3px solid #7dc6ff}
 
   #discardBrowser[data-browser-theme="dark"] .db-settings{background:#343d49;border-color:#586474;color:#f4f7fa}
@@ -120,7 +121,7 @@
   body.db-ready #chatView:not(.hidden){height:calc(100dvh - var(--discard-tabs-height,52px))!important;margin-top:var(--discard-tabs-height,52px)}
   body.db-ready #gamesHub:not(.hidden){top:var(--discard-tabs-height,52px)!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important}
   /* Lock only the outer Discard document. Game roots are their own scrollports. */
-  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){
+  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#shiftingRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){
     overflow-x:hidden!important;overflow-y:auto!important;
     overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
     touch-action:pan-y pinch-zoom;
@@ -183,11 +184,11 @@
   }
 
     body.db-ready .db-away{display:none!important}
-  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:var(--discard-tabs-height,52px)!important;bottom:0!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important;max-height:calc(100dvh - var(--discard-tabs-height,52px))!important}
+  body.db-ready :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#shiftingRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:var(--discard-tabs-height,52px)!important;bottom:0!important;height:calc(100dvh - var(--discard-tabs-height,52px))!important;max-height:calc(100dvh - var(--discard-tabs-height,52px))!important}
   /* Apply fullscreen overrides after normal browser spacing rules so games really fill the viewport. */
   body.db-ready.db-app-fullscreen #chatView:not(.hidden){margin-top:0!important;height:100dvh!important;max-height:100dvh!important}
   body.db-ready.db-app-fullscreen #gamesHub:not(.hidden){top:0!important;height:100dvh!important}
-  body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:0!important;bottom:0!important;height:100dvh!important;max-height:100dvh!important}
+  body.db-ready.db-app-fullscreen :is(#vfRoot,#oakRoot,#deadZoneRoot,#freeDrawRoot,#mtdRoot,#bbRoot,#tetRoot,#apexRoot,#shiftingRoot,#rumbleRoot,#experimentalRoot,#geminiRoot):not(.hidden):not(.db-away){top:0!important;bottom:0!important;height:100dvh!important;max-height:100dvh!important}
   @media(max-width:700px){#discardBrowser .db-topline{padding-left:5px;padding-right:5px;gap:2px}#discardBrowser .db-tab{flex-basis:125px;padding:0 5px 0 8px;gap:4px}#discardBrowser .db-window-title{display:none}#discardBrowser .db-toolbar{padding-left:6px;padding-right:6px;gap:2px}#discardBrowser .db-address-wrap{padding:0 8px}#discardBrowser .db-tool{width:27px}}
   :root{--discard-tabs-height:52px}
   #discardBrowser .db-topline{height:100%;align-items:center;padding:4px 8px;gap:5px}
@@ -475,7 +476,7 @@
     // Releasing an existing in-app game uses its own Leave/Back action where available.
     // The root is kept mounted until the game handles its own cleanup, so save/session
     // behavior is not silently reset by destroying its DOM.
-    {root(id)?.classList.add("db-away");if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();}
+    {root(id)?.classList.add("db-away");if(id==="shifting")window.closeShifting?.();if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();}
     saveWorkspace();
     document.getElementById("gamesHub")?.classList.add("hidden");
     if(active===id){
