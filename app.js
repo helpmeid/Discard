@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.9";
+const APP_VERSION = "6.5.0";
 const UPDATE_LOG = [
+  { version: "6.5.0", notes: ["Centered console profile picker with circular avatars, glowing blue selection and an add-profile tile."] },
   { version: "6.4.9", notes: ["Blue full-screen console profile picker with horizontal keyboard navigation."] },
   { version: "6.4.8", notes: ["Console-style profile chooser with animated Discard background, saved avatars and local activity status."] },
   { version: "6.4.7", notes: ["Press Enter on the profile chooser to open your most recently used profile."] },
@@ -2768,6 +2769,7 @@ function renderProfileChooser() {
   let recent = null;
   try { recent = localStorage.getItem("discard-recent-profile"); } catch {}
   const profiles = readAccounts().sort((a, b) => Number(b.key === recent) - Number(a.key === recent) || (a.displayName || a.username).localeCompare(b.displayName || b.username));
+  const addTile = document.querySelector("#addProfileButton");
   profileList.replaceChildren();
   profileEmpty.classList.toggle("hidden", profiles.length > 0);
   for (const profile of profiles) {
@@ -2810,6 +2812,7 @@ function renderProfileChooser() {
     profileList.append(button);
   }
   profileList.prepend(profileEmpty);
+  if (addTile) profileList.append(addTile);
   if (legacyCredentialWarning) authMessage.textContent = legacyCredentialWarning;
 }
 
@@ -2817,7 +2820,7 @@ let selectingLocalProfile = false;
 document.addEventListener("keydown", event => {
   if (!["ArrowLeft", "ArrowRight"].includes(event.key) || authView.classList.contains("hidden") || !authForm.classList.contains("hidden") || selectingLocalProfile || pendingProfile) return;
   if (event.target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
-  const tiles = [...profileList.querySelectorAll(".profile-choice:not(:disabled)")];
+  const tiles = [...profileList.querySelectorAll(".profile-choice:not(:disabled), #addProfileButton:not(:disabled)")];
   if (!tiles.length) return;
   event.preventDefault();
   const current = tiles.indexOf(document.activeElement);
