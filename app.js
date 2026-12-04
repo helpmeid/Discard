@@ -5047,20 +5047,6 @@ function installPasswordTools() {
       try { await handler(); } catch (error) { alert(error.message); } finally { button.disabled = false; }
     });
   };
-  add(document.querySelector("#password").closest(".field"), "Forgot password?", async () => {
-    const key = document.querySelector("#username").value.trim().toLowerCase();
-    const account = readAccounts().find(a => a.key === key);
-    if (!account?.recoveryHash) throw new Error("No recovery code is configured for this account on this device. Use your original device or restore an existing backup.");
-    const recovery = prompt("Enter your recovery code");
-    if (recovery === null) return;
-    if (await hashPassword(recovery.trim(), fromBase64(account.recoverySalt)) !== account.recoveryHash) throw new Error("Incorrect recovery code.");
-    const password = prompt("New password (8 or more characters)");
-    if (password === null) return;
-    if (await passwordToolsNew(account, password, prompt("Confirm new password"), true)) {
-      document.querySelector("#password").value = "";
-      alert("Password reset. Sign in with your new password and generate a new recovery code in Settings.");
-    }
-  });
   const panel = document.querySelector("#settingsPanel");
   add(panel, "Change password", async () => {
     const account = passwordToolsAccount();
