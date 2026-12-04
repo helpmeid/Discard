@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.6";
+const APP_VERSION = "6.4.7";
 const UPDATE_LOG = [
+  { version: "6.4.7", notes: ["Press Enter on the profile chooser to open your most recently used profile."] },
   { version: "6.4.6", notes: ["Fixed local profile selection opening the wrong profile handler."] },
   { version: "6.4.5", notes: ["Choose a local profile from the new password-free start screen."] },
   { version: "6.4.4", notes: ["Local password changes and one-time recovery codes."] },
@@ -2537,6 +2538,7 @@ async function enterApp() {
   startPeer();
   applyPreferences({ ...defaultPreferences, ...currentUser.preferences });
   await openChatView();
+  try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
   showUpdateLogIfNew();
 }
 
@@ -2755,7 +2757,23 @@ function renderProfileChooser() {
   if (legacyCredentialWarning) authMessage.textContent = legacyCredentialWarning;
 }
 
+let selectingLocalProfile = false;
+document.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  if (authView.classList.contains("hidden") || !authForm.classList.contains("hidden") || selectingLocalProfile || pendingProfile) return;
+  if (event.target?.closest?.("input, textarea, select, button, a, [contenteditable=true]")) return;
+  let recent;
+  try { recent = localStorage.getItem("discard-recent-profile"); } catch {}
+  const profiles = readAccounts();
+  const profile = profiles.find(item => item.key === recent) || (profiles.length === 1 ? profiles[0] : null);
+  if (!profile) return;
+  event.preventDefault();
+  void selectProfile(profile);
+});
+
 async function selectProfile(profile, takeOver = false) {
+  if (selectingLocalProfile) return;
+  selectingLocalProfile = true;
   authMessage.textContent = "";
   unlockAccountButton.classList.add("hidden");
   pendingProfile = null;
@@ -2779,6 +2797,8 @@ async function selectProfile(profile, takeOver = false) {
       unlockAccountButton.classList.remove("hidden");
     }
     for (const button of profileList.querySelectorAll("button")) button.disabled = false;
+  } finally {
+    selectingLocalProfile = false;
   }
 }
 
