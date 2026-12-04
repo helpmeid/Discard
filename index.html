@@ -872,6 +872,13 @@
   <div class="lightbox hidden" id="lightbox"><img alt="Full size image"></div>
   <div class="auth-version" id="authVersion"><span id="authVersionText"></span> · <button type="button" class="link-button" id="authUpdateLog">Update log</button></div>
   <main id="authView" class="auth-view">
+    <div id="pickerConnection" role="status" aria-live="polite" data-state="checking"><span aria-hidden="true"></span><b>Connecting…</b></div>
+    <style>
+      #pickerConnection { position:absolute; right:max(18px,env(safe-area-inset-right)); bottom:max(18px,env(safe-area-inset-bottom)); z-index:5; display:flex; align-items:center; gap:8px; color:#e5efff; font:600 13px Manrope,sans-serif; pointer-events:none; }
+      #pickerConnection span { width:9px; height:9px; border-radius:50%; background:#facc15; }
+      #pickerConnection[data-state="connected"] span { background:#22c55e; }
+      #pickerConnection[data-state="offline"] span { background:#ef4444; }
+    </style>
     <section class="auth-main">
       <div class="auth-card profile-home">
         <div class="brand mobile-brand"><img class="brand-mark" alt=""><span>Discard</span></div>
@@ -1107,5 +1114,34 @@
 <script src="discard-browser.js?v=6.2.16"></script>
   <script src="update-check.js?v=1.6.0"></script>
   <script src="mobile.js?v=6.5.2"></script>
+  <script>
+  (() => {
+    const view = document.getElementById("authView");
+    const status = document.getElementById("pickerConnection");
+    let running = false;
+    function show(state, label) {
+      status.dataset.state = state;
+      if (status.lastElementChild.textContent !== label) status.lastElementChild.textContent = label;
+    }
+    async function check() {
+      if (view.classList.contains("hidden") || running) return;
+      if (!navigator.onLine) { show("offline", "Disconnected"); return; }
+      running = true;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        const response = await fetch("https://raw.githubusercontent.com/helpmeid/Discard/main/README.md?health=" + Date.now(), {cache:"no-store", signal:controller.signal});
+        if (!response.ok || !navigator.onLine) throw new Error("Offline");
+        show("connected", "Connected");
+      } catch { show("offline", "Disconnected"); }
+      finally { clearTimeout(timer); running = false; }
+    }
+    addEventListener("offline", () => show("offline", "Disconnected"));
+    addEventListener("online", () => { show("checking", "Connecting…"); check(); });
+    new MutationObserver(() => { if (!view.classList.contains("hidden")) { show("checking", "Connecting…"); check(); } }).observe(view, {attributes:true, attributeFilter:["class"]});
+    check();
+    setInterval(check, 6000);
+  })();
+  </script>
 </body>
 </html>
