@@ -800,7 +800,32 @@
     .font-picker-option { display:block; width:100%; min-height:42px; padding:10px 8px; border:0; border-radius:5px; text-align:left; font-size:17px; line-height:1.5; color:var(--ink); background:transparent; overflow-wrap:anywhere; }
     .font-picker-option:hover, .font-picker-option:focus-visible { background:var(--hover); }
     .font-picker-option[aria-pressed="true"] { box-shadow:inset 3px 0 var(--accent); background:var(--hover); }
-  </style>
+  
+    /* Discard console profile home */
+    #authView { position: relative; isolation: isolate; overflow: hidden; color: #eef4ed; background: #111b18; --ink: #eef4ed; --muted: #a4b9ae; --white: #20312a; --field: #17251f; --line: #41594d; --accent: #83c9a3; --green-dark: #4f9d7f; }
+    #authView::before { content: ""; position: absolute; z-index: -1; inset: -35%; pointer-events: none; background: radial-gradient(ellipse at 25% 35%, #396a4c99, transparent 38%), radial-gradient(ellipse at 75% 65%, #245c4888, transparent 40%), radial-gradient(ellipse at 65% 20%, #a8c46a30, transparent 32%); animation: discard-console-drift 22s ease-in-out infinite alternate; }
+    @keyframes discard-console-drift { from { transform: translate(-5%, -4%) rotate(-8deg); } to { transform: translate(6%, 5%) rotate(9deg); } }
+    #authView .profile-home { width: min(100%, 960px); }
+    #authView .profile-home h2 { font-size: clamp(30px, 5vw, 52px); }
+    #authView .profile-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr)); gap: 18px; margin: 32px 0 24px; }
+    #authView .profile-choice { position: relative; min-height: 245px; padding: 24px 12px 28px; gap: 8px; border: 2px solid #ffffff18; border-radius: 9px; background: #22362ee8; color: #eef4ed; transition: transform .18s, border-color .18s, background .18s; }
+    #authView .profile-choice:hover, #authView .profile-choice:focus-visible { transform: translateY(-5px) scale(1.025); border-color: #d7ed9f; background: #304b3d; outline: none; box-shadow: 0 12px 32px #0005; }
+    #authView .profile-choice.recent-profile { border-color: #83c9a3; }
+    #authView .profile-choice-avatar { width: 100px; height: 100px; border-radius: 50%; border: 3px solid #ffffff25; font-size: 40px; background-color: #d7ed9f; color: #194533; }
+    #authView .profile-choice-name { font-size: 18px; font-weight: 800; }
+    .profile-choice-handle { color: #b1c6ba; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .profile-choice-status { display: flex; align-items: center; gap: 6px; color: #a4b0a7; font-size: 11px; }
+    .profile-choice-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #85928b; }
+    .profile-choice-status.is-online { color: #d7ed9f; }
+    .profile-choice-status.is-online::before { background: #a9e68a; box-shadow: 0 0 8px #a9e688; }
+    .profile-choice-recent { position: absolute; bottom: 8px; font: 700 9px Manrope, sans-serif; letter-spacing: 1px; color: #d7ed9f; }
+    #authView #addProfileButton { width: auto; padding: 0 24px; color: #14251c; background: #83c9a3; }
+    #authView .auth-message { color: #ffb5a4; }
+    #authView .profile-create { max-width: 520px; }
+    @media (max-width: 480px) { #authView .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } #authView .profile-choice { min-height: 205px; padding-inline: 6px; } #authView .profile-choice-avatar { width: 76px; height: 76px; } #authView .profile-choice-name { font-size: 15px; } }
+    @media (prefers-reduced-motion: reduce) { #authView::before { animation: none; } #authView .profile-choice { transition: none; } }
+
+</style>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="discard-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -844,7 +869,7 @@
         <div class="brand mobile-brand"><img class="brand-mark" alt=""><span>Discard</span></div>
         <p class="console-eyebrow">LOCAL PROFILES · THIS DEVICE</p>
         <h2>Choose your profile</h2>
-        <p class="auth-subtitle">Select a profile to continue. No password needed.</p>
+        <p class="auth-subtitle">Select your profile or press Enter to continue as your last used profile.</p>
         <div class="profile-grid" id="profileList" role="list">
           <p class="profile-empty" id="profileEmpty">No profiles yet. Add one to get started.</p>
         </div>
@@ -998,7 +1023,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=6.4.7"></script>
+  <script src="app.js?v=6.4.8"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
