@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.5";
+const APP_VERSION = "6.4.6";
 const UPDATE_LOG = [
+  { version: "6.4.6", notes: ["Fixed local profile selection opening the wrong profile handler."] },
   { version: "6.4.5", notes: ["Choose a local profile from the new password-free start screen."] },
   { version: "6.4.4", notes: ["Local password changes and one-time recovery codes."] },
   { version: "6.4.3", notes: ["Apex: F1 Grand Prix and Thunder Dome circuits, stronger nitrous and directional minimap arrows."] },
@@ -2548,7 +2549,7 @@ function showUpdateLogIfNew() {
   document.querySelector("#updateLogModal").classList.remove("hidden");
 }
 
-async function openProfile(account) {
+async function openLocalProfile(account) {
   const db = account.db;
   if (!await lockAccount(db)) {
     const error = new Error("This profile is already open in another tab.");
@@ -2770,7 +2771,7 @@ async function selectProfile(profile, takeOver = false) {
       if (!acquired) acquired = await lockAccount(profile.db, { force: true });
       if (!acquired) throw new Error("Could not switch profiles. Close the other Discard tab and try again.");
     }
-    await openProfile(profile);
+    await openLocalProfile(profile);
   } catch (error) {
     authMessage.textContent = error.message || "Could not open this profile.";
     if (error.code === "ACCOUNT_LOCKED") {
