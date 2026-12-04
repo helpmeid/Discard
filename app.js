@@ -216,8 +216,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.3";
+const APP_VERSION = "6.4.4";
 const UPDATE_LOG = [
+  { version: "6.4.4", notes: ["Local password changes and one-time recovery codes."] },
   { version: "6.4.3", notes: ["Apex: F1 Grand Prix and Thunder Dome circuits, stronger nitrous and directional minimap arrows."] },
   { version: "6.3.12", notes: ["Offline AI: correct invalid relative asset URL in ONNX WebAssembly module initialization; reuse existing offline packs."] },
   { version: "6.3.11", notes: ["Offline AI: explicit local WASM binary initialization, storage timeouts, individual-file import fallback, detailed startup diagnostics and inference watchdog."] },
@@ -5010,3 +5011,76 @@ function loadVersion() {
 }
 
 if (!currentUser) prefillAuth();
+
+
+function passwordToolsAccount() {
+  const key = currentUser?.username?.toLowerCase();
+  const account = readAccounts().find(a => a.key === key);
+  if (!account) throw new Error("Password management is available for local personal accounts only.");
+  return account;
+}
+function passwordToolsSave(old, patch) {
+  const list = readAccounts();
+  const i = list.findIndex(a => a.db === old.db && a.hash === old.hash && a.recoveryHash === old.recoveryHash);
+  if (i < 0) throw new Error("Account changed. Please try again.");
+  list[i] = { ...list[i], ...patch };
+  writeAccounts(list);
+}
+async function passwordToolsNew(account, password, confirmation, consumeRecovery = false) {
+  if (password === null || confirmation === null) return false;
+  if (password.length < 8 || password !== confirmation) throw new Error("Use at least 8 characters and matching passwords.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await hashPassword(password, salt);
+  passwordToolsSave(account, { salt: toBase64(salt), hash, ...(consumeRecovery ? { recoveryHash: null, recoverySalt: null } : {}) });
+  if (localStorage.getItem(lastUserKey)?.toLowerCase() === account.key) localStorage.removeItem(lastPasswordKey);
+  return true;
+}
+function installPasswordTools() {
+  const add = (parent, label, handler) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.style.cssText = "display:block;margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:inherit;cursor:pointer";
+    parent.append(button);
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try { await handler(); } catch (error) { alert(error.message); } finally { button.disabled = false; }
+    });
+  };
+  add(document.querySelector("#password").closest(".field"), "Forgot password?", async () => {
+    const key = document.querySelector("#username").value.trim().toLowerCase();
+    const account = readAccounts().find(a => a.key === key);
+    if (!account?.recoveryHash) throw new Error("No recovery code is configured for this account on this device. Use your original device or restore an existing backup.");
+    const recovery = prompt("Enter your recovery code");
+    if (recovery === null) return;
+    if (await hashPassword(recovery.trim(), fromBase64(account.recoverySalt)) !== account.recoveryHash) throw new Error("Incorrect recovery code.");
+    const password = prompt("New password (8 or more characters)");
+    if (password === null) return;
+    if (await passwordToolsNew(account, password, prompt("Confirm new password"), true)) {
+      document.querySelector("#password").value = "";
+      alert("Password reset. Sign in with your new password and generate a new recovery code in Settings.");
+    }
+  });
+  const panel = document.querySelector("#settingsPanel");
+  add(panel, "Change password", async () => {
+    const account = passwordToolsAccount();
+    const old = prompt("Current password");
+    if (old === null) return;
+    if (await hashPassword(old, fromBase64(account.salt)) !== account.hash) throw badLogin();
+    const password = prompt("New password (8 or more characters)");
+    if (password === null) return;
+    if (await passwordToolsNew(account, password, prompt("Confirm new password"))) alert("Password changed.");
+  });
+  add(panel, "Generate recovery code", async () => {
+    const account = passwordToolsAccount();
+    const old = prompt("Current password");
+    if (old === null) return;
+    if (await hashPassword(old, fromBase64(account.salt)) !== account.hash) throw badLogin();
+    const recovery = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,"0")).join("");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const recoveryHash = await hashPassword(recovery, salt);
+    passwordToolsSave(account, { recoverySalt: toBase64(salt), recoveryHash });
+    prompt("Save this one-time recovery code securely. It replaces any previous code and works on this device only.", recovery);
+  });
+}
+installPasswordTools();
