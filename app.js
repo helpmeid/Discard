@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.8";
+const APP_VERSION = "6.4.9";
 const UPDATE_LOG = [
+  { version: "6.4.9", notes: ["Blue full-screen console profile picker with horizontal keyboard navigation."] },
   { version: "6.4.8", notes: ["Console-style profile chooser with animated Discard background, saved avatars and local activity status."] },
   { version: "6.4.7", notes: ["Press Enter on the profile chooser to open your most recently used profile."] },
   { version: "6.4.6", notes: ["Fixed local profile selection opening the wrong profile handler."] },
@@ -2813,6 +2814,17 @@ function renderProfileChooser() {
 }
 
 let selectingLocalProfile = false;
+document.addEventListener("keydown", event => {
+  if (!["ArrowLeft", "ArrowRight"].includes(event.key) || authView.classList.contains("hidden") || !authForm.classList.contains("hidden") || selectingLocalProfile || pendingProfile) return;
+  if (event.target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
+  const tiles = [...profileList.querySelectorAll(".profile-choice:not(:disabled)")];
+  if (!tiles.length) return;
+  event.preventDefault();
+  const current = tiles.indexOf(document.activeElement);
+  const next = current < 0 ? 0 : (current + (event.key === "ArrowRight" ? 1 : -1) + tiles.length) % tiles.length;
+  tiles[next].focus({preventScroll:true});
+  tiles[next].scrollIntoView({block:"nearest",inline:"nearest"});
+});
 document.addEventListener("keydown", event => {
   if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
   if (authView.classList.contains("hidden") || !authForm.classList.contains("hidden") || selectingLocalProfile || pendingProfile) return;
