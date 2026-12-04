@@ -218,7 +218,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.5.1";
+const APP_VERSION = "6.5.2";
 const UPDATE_LOG = [
   { version: "6.5.1", notes: ["Removed keyboard instruction text from the profile picker."] },
   { version: "6.5.0", notes: ["Centered console profile picker with circular avatars, glowing blue selection and an add-profile tile."] },
