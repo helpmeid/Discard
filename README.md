@@ -25,9 +25,7 @@ Then open [http://localhost:8000](http://localhost:8000). Stop the server with `
 Unread chats show a red count in the chat list and a red dot on the browser tab icon. Press **Pin** in a chat's header to keep it at the top of your list.
 Enable **Message notifications** in Settings to see incoming message alerts while a game is covering your chat.
 
-If sign-in says your account is already open in another tab, use **Unlock Account** after entering your password. It closes old tabs when Chrome permits it, or signs them out without reloading, and then signs you in. This does not affect accounts on other Chromebooks, and it does not delete saved messages.
-
-1. Open `index.html`. Choose **Create account** (username + password, optional display name) or **Sign in**. Accounts and passwords live only on your computer, and you can have several on one computer.
+1. Open `index.html` and choose a saved profile, or select **Add profile** (username and optional display name). Profiles are local to this device and do not use passwords; anyone with access to the browser can open them. If a profile is already active in another tab, choose **Switch to this profile** to take it over.
 2. Open **Friends** and copy your **friend code**. Send it to a friend, and paste theirs into "Paste a friend code".
 3. They accept the request, then you can message, reply to messages, send files (up to 30 MB), images and GIFs, and make group chats. New accounts get a six-character friend code like `ab12cd` (the old `dsc-` prefix is hidden, and still accepted if pasted).
 4. Click anyone's picture or name to set a **nickname** that only you see. Group owners can set a group picture. Every message shows its sender's picture, name and @username.
@@ -100,7 +98,7 @@ The account is verified with a digital signature, so nobody else can pretend to 
 Everything is saved on your own computer (IndexedDB): profile, friends, messages, images, GIFs.
 
 - Messages are never deleted on a schedule. Only if the browser truly refuses to save because the disk is full are the oldest messages removed to make room.
-- Settings has **Export backup**; restore it from **Create account** (Restore from a backup file). Clearing browser data erases your profile, so export a backup first.
+- Settings has **Export backup**; restore it from **Add profile** (Restore from a backup file). Clearing browser data erases your profile, so export a backup first.
 - Keep one tab open per profile.
 
 ## GIFs

@@ -4,10 +4,13 @@ const authView = document.querySelector("#authView");
 const chatView = document.querySelector("#chatView");
 const authForm = document.querySelector("#authForm");
 const authMessage = document.querySelector("#authMessage");
-const authTitle = document.querySelector("#authTitle");
-const authSubtitle = document.querySelector("#authSubtitle");
 const authSubmit = document.querySelector("#authSubmit");
 const usernameInput = document.querySelector("#username");
+const profileList = document.querySelector("#profileList");
+const profileEmpty = document.querySelector("#profileEmpty");
+const profileDisplayNameInput = document.querySelector("#displayName");
+const importFileInput = document.querySelector("#importFile");
+const unlockAccountButton = document.querySelector("#unlockAccountButton");
 const chatList = document.querySelector("#chatList");
 const messageArea = document.querySelector("#messageArea");
 const messageForm = document.querySelector("#messageForm");
@@ -180,7 +183,6 @@ const themePresets = [
   { name: "Peach", style: "radial", c1: "#fff0e4", c2: "#ffc9b0", accent: "#c2543a" }
 ];
 
-let mode = "signin";
 let currentUser = null;
 let snapshot = { friends: [], requests: [], chats: [], user: null };
 const gameActivity = new Map();
@@ -216,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.4";
+const APP_VERSION = "6.4.5";
 const UPDATE_LOG = [
+  { version: "6.4.5", notes: ["Choose a local profile from the new password-free start screen."] },
   { version: "6.4.4", notes: ["Local password changes and one-time recovery codes."] },
   { version: "6.4.3", notes: ["Apex: F1 Grand Prix and Thunder Dome circuits, stronger nitrous and directional minimap arrows."] },
   { version: "6.3.12", notes: ["Offline AI: correct invalid relative asset URL in ONNX WebAssembly module initialization; reuse existing offline packs."] },
@@ -502,7 +505,7 @@ function updateMingaAddress() {
   catch { location.hash = desired; }
 }
 
-// The disguise is remembered outside the account so the sign-in screen is covered too.
+// The disguise is remembered outside the account so the profile chooser is covered too.
 let unreadTotal = 0;
 let badgedIconFor = "";
 function setTabIcon(source) {
@@ -2390,25 +2393,43 @@ async function api(path, options = {}) {
 
 // ---------- profile lifecycle, backup, storage info ----------
 const accountsKey = "discard-accounts";
-const officialDb = "discard-p2p-official";
-const badLogin = () => new Error("Incorrect username or password.");
+let legacyCredentialWarning = "";
 
 function readAccounts() {
+  let list;
   try {
-    const list = JSON.parse(localStorage.getItem(accountsKey) || "[]");
-    return Array.isArray(list) ? list : [];
+    list = JSON.parse(localStorage.getItem(accountsKey) || "[]");
   } catch {
+    legacyCredentialWarning = "Could not access saved profiles or remove legacy password data.";
     return [];
   }
+  if (!Array.isArray(list)) return [];
+  const profiles = list.filter(item => item && typeof item === "object"
+    && typeof item.username === "string" && /^[a-zA-Z0-9_]{3,24}$/.test(item.username)
+    && typeof item.db === "string" && item.db.startsWith("discard-p2p-"))
+    .map(item => ({
+      key: item.username.toLowerCase(),
+      username: item.username,
+      db: item.db,
+      ...(typeof item.displayName === "string" && item.displayName.trim() ? { displayName: item.displayName.trim().slice(0, 32) } : {})
+    }));
+  try {
+    const stored = JSON.stringify(list);
+    const migrated = JSON.stringify(profiles);
+    if (stored !== migrated) localStorage.setItem(accountsKey, migrated);
+  } catch {
+    legacyCredentialWarning = "Could not remove old password hashes. Clear this site's browser data to remove them.";
+  }
+  return profiles;
 }
 
 function writeAccounts(list) {
-  localStorage.setItem(accountsKey, JSON.stringify(list));
-}
-
-async function hashPassword(password, salt) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  return toBase64(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" }, base, 256));
+  localStorage.setItem(accountsKey, JSON.stringify(list.map(item => ({
+    key: item.username.toLowerCase(),
+    username: item.username,
+    db: item.db,
+    ...(typeof item.displayName === "string" && item.displayName.trim() ? { displayName: item.displayName.trim().slice(0, 32) } : {})
+  }))));
 }
 
 // Only one tab may use a local account at a time. Tabs coordinate a safe handoff
@@ -2470,7 +2491,7 @@ async function signOutForTakeover() {
   // reloading can show an unwanted "Reload site?" confirmation.
   try { window.close(); } catch {}
   showAuth();
-  authMessage.textContent = "This tab was signed out because your account was unlocked in another tab. You can close it.";
+  authMessage.textContent = "This profile was switched to another tab. You can close this tab.";
 }
 
 function checkAccountTakenOver() {
@@ -2506,17 +2527,6 @@ function lockAccount(db, { force = false } = {}) {
   });
 }
 
-async function databaseForCredentials(username, password) {
-  const key = username.toLowerCase();
-  if (key === OFFICIAL_USERNAME.toLowerCase()) {
-    try { await unlockOfficial(password); } catch { throw badLogin(); }
-    return officialDb;
-  }
-  const account = readAccounts().find(item => item.key === key);
-  if (!account || await hashPassword(password, fromBase64(account.salt)) !== account.hash) throw badLogin();
-  return account.db;
-}
-
 async function enterApp() {
   leavingAccount = false;
   peerBlocked = false;
@@ -2538,58 +2548,52 @@ function showUpdateLogIfNew() {
   document.querySelector("#updateLogModal").classList.remove("hidden");
 }
 
-async function signIn(username, password, backupFile) {
-  const official = username.toLowerCase() === OFFICIAL_USERNAME.toLowerCase();
-  const db = await databaseForCredentials(username, password);
-  if (backupFile && !official) throw new Error("Restoring a backup while signing in only works for the official account. Use Create account for other backups.");
-  const imported = backupFile ? cleanImported(JSON.parse(await backupFile.text()), true) : null;
+async function openProfile(account) {
+  const db = account.db;
   if (!await lockAccount(db)) {
-    const error = new Error("This account is already open in another tab.");
+    const error = new Error("This profile is already open in another tab.");
     error.code = "ACCOUNT_LOCKED";
     throw error;
   }
-  idb.use(db);
-  if (imported) {
-    const { chats, ...meta } = imported;
-    const puts = { meta };
-    chats.forEach(chat => { puts[`chat:${chat.id}`] = chat; });
-    await idb.write(puts, []);
+  try {
+    idb.use(db);
+    state = await loadState();
+    if (!state) throw new Error("This profile's saved data was not found on this device.");
+    await enterApp();
+  } catch (error) {
+    releaseLocalAccountLock();
+    throw error;
   }
-  state = await loadState();
-  if (!state) {
-    if (!official) throw new Error("This account's saved data was not found on this device.");
-    state = defaultState({ id: OFFICIAL_ID, username: OFFICIAL_USERNAME, displayName: "Discard Official", avatar: BRAND_IMAGE, official: true, preferences: { ...defaultPreferences }, createdAt: Date.now() });
-    touchMeta();
-    await flushSave();
-  }
-  await enterApp();
 }
 
-async function signUp(username, password, displayName, backupFile) {
+async function createProfile(username, displayName, backupFile) {
   const imported = backupFile ? cleanImported(JSON.parse(await backupFile.text())) : null;
   if (imported) username = imported.me.username;
   if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new Error("Use 3 to 24 letters, numbers, or underscores for your username.");
   if (looksOfficial(username) || looksOfficial(displayName)) throw new Error("That name is reserved.");
   const key = username.toLowerCase();
   if (readAccounts().some(item => item.key === key)) throw new Error("That username is already taken on this computer.");
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const hash = await hashPassword(password, salt);
   const db = `discard-p2p-${randomId(12)}`;
-  idb.use(db);
-  await lockAccount(db);
-  if (imported) {
-    const { chats, ...meta } = imported;
-    const puts = { meta };
-    chats.forEach(chat => { puts[`chat:${chat.id}`] = chat; });
-    await idb.write(puts, []);
-    state = await loadState();
-  } else {
-    state = defaultState({ id: `dsc-${randomId(6)}`, username, displayName: displayName || username, avatar: null, preferences: { ...defaultPreferences }, createdAt: Date.now() });
-    touchMeta();
-    await flushSave();
+  try {
+    idb.use(db);
+    if (!await lockAccount(db)) throw new Error("Could not create this profile. Please try again.");
+    if (imported) {
+      const { chats, ...meta } = imported;
+      const puts = { meta };
+      chats.forEach(chat => { puts[`chat:${chat.id}`] = chat; });
+      await idb.write(puts, []);
+      state = await loadState();
+    } else {
+      state = defaultState({ id: `dsc-${randomId(6)}`, username, displayName: displayName || username, avatar: null, preferences: { ...defaultPreferences }, createdAt: Date.now() });
+      touchMeta();
+      await flushSave();
+    }
+    writeAccounts([...readAccounts(), { key, username, displayName: state.me.displayName, db }]);
+    await enterApp();
+  } catch (error) {
+    releaseLocalAccountLock();
+    throw error;
   }
-  writeAccounts([...readAccounts(), { key, username, db, salt: toBase64(salt), hash }]);
-  await enterApp();
 }
 
 function formatBytes(bytes) {
@@ -2712,164 +2716,119 @@ function renderProfile() {
   setAvatar(document.querySelector("#profileAvatar"), name, currentUser.avatar);
 }
 
-let authMode = "signin";
-const lastUserKey = "discard-last-username";
-const lastPasswordKey = "discard-last-password";
-const autofillOffKey = "discard-autofill-off";
-const autofillOn = () => { try { return !localStorage.getItem(autofillOffKey); } catch { return true; } };
+const legacyPasswordKey = "discard-last-password";
+let pendingProfile = null;
 
-// The last username and password are kept in plain text in localStorage so sign-in can be pre-filled.
-function rememberAccount(username, password) {
-  if (!autofillOn()) return;
+function clearLegacyPasswordData() {
   try {
-    localStorage.setItem(lastUserKey, username);
-    localStorage.setItem(lastPasswordKey, password);
-  } catch {}
-  if (window.PasswordCredential && navigator.credentials?.store) {
-    try { navigator.credentials.store(new PasswordCredential({ id: username, password, name: username })).catch(() => {}); } catch {}
+    localStorage.removeItem(legacyPasswordKey);
+    localStorage.removeItem("discard-last-username");
+    localStorage.removeItem("discard-autofill-off");
+  } catch {
+    legacyCredentialWarning = "Could not remove a previously saved password. Clear this site's browser data to remove it.";
   }
 }
 
-async function prefillAuth() {
-  setAuthMode("signin");
-  if (!autofillOn()) {
-    usernameInput.focus();
-    return;
+function renderProfileChooser() {
+  const profiles = readAccounts().sort((a, b) => (a.displayName || a.username).localeCompare(b.displayName || b.username));
+  profileList.replaceChildren();
+  profileEmpty.classList.toggle("hidden", profiles.length > 0);
+  for (const profile of profiles) {
+    const name = profile.displayName || profile.username;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "profile-choice";
+    button.setAttribute("role", "listitem");
+    button.setAttribute("aria-label", `Choose profile ${name}`);
+    const avatar = document.createElement("span");
+    avatar.className = "profile-choice-avatar";
+    avatar.textContent = name.charAt(0).toUpperCase();
+    const label = document.createElement("span");
+    label.className = "profile-choice-name";
+    label.textContent = name;
+    button.append(avatar, label);
+    button.addEventListener("click", () => selectProfile(profile));
+    profileList.append(button);
   }
-  let username = "";
-  try { username = localStorage.getItem(lastUserKey) || ""; } catch {}
-  if (username && !usernameInput.value) usernameInput.value = username;
-  const passwordInput = document.querySelector("#password");
+  profileList.prepend(profileEmpty);
+  if (legacyCredentialWarning) authMessage.textContent = legacyCredentialWarning;
+}
+
+async function selectProfile(profile, takeOver = false) {
+  authMessage.textContent = "";
+  unlockAccountButton.classList.add("hidden");
+  pendingProfile = null;
+  for (const button of profileList.querySelectorAll("button")) button.disabled = true;
   try {
-    const saved = localStorage.getItem(lastPasswordKey);
-    if (username && saved && !passwordInput.value && usernameInput.value === username) passwordInput.value = saved;
-  } catch {}
-  if (window.PasswordCredential && navigator.credentials?.get && !passwordInput.value) {
-    try {
-      const credential = await navigator.credentials.get({ password: true, mediation: "optional" });
-      if (credential?.password && !passwordInput.value && (!username || credential.id === username)) {
-        usernameInput.value = credential.id;
-        passwordInput.value = credential.password;
+    if (takeOver) {
+      accountControl?.postMessage({ type: "release-account", db: profile.db });
+      let acquired = false;
+      for (let attempt = 0; attempt < 10 && !acquired; attempt += 1) {
+        acquired = await lockAccount(profile.db);
+        if (!acquired) await accountDelay(300);
       }
-    } catch {}
+      if (!acquired) acquired = await lockAccount(profile.db, { force: true });
+      if (!acquired) throw new Error("Could not switch profiles. Close the other Discard tab and try again.");
+    }
+    await openProfile(profile);
+  } catch (error) {
+    authMessage.textContent = error.message || "Could not open this profile.";
+    if (error.code === "ACCOUNT_LOCKED") {
+      pendingProfile = profile;
+      unlockAccountButton.classList.remove("hidden");
+    }
+    for (const button of profileList.querySelectorAll("button")) button.disabled = false;
   }
-  if (usernameInput.value && passwordInput.value) authSubmit.focus();
-  else (usernameInput.value ? passwordInput : usernameInput).focus();
 }
 
-const unlockAccountButton = document.querySelector("#unlockAccountButton");
-let lockedSignInUsername = null;
-const autofillToggle = document.querySelector("#autofillPreference");
-autofillToggle.checked = autofillOn();
-autofillToggle.addEventListener("change", () => {
-  try {
-    if (autofillToggle.checked) localStorage.removeItem(autofillOffKey);
-    else {
-      localStorage.setItem(autofillOffKey, "1");
-      localStorage.removeItem(lastUserKey);
-      localStorage.removeItem(lastPasswordKey);
-    }
-  } catch {}
+document.querySelector("#addProfileButton").addEventListener("click", () => {
+  authMessage.textContent = "";
+  authForm.classList.remove("hidden");
+  usernameInput.focus();
 });
 
-function setAuthMode(next) {
-  authMode = next;
-  const creating = next === "signup";
-  document.querySelectorAll("[data-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === next)));
-  document.querySelectorAll(".signup-only").forEach(field => field.classList.toggle("hidden", !creating));
-  authTitle.textContent = creating ? "Create your account" : "Welcome back";
-  authSubtitle.textContent = creating ? "Choose a username and password. They are saved on this computer only." : "Sign in to your Discard account.";
-  authSubmit.textContent = creating ? "Create account" : "Sign in";
-  document.querySelector("#password").autocomplete = creating ? "new-password" : "current-password";
+document.querySelector("#cancelProfileButton").addEventListener("click", () => {
+  authForm.reset();
+  authForm.classList.add("hidden");
   authMessage.textContent = "";
-  lockedSignInUsername = null;
-  unlockAccountButton.classList.add("hidden");
-}
-
-document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => setAuthMode(button.dataset.mode)));
+});
 
 authForm.addEventListener("submit", async event => {
   event.preventDefault();
   authMessage.textContent = "";
-  lockedSignInUsername = null;
   unlockAccountButton.classList.add("hidden");
   const username = usernameInput.value.trim();
-  const password = document.querySelector("#password").value;
-  const backupFile = document.querySelector("#importFile").files[0] || null;
-  if (authMode === "signup") {
-    if (!backupFile && !/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
-      authMessage.textContent = "Use 3 to 24 letters, numbers, or underscores for your username.";
-      return;
-    }
-    if (password.length < 8) {
-      authMessage.textContent = "Your password must be at least 8 characters.";
-      return;
-    }
-    if (password !== document.querySelector("#confirmPassword").value) {
-      authMessage.textContent = "The two passwords do not match.";
-      return;
-    }
-  } else if (!username || !password) {
-    authMessage.textContent = "Enter your username and password.";
+  const backupFile = importFileInput.files[0] || null;
+  if (!backupFile && !/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
+    authMessage.textContent = "Use 3 to 24 letters, numbers, or underscores for your username.";
     return;
   }
   authSubmit.disabled = true;
-  authMessage.textContent = authMode === "signup" ? "Creating your account..." : "Signing in...";
+  authMessage.textContent = "Creating profile...";
   try {
-    if (authMode === "signup") await signUp(username, password, document.querySelector("#displayName").value.trim().slice(0, 32), backupFile);
-    else await signIn(username, password, backupFile);
-    rememberAccount(username, password);
+    await createProfile(username, profileDisplayNameInput.value.trim().slice(0, 32), backupFile);
     authForm.reset();
-    authMessage.textContent = "";
   } catch (error) {
     state = null;
-    authMessage.textContent = error.message || "Could not open your account on this computer.";
-    if (error.code === "ACCOUNT_LOCKED") {
-      lockedSignInUsername = username.toLowerCase();
-      unlockAccountButton.classList.remove("hidden");
-    }
+    authMessage.textContent = error.message || "Could not create this profile on this device.";
   } finally {
     authSubmit.disabled = false;
   }
 });
 
 unlockAccountButton.addEventListener("click", async () => {
-  const username = usernameInput.value.trim();
-  const password = document.querySelector("#password").value;
-  if (!lockedSignInUsername || username.toLowerCase() !== lockedSignInUsername) {
-    authMessage.textContent = "Enter your account details and try signing in again.";
-    unlockAccountButton.classList.add("hidden");
-    return;
-  }
-  authSubmit.disabled = true;
+  if (!pendingProfile) return;
+  const profile = pendingProfile;
   unlockAccountButton.disabled = true;
-  authMessage.textContent = "Unlocking your account and signing out other tabs…";
-  try {
-    // Verify the password again before allowing a session to be taken over.
-    const db = await databaseForCredentials(username, password);
-    accountControl?.postMessage({ type: "release-account", db });
-    let acquired = false;
-    for (let attempt = 0; attempt < 10 && !acquired; attempt += 1) {
-      acquired = await lockAccount(db);
-      if (!acquired) await accountDelay(300);
-    }
-    // A crashed or suspended tab may not process the logout message.
-    // Web Locks can take its lock; the shared session token fences out stale tabs.
-    if (!acquired) acquired = await lockAccount(db, { force: true });
-    if (!acquired) throw new Error("Could not unlock the account. Close other Discard tabs and try again.");
-    await signIn(username, password, document.querySelector("#importFile").files[0] || null);
-    rememberAccount(username, password);
-    authForm.reset();
-    authMessage.textContent = "";
-    lockedSignInUsername = null;
-    unlockAccountButton.classList.add("hidden");
-  } catch (error) {
-    authMessage.textContent = error.message || "Could not unlock the account.";
-  } finally {
-    authSubmit.disabled = false;
+  authMessage.textContent = "Switching to this profile…";
+  await selectProfile(profile, true);
+  if (pendingProfile) {
     unlockAccountButton.disabled = false;
   }
 });
+
+clearLegacyPasswordData();
+renderProfileChooser();
 
 async function openChatView() {
   authView.classList.add("hidden");
@@ -2924,10 +2883,15 @@ function showAuth() {
   stopTyping(); typingPeers.clear(); paintTyping();
   currentUser = null;
   activeChatId = null;
+  pendingProfile = null;
+  authForm.reset();
+  authForm.classList.add("hidden");
+  unlockAccountButton.classList.add("hidden");
+  authMessage.textContent = "";
   chatView.classList.add("hidden");
   authView.classList.remove("hidden");
   document.querySelector("#authVersion").classList.remove("hidden");
-  prefillAuth();
+  renderProfileChooser();
 }
 
 function chatLastMessage(chat) {
@@ -4434,6 +4398,10 @@ async function saveProfile(changes, doneMessage) {
     const result = await api("/api/profile", { method: "PATCH", body: changes });
     currentUser.displayName = result.user.displayName;
     currentUser.avatar = result.user.avatar;
+    if (typeof changes.displayName === "string") {
+      const profiles = readAccounts();
+      writeAccounts(profiles.map(profile => profile.db === idb.name ? { ...profile, displayName: currentUser.displayName } : profile));
+    }
     renderProfile();
     settingsStatus.textContent = doneMessage;
     await refreshSnapshot();
@@ -5009,64 +4977,3 @@ function loadVersion() {
     document.querySelector("#versionNote").textContent = `Discard v${APP_VERSION}`;
   }).catch(() => {});
 }
-
-if (!currentUser) prefillAuth();
-
-
-function passwordToolsAccount() {
-  const key = currentUser?.username?.toLowerCase();
-  const account = readAccounts().find(a => a.key === key);
-  if (!account) throw new Error("Password management is available for local personal accounts only.");
-  return account;
-}
-function passwordToolsSave(old, patch) {
-  const list = readAccounts();
-  const i = list.findIndex(a => a.db === old.db && a.hash === old.hash && a.recoveryHash === old.recoveryHash);
-  if (i < 0) throw new Error("Account changed. Please try again.");
-  list[i] = { ...list[i], ...patch };
-  writeAccounts(list);
-}
-async function passwordToolsNew(account, password, confirmation, consumeRecovery = false) {
-  if (password === null || confirmation === null) return false;
-  if (password.length < 8 || password !== confirmation) throw new Error("Use at least 8 characters and matching passwords.");
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const hash = await hashPassword(password, salt);
-  passwordToolsSave(account, { salt: toBase64(salt), hash, ...(consumeRecovery ? { recoveryHash: null, recoverySalt: null } : {}) });
-  if (localStorage.getItem(lastUserKey)?.toLowerCase() === account.key) localStorage.removeItem(lastPasswordKey);
-  return true;
-}
-function installPasswordTools() {
-  const add = (parent, label, handler) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.style.cssText = "display:block;margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:inherit;cursor:pointer";
-    parent.append(button);
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try { await handler(); } catch (error) { alert(error.message); } finally { button.disabled = false; }
-    });
-  };
-  const panel = document.querySelector("#settingsPanel");
-  add(panel, "Change password", async () => {
-    const account = passwordToolsAccount();
-    const old = prompt("Current password");
-    if (old === null) return;
-    if (await hashPassword(old, fromBase64(account.salt)) !== account.hash) throw badLogin();
-    const password = prompt("New password (8 or more characters)");
-    if (password === null) return;
-    if (await passwordToolsNew(account, password, prompt("Confirm new password"))) alert("Password changed.");
-  });
-  add(panel, "Generate recovery code", async () => {
-    const account = passwordToolsAccount();
-    const old = prompt("Current password");
-    if (old === null) return;
-    if (await hashPassword(old, fromBase64(account.salt)) !== account.hash) throw badLogin();
-    const recovery = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,"0")).join("");
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const recoveryHash = await hashPassword(recovery, salt);
-    passwordToolsSave(account, { recoverySalt: toBase64(salt), recoveryHash });
-    prompt("Save this one-time recovery code securely. It replaces any previous code and works on this device only.", recovery);
-  });
-}
-installPasswordTools();
