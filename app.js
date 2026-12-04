@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.4.7";
+const APP_VERSION = "6.4.8";
 const UPDATE_LOG = [
+  { version: "6.4.8", notes: ["Console-style profile chooser with animated Discard background, saved avatars and local activity status."] },
   { version: "6.4.7", notes: ["Press Enter on the profile chooser to open your most recently used profile."] },
   { version: "6.4.6", notes: ["Fixed local profile selection opening the wrong profile handler."] },
   { version: "6.4.5", notes: ["Choose a local profile from the new password-free start screen."] },
@@ -2732,8 +2733,40 @@ function clearLegacyPasswordData() {
   }
 }
 
+function readChooserIdentity(dbName) {
+  return new Promise(resolve => {
+    const request = indexedDB.open(dbName);
+    request.onupgradeneeded = () => { request.transaction.abort(); };
+    request.onerror = () => resolve(null);
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        const tx = db.transaction("kv", "readonly");
+        const read = tx.objectStore("kv").get("meta");
+        read.onsuccess = () => resolve(read.result?.me || null);
+        read.onerror = () => resolve(null);
+        tx.oncomplete = tx.onabort = () => db.close();
+      } catch { db.close(); resolve(null); }
+    };
+  });
+}
+
+async function updateChooserStatus(profile, status) {
+  let active = false;
+  try {
+    if (navigator.locks?.query) {
+      const locks = await navigator.locks.query();
+      active = locks.held.some(lock => lock.name === "discard-" + profile.db);
+    }
+  } catch {}
+  status.textContent = active ? "Active in another tab" : "Offline";
+  status.classList.toggle("is-online", active);
+}
+
 function renderProfileChooser() {
-  const profiles = readAccounts().sort((a, b) => (a.displayName || a.username).localeCompare(b.displayName || b.username));
+  let recent = null;
+  try { recent = localStorage.getItem("discard-recent-profile"); } catch {}
+  const profiles = readAccounts().sort((a, b) => Number(b.key === recent) - Number(a.key === recent) || (a.displayName || a.username).localeCompare(b.displayName || b.username));
   profileList.replaceChildren();
   profileEmpty.classList.toggle("hidden", profiles.length > 0);
   for (const profile of profiles) {
@@ -2749,7 +2782,29 @@ function renderProfileChooser() {
     const label = document.createElement("span");
     label.className = "profile-choice-name";
     label.textContent = name;
-    button.append(avatar, label);
+    const handle = document.createElement("span");
+    handle.className = "profile-choice-handle";
+    handle.textContent = "@" + profile.username;
+    const status = document.createElement("span");
+    status.className = "profile-choice-status";
+    status.textContent = "Offline";
+    button.append(avatar, label, handle, status);
+    if (profile.key === recent) {
+      button.classList.add("recent-profile");
+      const hint = document.createElement("span");
+      hint.className = "profile-choice-recent";
+      hint.textContent = "ENTER · LAST USED";
+      button.append(hint);
+    }
+    void readChooserIdentity(profile.db).then(me => {
+      if (!me || !button.isConnected) return;
+      const displayName = me.displayName || name;
+      label.textContent = displayName;
+      button.setAttribute("aria-label", "Choose profile " + displayName);
+      setAvatar(avatar, displayName, sanitizeAvatar(me.avatar));
+    }).catch(() => {});
+    void updateChooserStatus(profile, status);
+    button.dataset.profileDb = profile.db;
     button.addEventListener("click", () => selectProfile(profile));
     profileList.append(button);
   }
@@ -2850,6 +2905,13 @@ unlockAccountButton.addEventListener("click", async () => {
 
 clearLegacyPasswordData();
 renderProfileChooser();
+window.setInterval(() => {
+  if (authView.classList.contains("hidden")) return;
+  for (const tile of profileList.querySelectorAll("[data-profile-db]")) {
+    const status = tile.querySelector(".profile-choice-status");
+    if (status) void updateChooserStatus({ db: tile.dataset.profileDb }, status);
+  }
+}, 3000);
 
 async function openChatView() {
   authView.classList.add("hidden");
