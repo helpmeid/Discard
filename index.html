@@ -802,31 +802,35 @@
     .font-picker-option[aria-pressed="true"] { box-shadow:inset 3px 0 var(--accent); background:var(--hover); }
   
 
-    /* Full-screen console sign-in */
-    #authView { position: relative; isolation: isolate; overflow: hidden; color: #f5f8ff; background: #101a2c; --ink: #f5f8ff; --muted: #aabbd5; --white: #182943; --field: #13223a; --line: #38516e; --accent: #6faeff; --green-dark: #326db5; }
-    #authView::before { content:""; position:absolute; z-index:-1; inset:-40%; pointer-events:none; background:radial-gradient(ellipse at 28% 35%,#245c9c99,transparent 38%),radial-gradient(ellipse at 75% 70%,#193e7c99,transparent 43%); animation:console-wave 24s ease-in-out infinite alternate; }
-    @keyframes console-wave { from { transform:translate(-5%,-3%) rotate(-9deg); } to { transform:translate(7%,5%) rotate(9deg); } }
-    #authView .auth-main { place-items:center start; padding:clamp(24px,7vw,100px); }
-    #authView .profile-home { width:100%; max-width:none; }
-    #authView .mobile-brand, #authView .console-eyebrow, #authView .auth-subtitle, #authView .profile-local-note { display:none; }
-    #authView .profile-home h2 { font:400 clamp(30px,5vw,48px) Manrope,sans-serif; margin-bottom:32px; }
-    #authView .profile-grid { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:12px; padding:8px 6px 20px; margin:0 0 12px; scroll-snap-type:x proximity; }
-    #authView .profile-choice { flex:0 0 clamp(156px,22vw,232px); min-height:0; aspect-ratio: .84; position:relative; display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start; padding:0 14px 14px; gap:4px; border:3px solid transparent; border-radius:0; background:#233c60; color:#fff; overflow:hidden; scroll-snap-align:start; transition:transform .15s,border-color .15s; }
-    #authView .profile-choice:hover, #authView .profile-choice:focus-visible { border-color:#8bc1ff; transform:scale(1.025); outline:none; }
-    #authView .profile-choice.recent-profile { border-color:#6faeff; }
-    #authView .profile-choice-avatar { position:absolute; inset:0 0 74px; width:100%; height:auto; border-radius:0; background-color:#315b91; color:#dceaff; font-size:64px; }
-    #authView .profile-choice-name { font-size:19px; font-weight:600; z-index:1; }
-    .profile-choice-handle { display:none; }
-    .profile-choice-status { display:flex; align-items:center; gap:6px; color:#b7c8df; font-size:12px; z-index:1; }
-    .profile-choice-status::before { content:""; width:8px; height:8px; border-radius:50%; background:#899bb1; }
-    .profile-choice-status.is-online::before { background:#75e6a4; }
-    .profile-choice-recent { display:none; }
-    #authView #addProfileButton { width:auto; padding:0 18px; border-radius:0; color:#fff; background:#28466e; }
+
+    /* Full-screen blue console sign-in */
+    #authView { position:relative; isolation:isolate; overflow:hidden; color:#f5f8ff; background:#050b20; --ink:#f5f8ff; --muted:#aabbd5; --white:#13213c; --field:#101c33; --line:#38516e; --accent:#35baff; --green-dark:#326db5; }
+    #authView::before { content:""; position:absolute; z-index:-2; inset:-35%; pointer-events:none; background:radial-gradient(ellipse at 28% 28%,#1048ae88,transparent 36%),radial-gradient(ellipse at 76% 66%,#0747b077,transparent 40%); animation:console-wave 22s ease-in-out infinite alternate; }
+    #authView::after { content:""; position:absolute; z-index:-1; inset:-25%; pointer-events:none; background:repeating-linear-gradient(155deg,transparent 0 24%,#087bff44 24.1%,#146aff12 24.5%,transparent 25% 48%); transform:rotate(8deg); animation:console-wave 28s ease-in-out infinite alternate-reverse; }
+    @keyframes console-wave { from { transform:translate(-5%,-3%) rotate(-8deg); } to { transform:translate(6%,5%) rotate(9deg); } }
+    #authView .auth-main { place-items:center; padding:32px 20px; }
+    #authView .profile-home { width:min(100%,1100px); max-width:none; text-align:center; }
+    #authView .mobile-brand { display:flex; justify-content:center; margin:0 0 28px; font-size:clamp(28px,4vw,44px); }
+    #authView .mobile-brand .brand-mark { width:52px;height:52px; }
+    #authView .console-eyebrow,#authView .auth-subtitle,#authView .profile-local-note { display:none; }
+    #authView .profile-home h2 { font:500 clamp(30px,5vw,52px) Manrope,sans-serif; margin-bottom:28px; }
+    #authView .profile-grid { display:flex; justify-content:safe center; flex-wrap:nowrap; overflow-x:auto; gap:16px; padding:22px 18px 28px; margin:0; scroll-snap-type:x proximity; }
+    #authView .profile-choice { flex:0 0 clamp(155px,21vw,240px); min-height:clamp(220px,30vw,330px); position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:20px 12px; gap:12px; border:2px solid #30476d; border-radius:18px; background:linear-gradient(150deg,#182740,#090f20); color:#fff; scroll-snap-align:center; transition:transform .18s,border-color .18s,box-shadow .18s; }
+    #authView .profile-choice:hover,#authView .profile-choice:focus-visible,#authView .profile-choice.recent-profile { border-color:#00c8ff; box-shadow:0 0 8px #00c8ff,0 0 24px #008dff77; transform:scale(1.04); outline:none; }
+    #authView .profile-choice-avatar { position:relative; width:clamp(92px,13vw,158px); height:clamp(92px,13vw,158px); border-radius:50%; border:2px solid #496ea8; background-color:#203d72; color:#dceaff; font-size:48px; }
+    #authView .profile-choice-name { font-size:clamp(17px,2vw,24px); font-weight:700; }
+    .profile-choice-handle,.profile-choice-recent { display:none; }
+    .profile-choice-status { display:flex; align-items:center; gap:8px; color:#b7c8df; font-size:15px; }
+    .profile-choice-status::before { content:""; width:11px; height:11px; border-radius:50%; background:#64748b; }
+    .profile-choice-status.is-online::before { background:#20d44c; }
+    #authView #addProfileButton { flex:0 0 clamp(155px,21vw,240px); min-height:clamp(220px,30vw,330px); height:auto; width:auto; margin:0; border:2px solid #30476d; border-radius:18px; background:linear-gradient(150deg,#182740,#090f20); color:#fff; font-size:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; }
+    #authView #addProfileButton::before { content:"+"; display:grid; place-items:center; width:70px;height:70px;border:2px solid #dceaff;border-radius:50%;font-size:44px;font-weight:400; }
+    #authView #addProfileButton:hover,#authView #addProfileButton:focus-visible { border-color:#00c8ff; box-shadow:0 0 18px #008dff77; }
     #authView .auth-message { color:#ffb5a4; }
-    #authView .profile-create { max-width:520px; }
-    .console-footer { margin-top:24px; display:flex; gap:24px; color:#d5e4fa; font-size:13px; align-items:center; }
-    .console-footer kbd { border:1px solid #a6c7ef; border-radius:4px; padding:3px 8px; margin-right:7px; font:inherit; }
-    @media(prefers-reduced-motion:reduce) { #authView::before { animation:none; } #authView .profile-choice { transition:none; } }
+    #authView .profile-create { max-width:520px; margin:16px auto; text-align:left; }
+    .console-footer { margin-top:24px; display:flex; justify-content:center; gap:24px; color:#d5e4fa; font-size:14px; align-items:center; }
+    .console-footer kbd { border:1px solid #a6c7ef; border-radius:20px; padding:4px 10px; margin-right:7px; font:inherit; }
+    @media(prefers-reduced-motion:reduce) { #authView::before,#authView::after { animation:none; } #authView .profile-choice { transition:none; } }
 </style>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="discard-icon.png">
@@ -875,7 +879,7 @@
         <div class="profile-grid" id="profileList" role="list">
           <p class="profile-empty" id="profileEmpty">No profiles yet. Add one to get started.</p>
         </div>
-        <button class="primary-button" id="addProfileButton" type="button">＋ Add new</button><div class="console-footer"><span><kbd>Enter</kbd> Continue</span><span><kbd>← →</kbd> Choose profile</span></div>
+        <button class="primary-button" id="addProfileButton" type="button">Add profile</button><div class="console-footer"><span><kbd>Enter</kbd> Continue</span><span><kbd>← →</kbd> Choose profile</span></div>
         <p class="auth-message" id="authMessage" role="alert" aria-live="polite"></p>
         <button type="button" id="unlockAccountButton" class="auth-unlock hidden">Switch to this profile</button>
         <form id="authForm" class="profile-create hidden" novalidate>
@@ -1025,7 +1029,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.2"></script>
-  <script src="app.js?v=6.4.9"></script>
+  <script src="app.js?v=6.5.0"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
