@@ -121,7 +121,16 @@ async function profile(browser, name, mobile, errors) {
     // Record actual inputs and frames while delegating to production code.
     window.bmInputs=[];
     window.bmViews=[];
-    const prototype=BlockMysteryCore.Match.prototype, input=prototype.input;
+    const prototype=BlockMysteryCore.Match.prototype, input=prototype.input, startRound=prototype.startRound;
+    prototype.startRound=function () {
+      startRound.call(this);
+      if(this.phase!=='play') return;
+      // Keep the camera and rejoin assertions independent of randomized combat.
+      const killer=this.players.find(player=>player.role==='Murderer');
+      const bot=this.players.find(player=>player.bot && player.role==='Innocent');
+      if(killer && !killer.bot && bot) [killer.role,bot.role]=[bot.role,killer.role];
+      this.armedAt=this.time+25;
+    };
     prototype.input=function (id,command) {
       if(command.x || command.z || command.jump || command.attack) window.bmInputs.push({id,...command});
       return input.call(this,id,command);
@@ -132,7 +141,7 @@ async function profile(browser, name, mobile, errors) {
       renderer.draw=(view,...rest)=>{
         if(view?.phase==='play') {
           const me=rest[0], p=view.players.find(player=>player.id===me);
-          window.bmViews.push({map:view.map,players:view.players.length,alive:p?.alive,x:p?.x,z:p?.z,width:canvas.width,height:canvas.height});
+          window.bmViews.push({map:view.map,players:view.players.length,alive:p?.alive,x:p?.x,z:p?.z,width:canvas.width,height:canvas.height,yaw:rest[2].yaw,zoom:rest[2].zoom});
           if(window.bmViews.length>500) window.bmViews.shift();
         }
         return draw(view,...rest);
@@ -202,6 +211,12 @@ async function touchMovement(page) {
   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[look]});
   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...look,x:look.x+36}]});
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  const oldZoom=await page.evaluate(()=>bmViews.at(-1).zoom);
+  const other={x:look.x-35,y:look.y-40,id:3};
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[look,other]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...look,x:look.x+42},{...other,x:other.x-34}]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(value=>bmViews.at(-1)?.zoom<value,oldZoom);
   await page.getByRole('button',{name:'Jump',exact:true}).tap();
   await session.detach();
 }
@@ -255,7 +270,25 @@ async function touchMovement(page) {
     await guest.waitForFunction(()=>bmViews.at(-1)?.players===12);
 
     await host.bringToFront();
-    await host.locator('.bm-canvas').focus();
+    const canvas=host.locator('.bm-canvas');
+    await canvas.focus();
+    const box=await canvas.boundingBox();
+    const start=await host.evaluate(()=>bmViews.at(-1));
+    await host.mouse.move(box.x+box.width*.41,box.y+box.height*.45);
+    await host.mouse.down({button:'right'});
+    await host.mouse.move(box.x+box.width*.56,box.y+box.height*.47,{steps:6});
+    await host.mouse.up({button:'right'});
+    await host.waitForFunction(yaw=>Math.abs(bmViews.at(-1)?.yaw-yaw)>.13,start.yaw);
+    await host.mouse.wheel(0,-130);
+    await host.waitForFunction(zoom=>bmViews.at(-1)?.zoom<zoom,start.zoom);
+    await host.keyboard.press('Shift');
+    await host.locator('.bm-camera-toggle[aria-pressed="true"]').waitFor();
+    await host.keyboard.press('Shift');
+    await host.locator('.bm-camera-toggle[aria-pressed="false"]').waitFor();
+    for(let i=0;i<8;i++) await host.keyboard.press('KeyI');
+    await host.waitForFunction(()=>bmViews.at(-1)?.zoom<.75);
+    await host.keyboard.press('KeyO');
+    await host.waitForFunction(()=>bmViews.at(-1)?.zoom>=.75);
     await host.keyboard.down('KeyW');
     await host.waitForFunction(()=>bmInputs.some(p=>p.id==='local' && p.z>0));
     await host.keyboard.up('KeyW');

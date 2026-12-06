@@ -79,8 +79,8 @@
     const scene = new T.Scene();
     scene.background = new T.Color(0x171824);
     scene.fog = new T.FogExp2(0x222331,.025);
-    scene.add(new T.HemisphereLight(0xffedd6,0x8c99d4,2.1));
-    const key = new T.DirectionalLight(0xffd1a2,2.2);
+    scene.add(new T.HemisphereLight(0xf3faff,0xa6b6c9,2.45));
+    const key = new T.DirectionalLight(0xffeed9,2.55);
     key.position.set(-8,15,-6);
     scene.add(key);
     const camera = new T.PerspectiveCamera(60,1,.06,100);
@@ -89,14 +89,33 @@
     const color = new T.Color();
     const matrix = new T.Matrix4();
     const coordinate = new T.Vector3();
+    const raycaster = new T.Raycaster();
+    const targetBox = new T.Box3();
+    const hit = new T.Vector3();
+    const tintBase = new T.Color(0xb5c4d0);
+    let cameraDistance = 0, lastWorld = null;
     const authored = new T.Object3D();
     const avatar = new T.Object3D();
     const bone = new T.Object3D();
     const dynamic = new T.InstancedMesh(geometry,material,1024);
+    const shadowPixels=new Uint8Array(64*4);
+    for(let i=0;i<64;i++) {
+      const falloff=Math.max(0,1-Math.hypot(i%8-3.5,Math.floor(i/8)-3.5)/4);
+      shadowPixels.set([0,0,0,Math.round(110*falloff)],i*4);
+    }
+    const shadowMap=new T.DataTexture(shadowPixels,8,8);
+    shadowMap.magFilter=T.LinearFilter;
+    shadowMap.minFilter=T.LinearFilter;
+    shadowMap.needsUpdate=true;
+    const shadowGeometry=new T.PlaneGeometry(1.7,1.7).rotateX(-Math.PI/2);
+    const shadowMaterial=new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false});
+    const shadows=new T.InstancedMesh(shadowGeometry,shadowMaterial,12);
+    shadows.frustumCulled=false;
+    scene.add(shadows);
     dynamic.instanceMatrix.setUsage(T.DynamicDrawUsage);
     dynamic.frustumCulled = false;
     scene.add(dynamic);
-    let environment, map, loaded, glLost = false;
+    let environment, map, loaded, indoor = false, glLost = false;
     let lastWidth = 0, lastHeight = 0, resolution = 1;
     const transitions = new Map();
     let count;
@@ -114,6 +133,7 @@
       if (loaded === id) return;
       loaded = id;
       transitions.clear();
+      cameraDistance=0;
       if (environment) { scene.remove(environment); environment.dispose(); }
       const parts = [];
       const add = (...args) => parts.push(args);
@@ -130,29 +150,72 @@
         add(-1.24,.72,1.01,.77,.35,.1,0xe79988,0,.25);
         add(1.08,.25,1.48,.74,.51,.71,0x426783,0,-.15);
         add(1.08,.52,1.48,.77,.077,.75,0x70bcc4,0,-.15);
-        scene.background.setHex(0x29223b);
+        scene.background.setHex(0x263952);
         scene.fog.color.copy(scene.background);
       } else {
-        scene.background.setHex(map.wall).multiplyScalar(.55);
-        scene.fog.color.copy(scene.background);
         const outdoor = ['coast','garden','farm','yard','snow','ice','rail'].includes(map.theme);
+        indoor=!outdoor;
+        scene.background.setHex(outdoor ? 0x9bd3fa : 0xb2cce2);
+        scene.fog.color.copy(scene.background);
+        const wall=color.setHex(map.wall).lerp(tintBase,.28).getHex();
+        const plinth=color.setHex(map.wall).multiplyScalar(.68).getHex();
+        const cap=color.setHex(map.wall).lerp(tintBase,.55).getHex();
+        const flooring=color.setHex(map.floor).lerp(tintBase,outdoor?.14:.21).getHex();
+        const ground=outdoor && ['coast','ice','snow'].includes(map.theme) ?
+          ({coast:0x4b9aca,ice:0xcddfec,snow:0xd5e6f4})[map.theme] : 0x6da26c;
+        const midX=map.width*TILE/2, midZ=map.depth*TILE/2;
+        add(midX,-.52,midZ,map.width*TILE+90,.55,map.depth*TILE+90,ground);
+        if (indoor) {
+          const ceiling=color.setHex(map.wall).lerp(tintBase,.66).getHex();
+          add(midX,4.58,midZ,map.width*TILE,.25,map.depth*TILE,ceiling);
+          for(let i=1;i<map.width-1;i+=3) {
+            add((i+.5)*TILE,4.41,midZ,.23,.22,map.depth*TILE,cap);
+          }
+        }
+        for(let i=0;i<12;i++) {
+          const side=i%2===0, x=side?-4-i%3:map.width*TILE+5+i%3, z=(i+.8)*map.depth*TILE/12;
+          if(outdoor && map.theme!=='coast') {
+            add(x,1,z,.48,2.2,.48,0x855f43);
+            add(x,2.65,z,2.2,2.1,2.2,0x438753,0,i*.43);
+            add(x+.25,3.68,z-.15,1.4,.75,1.4,ground===0x6da26c?0x67a866:0xe2f6ff,0,.4);
+          } else {
+            const height=2.5+(i*7%9)*.7;
+            add(x,height/2,z,3.2,height,3.1,cap);
+            add(x,height,z,3.38,.2,3.25,plinth);
+          }
+        }
         for (let j=0;j<map.depth;j++) for (let i=0;i<map.width;i++) {
           const x=(i+.5)*TILE, z=(j+.5)*TILE, v=map.grid[j][i];
           const edge = !i || !j || i===map.width-1 || j===map.depth-1;
-          const tint = color.setHex(map.floor).multiplyScalar((i+j)%2 ? .94 : 1.04).getHex();
+          const tint = color.setHex(flooring).multiplyScalar((i+j)%2 ? .90 : 1.07).getHex();
           add(x,-.11,z,TILE-.018,.2,TILE-.018,tint);
+          if (indoor && v===0 && (i%3===1 && j%3===1)) {
+            add(x,4.41,z,1.3,.14,.53,plinth);
+            add(x,4.32,z,1.16,.061,.41,0xf7f7ff);
+          }
           if (v===1) {
             const h = edge ? (outdoor ? 3.4 : 4.4) : 3.15;
-            add(x,h/2,z,TILE,h,TILE,map.wall);
-            add(x,.14,z,TILE+.01,.27,TILE+.01,0x313043);
-            add(x,h-.2,z,TILE+.018,.12,TILE+.018,map.accent);
-            if ((i+j+id)%4===0) {
-              const side = map.grid[j+1]?.[i]===0 ? 1 : map.grid[j-1]?.[i]===0 ? -1 : 0;
-              if (side) {
-                add(x,1.92,z+side*(TILE/2+.024),1.7,.8,.06,0x282839);
-                for(const offset of [-.51,0,.51]) add(x+offset,1.92,z+side*(TILE/2+.067),.43,.56,.05,map.accent);
+            add(x,h/2,z,TILE,h,TILE,wall);
+            add(x,.16,z,TILE+.022,.29,TILE+.022,plinth);
+            add(x,h-.1,z,TILE+.09,.2,TILE+.09,cap);
+            const front = (di,dj) => {
+              if (map.grid[j+dj]?.[i+di]!==0) return;
+              const px=x+di*(TILE/2+.022), pz=z+dj*(TILE/2+.022);
+              const panel=(offset,y,w,ht,d,c)=>{
+                if(di) add(px,y,pz+offset,d,ht,w,c);
+                else add(px+offset,y,pz,w,ht,d,c);
+              };
+              panel(0,1.04,TILE,.085,.07,map.accent);
+              panel(-TILE/2+.1,1.72,.11,2.72,.077,cap);
+              if((i+j+id)%4===0) {
+                panel(0,2.05,1.58,.87,.1,plinth);
+                for(const offset of [-.47,0,.47]) panel(offset,2.05,.37,.61,.14,outdoor?0xb5e5ff:map.accent);
+              } else if((i*3+j+id)%7===0) {
+                panel(0,2.3,.58,.43,.1,ivory);
+                panel(0,2.29,.4,.065,.13,map.accent);
               }
-            }
+            };
+            front(0,1); front(0,-1); front(1,0); front(-1,0);
           } else if (v===2) {
             add(x,.16,z,TILE,.3,TILE,map.wall);
             // Border marks convey the entire collision footprint.
@@ -174,7 +237,7 @@
             add(x,.061,z,.22,.035,.22,map.accent,0,index*.38);
           }
         }
-        if (outdoor) add(map.width*TILE/2,-.25,map.depth*TILE/2,map.width*TILE+20,.2,map.depth*TILE+20,map.accent);
+
       }
       environment = new T.InstancedMesh(geometry,material,parts.length);
       parts.forEach((args,i)=>instance(environment,i,...args));
@@ -308,20 +371,59 @@
       coordinate.set(x,y,z).project(camera);
       return {x:(coordinate.x+1)*50,y:(1-coordinate.y)*50,visible:coordinate.z<1 && coordinate.z>-1};
     }
-    function cameraAt(p,yaw,pitch) {
-      const focus = {x:p.x,z:p.z};
-      let back=2.7;
-      const fx = Math.sin(yaw), fz = Math.cos(yaw), sx = -Math.cos(yaw), sz = Math.sin(yaw);
-      let shoulder = .85;
-      if (!clearLine(map,focus,{x:p.x+sx*shoulder,z:p.z+sz*shoulder})) shoulder = 0;
-      for (;back>.3;back-=.25) {
-        if (clearLine(map,focus,{x:p.x-fx*back+sx*shoulder,z:p.z-fz*back+sz*shoulder})) break;
+    function wallHeight(x,z) {
+      const i=Math.floor(x/TILE), j=Math.floor(z/TILE);
+      const tile=map.grid[j]?.[i];
+      if(tile===undefined) return Infinity;
+      if(tile===2) return 2.85;
+      if(tile===0) return 0;
+      const edge=i===0 || j===0 || i===map.width-1 || j===map.depth-1;
+      return edge ? 4.4 : 3.15;
+    }
+    function cameraAt(p,input,dt) {
+      const {yaw,pitch,zoom,shiftLock}=input;
+      const first=zoom<.75;
+      const fx=Math.sin(yaw), fz=Math.cos(yaw);
+      const aimHeight=p.y+(first?1.88:1.35);
+      const dx=first?0:-fx*Math.cos(pitch)*zoom;
+      const dz=first?0:-fz*Math.cos(pitch)*zoom;
+      const dy=first?0:Math.sin(pitch)*zoom;
+      const shoulder=shiftLock && !first ? .88 : 0;
+      const cx=dx-Math.cos(yaw)*shoulder, cz=dz+Math.sin(yaw)*shoulder;
+      const distance=Math.hypot(cx,dy,cz);
+      let allowed=distance;
+      for(let s=.18;s<=distance;s+=.16) {
+        const fraction=s/distance, x=p.x+cx*fraction, z=p.z+cz*fraction;
+        const y=aimHeight+dy*fraction;
+        if(y<.17 || (indoor && y>4.08) || wallHeight(x,z)+.15>y || wallHeight(x+.14,z)+.15>y || wallHeight(x-.14,z)+.15>y ||
+          wallHeight(x,z+.14)+.15>y || wallHeight(x,z-.14)+.15>y) {
+          allowed=Math.max(0,s-.19);
+          break;
+        }
       }
-      const aim = 1.25+p.y;
-      camera.position.set(p.x-fx*back+sx*shoulder,aim+.32+Math.tan(pitch)*back,p.z-fz*back+sz*shoulder);
-      const run = p.weapon === 'knife' ? 2.35 : 10;
-      camera.lookAt(p.x+fx*run,aim-Math.tan(pitch)*run,p.z+fz*run);
-      return back;
+      cameraDistance=first||allowed<cameraDistance ? allowed : cameraDistance+(allowed-cameraDistance)*(1-Math.exp(-dt*14));
+      const t=distance ? cameraDistance/distance : 0;
+      camera.position.set(p.x+cx*t,aimHeight+dy*t,p.z+cz*t);
+      camera.lookAt(camera.position.x+fx*Math.cos(pitch),camera.position.y-Math.sin(pitch),camera.position.z+fz*Math.cos(pitch));
+      return cameraDistance;
+    }
+    function aim(clientX,clientY) {
+      if(!lastWorld) return null;
+      const bounds=canvas.getBoundingClientRect();
+      const x=clientX===undefined ? 0 : (clientX-bounds.left)/bounds.width*2-1;
+      const y=clientY===undefined ? 0 : 1-(clientY-bounds.top)/bounds.height*2;
+      raycaster.setFromCamera({x,y},camera);
+      const ray=raycaster.ray;
+      let nearest=18, point=ray.at(nearest,new T.Vector3());
+      for(const player of lastWorld.people) {
+        if(player===lastWorld.follow || !player.alive || !clearLine(map,lastWorld.follow,player)) continue;
+        targetBox.min.set(player.x-.5,player.y+.13,player.z-.5);
+        targetBox.max.set(player.x+.5,player.y+2.12,player.z+.5);
+        if(!ray.intersectBox(targetBox,hit)) continue;
+        const distance=hit.distanceTo(ray.origin);
+        if(distance<nearest) { nearest=distance; point.copy(hit); }
+      }
+      return point;
     }
     function world(view, id, spectating, input, dt) {
       install(view.map);
@@ -340,9 +442,30 @@
       });
       const follow = people.find(p=>p.id===(spectating||id)) || people[0];
       if(!follow) return;
-      const yaw = input.yaw;
-      const back=cameraAt(follow,yaw,input.pitch);
-      for(const p of people) if(p!==follow || back>1.16) figure(p,time,true);
+      const back=cameraAt(follow,input,dt);
+      let shadowCount=0;
+      for(const p of people) {
+        matrix.makeTranslation(p.x,.021,p.z);
+        shadows.setMatrixAt(shadowCount++,matrix);
+        if(p!==follow || back>1.05) figure(p,time,true);
+      }
+      if(input.zoom<.75 && follow.weapon && follow.alive) {
+        camera.updateMatrixWorld();
+        function hand(x,y,z,w,h,d,shade,rx=0,ry=0,rz=0) {
+          part(camera.matrixWorld,x,y,z,w,h,d,shade,rx,ry,rz);
+        }
+        hand(.31,-.31,-.65,.16,.19,.37,rgb('shirt',follow.look),-.18,0,-.2);
+        hand(.29,-.22,-.78,.14,.14,.19,rgb('skin',follow.look));
+        if(follow.weapon==='knife') {
+          hand(.27,-.17,-.85,.075,.18,.075,charcoal,0,0,-.22);
+          hand(.25,-.04,-.85,.075,.23,.038,rgb('knife',follow.look),0,0,-.22);
+        } else {
+          hand(.28,-.16,-.93,.12,.13,.29,rgb('gun',follow.look));
+          hand(.28,-.11,-1.06,.097,.08,.21,rgb('gun',follow.look));
+        }
+      }
+      shadows.count=shadowCount;
+      shadows.instanceMatrix.needsUpdate=true;
       const box = (...args) => part(null,...args);
       for (const c of view.coins) {
         const y=.51+Math.sin(time*3+c.id)*.12, angle=time*2.7+c.id;
@@ -383,7 +506,8 @@
         }
       }
       dynamic.count=count;
-      return {follow, people, map};
+      lastWorld={follow,people,map};
+      return lastWorld;
     }
     function draw(view,id,spectating,input,look,dt) {
       if(glLost || !size()) return null;
@@ -392,6 +516,13 @@
         frame=world(view,id,spectating,input,dt);
       } else {
         install(null);
+        lastWorld=null;
+        matrix.makeTranslation(0,.01,0);
+        shadows.setMatrixAt(0,matrix);
+        matrix.makeTranslation(1.05,.01,.33);
+        shadows.setMatrixAt(1,matrix);
+        shadows.count=2;
+        shadows.instanceMatrix.needsUpdate=true;
         count=0;
         const time=performance.now()/1000;
         preview.yaw=Math.PI+Math.sin(time*.85)*.48;
@@ -408,12 +539,13 @@
       return frame;
     }
     return {
-      draw, project,
+      draw, project, aim,
       quality(low) { resolution=low?.66:1; },
       dispose() {
         canvas.removeEventListener('webglcontextlost',lost);
         canvas.removeEventListener('webglcontextrestored',restored);
-        environment?.dispose(); dynamic.dispose(); material.dispose(); geometry.dispose(); gl.dispose();
+        environment?.dispose(); dynamic.dispose(); material.dispose(); geometry.dispose();
+        shadows.dispose(); shadowGeometry.dispose(); shadowMaterial.dispose(); shadowMap.dispose(); gl.dispose();
       },
     };
   }

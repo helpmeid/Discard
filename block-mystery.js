@@ -11,12 +11,14 @@
     Innocent:'Survive, collect coins, and recover the Sheriff’s dropped gun.',
   };
   const lowDevice = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8)<=4 || matchMedia('(any-pointer: coarse)').matches;
-  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF']);
+  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO']);
   const keys = new Set();
   let nodes, renderer, loadPromise, loading = false, rendererError = '';
   let active=false, profile, look, bank=0, low=lowDevice;
   let room, match, state, mode, screen, status='', me, hostId, timer, raf, lastTick, lastFrame=0, nextSend=0, nextPing=0, lastEarned=0;
   let uiKey='', rosterKey='', storedVote, watchId='', lastRound=-1, lastFocus='', focusDefault=true, yaw=0, pitch=0;
+  let zoom=7, shiftLock=false, aimPoint=null;
+  const orbitTouches=new Map();
   let moveX=0, moveZ=0, attack=false, jump=false, equip=false, drag=null, touchMove=null;
   const bridge = () => root.blockMysteryDiscard;
   const visible = () => active && !nodes.shell.classList.contains('db-away');
@@ -66,28 +68,32 @@
     spectate.firstChild.setAttribute('aria-label','Previous player');
     spectate.lastChild.setAttribute('aria-label','Next player');
     const result=element('section',{class:'bm-results','aria-live':'polite'});
-    const hud=element('div',{class:'bm-hud'},names,top,aim,hint,spectate,result);
+    const tool=button('',()=>{equip=true;canvas.focus();},'bm-tool');
+    const toolIcon=element('span',{class:'bm-tool-icon','aria-hidden':'true'});
+    tool.append(element('kbd',{},'1'),toolIcon);
+    const cameraToggle=button('Camera lock',toggleLock,'bm-camera-toggle');
+    const hud=element('div',{class:'bm-hud'},names,top,aim,hint,spectate,result,tool,cameraToggle);
     const thumb=element('div',{class:'bm-thumb'});
     const stick=element('div',{class:'bm-stick','aria-label':'Move joystick'},thumb);
+    const moveZone=element('div',{class:'bm-move-zone'},stick);
     const jumpButton=button('Jump',()=>{});
-    const equipButton=button('Draw',()=>{});
     const strike=button('Attack',()=>{},'bm-strike');
-    for(const [control,action] of [[jumpButton,()=>jump=true],[equipButton,()=>equip=true],[strike,()=>attack=true]]) {
+    for(const [control,action] of [[jumpButton,()=>jump=true],[strike,()=>fire()]]) {
       control.addEventListener('pointerdown',e=>{e.preventDefault();action();});
       control.addEventListener('click',e=>{if(!e.detail)action();});
     }
-    const touch=element('div',{class:'bm-touch'},stick,element('div',{class:'bm-touch-actions'},jumpButton,equipButton,strike));
+    const touch=element('div',{class:'bm-touch'},moveZone,element('div',{class:'bm-touch-actions'},jumpButton,strike));
     const stage=element('div',{class:'bm-stage'},canvas,menu,hud,touch);
     shell.append(header,stage);
     document.body.append(shell);
-    nodes={shell,stage,canvas,pane,menu,hud,top,balance,exit,names,aim,hint,spectate,focusName,result,touch,stick,thumb,equipButton,strike,labels:new Map()};
+    nodes={shell,stage,canvas,pane,menu,hud,top,balance,exit,names,aim,hint,spectate,focusName,result,touch,moveZone,stick,thumb,strike,tool,toolIcon,cameraToggle,labels:new Map()};
     bindPointers();
     canvas.addEventListener('webglcontextlost',()=>{if(active) setStatus('3D graphics were interrupted. Waiting for the browser to restore them.');});
     canvas.addEventListener('webglcontextrestored',()=>{if(active) setStatus('');});
   }
 
   function bindPointers() {
-    const {canvas,stick,thumb}=nodes;
+    const {canvas,moveZone,stick,thumb}=nodes;
     const stickDrag=e=>{
       const box=stick.getBoundingClientRect(), r=box.width*.32;
       const dx=(e.clientX-box.left-box.width/2)/r, dy=(e.clientY-box.top-box.height/2)/r;
@@ -95,53 +101,96 @@
       moveX=dx/scale; moveZ=-dy/scale;
       thumb.style.transform='translate('+moveX*r+'px,'+-moveZ*r+'px)';
     };
-    stick.addEventListener('pointerdown',e=>{
+    moveZone.addEventListener('pointerdown',e=>{
       if (touchMove!==null) return;
       e.preventDefault();
       touchMove=e.pointerId;
-      stick.setPointerCapture(e.pointerId);
+      if(!stick.contains(e.target)) {
+        const zone=moveZone.getBoundingClientRect();
+        stick.style.left=(e.clientX-zone.left-stick.offsetWidth/2)+'px';
+        stick.style.top=(e.clientY-zone.top-stick.offsetHeight/2)+'px';
+      }
+      moveZone.setPointerCapture(e.pointerId);
       stickDrag(e);
     });
-    stick.addEventListener('pointermove',e=>{if(e.pointerId===touchMove) stickDrag(e);});
+    moveZone.addEventListener('pointermove',e=>{if(e.pointerId===touchMove) stickDrag(e);});
     const stopStick=e=>{
       if(e.pointerId!==touchMove) return;
       touchMove=null; moveX=0; moveZ=0; thumb.style.transform='';
+      stick.style.left=''; stick.style.top='';
     };
-    for(const type of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(type,stopStick);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) moveZone.addEventListener(type,stopStick);
     canvas.addEventListener('pointerdown',e=>{
-      if(state?.phase!=='play' || drag) return;
+      if(state?.phase!=='play') return;
       canvas.focus();
-      if(e.pointerType==='touch' || e.button===2 || watchId) {
+      if(e.pointerType==='touch') {
         e.preventDefault();
-        drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+        orbitTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
         canvas.setPointerCapture(e.pointerId);
         return;
       }
-      if(e.button!==0) return;
-      if(document.pointerLockElement===canvas) attack=true;
-      else {
-        drag={id:e.pointerId,x:e.clientX,y:e.clientY,mouse:true,moved:false};
+      if(e.button===0) {
+        const locked=document.pointerLockElement===canvas || shiftLock || zoom<.75;
+        if(locked && document.pointerLockElement!==canvas) attemptLock();
+        fire(locked ? null : e);
+      }
+      if(e.button===2 && !drag && document.pointerLockElement!==canvas) {
+        e.preventDefault();
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY};
         canvas.setPointerCapture(e.pointerId);
-        attemptLock();
       }
     });
     canvas.addEventListener('contextmenu',e=>{if(state?.phase==='play')e.preventDefault();});
+    canvas.addEventListener('wheel',e=>{
+      if(state?.phase!=='play') return;
+      e.preventDefault();
+      changeZoom(Math.sign(e.deltaY)*Math.max(.65,zoom*.14));
+    },{passive:false});
     for(const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,e=>{
-      if(e.pointerId!==drag?.id) return;
-      if(type==='pointerup' && drag.mouse && !drag.moved && document.pointerLockElement!==canvas) attack=true;
-      drag=null;
+      orbitTouches.delete(e.pointerId);
+      if(e.pointerId===drag?.id) drag=null;
     });
     root.addEventListener('pointermove',e=>{
       if (!visible() || state?.phase!=='play') return;
       if(document.pointerLockElement===canvas) {
-        turn(e.movementX,e.movementY,.0028);
+        turn(e.movementX,e.movementY,.003);
       } else if(drag?.id===e.pointerId) {
-        const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
-        turn(dx,dy,e.pointerType==='touch'?.007:.004);
-        drag.moved ||= Math.abs(dx)+Math.abs(dy)>2;
+        turn(e.clientX-drag.x,e.clientY-drag.y,.005);
         drag.x=e.clientX; drag.y=e.clientY;
+      } else if(orbitTouches.has(e.pointerId)) {
+        const prior=orbitTouches.get(e.pointerId);
+        const other=[...orbitTouches.entries()].find(([id])=>id!==e.pointerId)?.[1];
+        if(other) {
+          const before=Math.hypot(prior.x-other.x,prior.y-other.y);
+          const after=Math.hypot(e.clientX-other.x,e.clientY-other.y);
+          changeZoom((before-after)*.04,false);
+        } else turn(e.clientX-prior.x,e.clientY-prior.y,.007);
+        orbitTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
       }
     });
+  }
+
+  function fire(event) {
+    const self=state?.players.find(p=>p.id===me);
+    if(state?.phase!=='play' || !self?.alive || !self.weapon) return;
+    aimPoint=renderer?.aim(event?.clientX,event?.clientY) || null;
+    attack=true;
+  }
+
+  function toggleLock() {
+    if(state?.phase!=='play') return;
+    nodes.canvas.focus();
+    shiftLock=!shiftLock;
+    if(shiftLock && !matchMedia('(any-pointer: coarse)').matches) attemptLock();
+    else if(document.pointerLockElement===nodes.canvas && zoom>=.75) document.exitPointerLock();
+    paintHud(false);
+  }
+
+  function changeZoom(amount,lockMouse=true) {
+    const wasFirst=zoom<.75;
+    zoom=Math.max(.25,Math.min(14,zoom+amount));
+    if(lockMouse && !wasFirst && zoom<.75) attemptLock();
+    if(wasFirst && zoom>=.75 && !shiftLock && document.pointerLockElement===nodes.canvas) document.exitPointerLock();
   }
 
   function attemptLock() {
@@ -153,18 +202,29 @@
 
   function turn(dx,dy,rate) {
     yaw=Math.atan2(Math.sin(yaw-dx*rate),Math.cos(yaw-dx*rate));
-    pitch=Math.max(-.55,Math.min(.45,pitch+dy*rate));
+    pitch=Math.max(-.95,Math.min(1.32,pitch+dy*rate));
     focusDefault=false;
   }
   function resetInput() {
-    keys.clear();
+    keys.clear(); orbitTouches.clear(); aimPoint=null;
     drag=null; touchMove=null; moveX=0; moveZ=0;
     jump=false; attack=false; equip=false;
-    if(nodes) nodes.thumb.style.transform='';
+    if(nodes) { nodes.thumb.style.transform=''; nodes.stick.style.left=''; nodes.stick.style.top=''; }
   }
   function command() {
     const has=(a,b)=>Number(keys.has(a)||keys.has(b));
-    return cleanInput({x:has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+moveX,z:has('KeyW','ArrowUp')-has('KeyS','ArrowDown')+moveZ,yaw,pitch,attack,jump,equip});
+    const self=state?.players.find(p=>p.id===me);
+    const dx=aimPoint && self ? aimPoint.x-self.x : 0;
+    const dz=aimPoint && self ? aimPoint.z-self.z : 0;
+    const aiming=attack && aimPoint && self && Math.hypot(dx,dz)>.08;
+    const aimYaw=aiming ? Math.atan2(dx,dz) : yaw;
+    const aimPitch=aiming ? Math.atan2(self.y+1.25-aimPoint.y,Math.hypot(dx,dz)) : pitch;
+    return cleanInput({
+      x:has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+moveX,
+      z:has('KeyW','ArrowUp')-has('KeyS','ArrowDown')+moveZ,
+      yaw:aimYaw,pitch:aimPitch,moveYaw:yaw,strafe:shiftLock || zoom<.75,
+      attack,jump:jump || keys.has('Space'),equip,
+    });
   }
   window.addEventListener('keydown',e=>{
     if(!visible() || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -173,8 +233,11 @@
     e.preventDefault();
     keys.add(e.code);
     if(e.repeat) return;
-    if(e.code==='KeyF') attack=true;
-    if(e.code==='KeyQ') equip=true;
+    if(e.code==='KeyF') fire();
+    if(e.code==='KeyQ' || e.code==='Digit1') equip=true;
+    if(e.code==='ShiftLeft' || e.code==='ShiftRight') toggleLock();
+    if(e.code==='KeyI') changeZoom(-1);
+    if(e.code==='KeyO') changeZoom(1);
     if(e.code==='Space') jump=true;
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -187,7 +250,11 @@
   });
   window.addEventListener('pagehide',()=>close(false));
   document.addEventListener('pointerlockchange',()=>{
-    if (nodes && document.pointerLockElement!==nodes.canvas) resetInput();
+    if (nodes && document.pointerLockElement!==nodes.canvas) {
+      shiftLock=false;
+      if(zoom<.75) zoom=1.2;
+      resetInput();
+    }
   });
 
   function renderReady() {
@@ -242,7 +309,8 @@
       room.close();
     }
     room=null; match=null; state=null; mode=null; me=null; hostId=null;
-    lastEarned=0; lastRound=-1; lastFocus=''; watchId=''; yaw=0; pitch=0; focusDefault=true;
+    zoom=7; shiftLock=false;
+    lastEarned=0; lastRound=-1; lastFocus=''; watchId=''; yaw=0; pitch=.24; focusDefault=true;
     nextPing=0; nextSend=0; rosterKey='';
     if(document.pointerLockElement===nodes?.canvas) document.exitPointerLock();
     resetInput();
@@ -397,7 +465,7 @@
     }
     if(state.phase==='play' && (lastRound!==state.round || previous?.phase!=='play')) {
       lastRound=state.round;
-      lastFocus=''; watchId=''; yaw=state.players.find(p=>p.id===me)?.yaw || 0; pitch=0; focusDefault=true;
+      lastFocus=''; watchId=''; yaw=state.players.find(p=>p.id===me)?.yaw || 0; pitch=.24; focusDefault=true;
       resetInput();
       setTimeout(()=>{if(visible() && state?.phase==='play') nodes.canvas.focus();},0);
     }
@@ -419,7 +487,7 @@
     if(!live.length) return;
     const prior=live.findIndex(a=>a.id===watchId);
     const target=live[(prior+step+live.length)%live.length];
-    watchId=target.id; lastFocus=watchId; yaw=target.yaw; pitch=0; focusDefault=true;
+    watchId=target.id; lastFocus=watchId; yaw=target.yaw; pitch=.24; focusDefault=true;
     paint(true);
   }
 
@@ -557,6 +625,8 @@
     if(live) paintHud(force);
   }
 
+  const touchControls=()=>matchMedia('(any-pointer: coarse)').matches;
+
   function paintHud(force) {
     const self=state.players.find(p=>p.id===me);
     const playing=state.phase==='play';
@@ -570,11 +640,16 @@
       nodes.top.dataset.key=key;
       nodes.top.replaceChildren(...chips.map((text,i)=>element('span',{class:'bm-pill','data-role':i===2?text:''},text)));
     }
-    nodes.aim.hidden=!alive || !state.armed;
+    nodes.aim.hidden=!alive || !self.weapon || (!touchControls() && !shiftLock && zoom>=.75);
+    nodes.tool.hidden=!alive || !state.armed;
+    nodes.tool.setAttribute('aria-pressed',String(Boolean(self?.weapon)));
+    const weapon=state.role==='Murderer'?'Knife':'Revolver';
+    nodes.tool.setAttribute('aria-label',(self?.weapon?'Holster ':'Equip ')+weapon.toLowerCase());
+    nodes.toolIcon.textContent=weapon;
+    nodes.cameraToggle.hidden=!playing;
+    nodes.cameraToggle.setAttribute('aria-pressed',String(shiftLock));
     nodes.touch.hidden=!alive;
-    nodes.strike.disabled=!state.armed;
-    nodes.equipButton.disabled=!state.armed;
-    nodes.equipButton.textContent=self?.weapon?'Holster':'Draw';
+    nodes.strike.disabled=!self?.weapon;
     nodes.spectate.hidden=!playing || alive;
     const watching=state.players.find(p=>p.id===watchId);
     nodes.focusName.textContent=watching ? 'Watching '+watching.name : 'Waiting for next round';
@@ -584,9 +659,9 @@
       const murderer=state.players.find(p=>p.role==='Murderer');
       nodes.result.replaceChildren(element('h2',{},state.result),p(murderer ? 'Murderer · '+murderer.name : ''));
     }
-    const touch=matchMedia('(any-pointer: coarse)').matches;
-    const desktop='WASD / arrows move · Mouse look · Space jump'+(state.armed?' · Q draw/holster · Click or F attack':'');
-    const mobile='Joystick move · Drag to look'+(state.armed?' · Draw, holster or attack':'');
+    const touch=touchControls();
+    const desktop='WASD move · Right-drag orbit · Scroll zoom · Shift lock · Space jump'+(state.armed?' · 1 equip · Click attack':'');
+    const mobile='Joystick move · Swipe orbit · Pinch zoom'+(state.armed?' · Tap slot to equip':'');
     const instruction=alive ? (state.armed && state.role==='Innocent'?'You recovered the gun. Stop the Murderer.':roleText[state.role]) : '';
     nodes.hint.textContent=alive ? instruction+' '+(touch?mobile:desktop) : playing ? 'Spectating · You’ll join the next round.' : 'Next vote in '+state.seconds+'s';
   }
@@ -619,7 +694,7 @@
     lastFrame=now;
     const watching=watchId && state?.players.find(p=>p.id===watchId);
     if(watching && focusDefault) yaw=watching.yaw;
-    const image=renderer.draw(state,me,watchId,{yaw,pitch},look,dt);
+    const image=renderer.draw(state,me,watchId,{yaw,pitch,zoom,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
     drawNames(image);
   }
 

@@ -176,3 +176,19 @@ test('NPCs navigate, collect coins, fight, and finish without human input',()=>{
   while(game.phase==='play') game.step(1/30);
   assert.match(game.result,/wins? ·/);
 });
+
+test('free orbit separates movement and facing, while camera lock strafes',()=>{
+  const {game,sheriff}=combat();
+  sheriff.yaw=0;
+  game.input(sheriff.id,{yaw:Math.PI/2,moveYaw:Math.PI/2});
+  game.step(1/30);
+  assert.equal(sheriff.yaw,0,'orbiting alone cannot turn an idle avatar');
+  const startX=sheriff.x;
+  game.input(sheriff.id,{x:1,yaw:Math.PI/2,moveYaw:0});
+  advance(game,.2);
+  assert.ok(sheriff.x<startX);
+  assert.ok(sheriff.yaw<-1,'avatar faces the movement direction');
+  game.input(sheriff.id,{x:1,yaw:0,moveYaw:0,strafe:true});
+  game.step(1/30);
+  assert.equal(sheriff.yaw,0);
+});

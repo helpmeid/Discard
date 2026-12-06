@@ -2,7 +2,7 @@
 
 A Discord-style chat app that is **fully peer to peer**. There is no server: download `index.html`, open it in Chrome, and chat.
 
-**Version 6.6.0**
+**Version 6.6.1**
 
 ## How to play
 
@@ -50,7 +50,7 @@ Launch **Games → Play Block Mystery**. Play solo with NPCs, or host a lobby an
 
 The Murderer tries to eliminate everyone. The Sheriff can stop the Murderer, but is eliminated for shooting an Innocent. Innocents win by surviving the timer or by recovering the dropped gun and stopping the Murderer. Between rounds, vote for one of three original arenas. The catalog includes 42 arenas inspired by the regular, retired, and seasonal settings in the [community roster](https://rblxguide.com/games/murder-mystery-2/maps).
 
-Move with WASD or the arrow keys, click the arena to capture the mouse, and press Space to jump. Press Q to draw or holster your weapon and use click or F to attack. On touchscreens use the joystick, drag the arena to look, and tap Jump, Draw, or Attack. The Locker saves clothing, hair, faces, accessories, weapon skins, effects, and the graphics setting per local Discard profile. All skins and effects are available immediately. Collected coins are saved with the profile.
+Move with WASD or the arrow keys and jump with Space. Right-drag to orbit, scroll to zoom into first person, or press Shift to lock the camera over your shoulder. Press 1 or select the tool slot to equip or holster. Click to aim and attack with the equipped weapon. On touchscreens, drag from the lower left to move, swipe the arena to orbit, pinch to zoom, and tap Jump or Attack. The Locker saves clothing, hair, faces, accessories, weapon skins, effects, and the graphics setting per local Discard profile. All skins and effects are available immediately. Collected coins are saved with the profile.
 
 Run the round-logic suite with `node tests/block-mystery.test.cjs`. Run the Playwright browser check with `node tests/block-mystery.browser.cjs` against a server on port 3000, or set `BM_URL` to your local Discard URL. The browser check uses two profiles and a controlled multiplayer transport. Set `BM_LIVE_NETWORK=1` to use public PeerJS and WebRTC, or `BM_CHROMIUM` to select a Chromium executable.
 
