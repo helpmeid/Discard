@@ -4,6 +4,7 @@
   <meta name="iron-build" content="1.7.1"> <!-- Legacy updater compatibility; game removed. -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101e35" media="(max-width: 760px), (max-height: 500px) and (pointer: coarse)">
   <meta name="theme-color" content="#f2f3ed">
   <title>Discard</title>
   <link rel="icon" type="image/png" href="discard-icon.png">
@@ -12,6 +13,13 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Inter&amp;family=Roboto&amp;family=Open+Sans&amp;family=Lato&amp;family=Nunito&amp;family=Poppins&amp;family=Montserrat&amp;family=Raleway&amp;family=Ubuntu&amp;family=Merriweather&amp;family=Lora&amp;family=Playfair+Display&amp;family=Libre+Baskerville&amp;family=Bitter&amp;family=Crimson+Text&amp;family=Fira+Code&amp;family=JetBrains+Mono&amp;family=Source+Code+Pro&amp;family=Space+Mono&amp;family=IBM+Plex+Mono&amp;family=Oswald&amp;family=Bebas+Neue&amp;family=Anton&amp;family=Righteous&amp;family=Orbitron&amp;family=Audiowide&amp;family=Bangers&amp;family=Press+Start+2P&amp;family=Pixelify+Sans&amp;family=Comic+Neue&amp;family=Caveat&amp;family=Dancing+Script&amp;family=Pacifico&amp;family=Patrick+Hand&amp;family=Indie+Flower&amp;family=Permanent+Marker&amp;family=Satisfy&amp;family=Lobster&amp;family=Amatic+SC&amp;display=swap" rel="stylesheet">
   <style>
+    /* Match the phone status bar before external styles finish loading. */
+    @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+      body::before {
+        content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+        background: #101e35; pointer-events: none; z-index: 2147482999;
+      }
+    }
     :root {
       --hover: #ecefe8;
       --bubble: #f0f2ec;
