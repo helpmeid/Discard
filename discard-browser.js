@@ -11,6 +11,7 @@
     ["shifting","Shifting Worlds","🤖","hubPlayShifting","shiftingRoot"],
     ["racing","Apex Collision","🏎️","hubPlayRacing","apexRoot"],
     ["rumble","Rumble Rooftops","🥊","hubPlayRumble","rumbleRoot"],
+    ["blockmystery","Block Mystery","🔍","hubPlayBlockMystery","blockMysteryRoot"],
     ["deadzone","Dead Zone","🧟","hubPlayDeadZone","deadZoneRoot"]
   ];
   const byId = Object.fromEntries(games.map(g => [g[0],g]));
@@ -476,7 +477,7 @@
     // Releasing an existing in-app game uses its own Leave/Back action where available.
     // The root is kept mounted until the game handles its own cleanup, so save/session
     // behavior is not silently reset by destroying its DOM.
-    {root(id)?.classList.add("db-away");if(id==="shifting")window.closeShifting?.();if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();}
+    {root(id)?.classList.add("db-away");if(id==="blockmystery")window.closeBlockMystery?.(false);if(id==="shifting")window.closeShifting?.();if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();}
     saveWorkspace();
     document.getElementById("gamesHub")?.classList.add("hidden");
     if(active===id){

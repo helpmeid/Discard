@@ -15,7 +15,7 @@ const BIND_DEFAULTS={barrier:'KeyV',up:'KeyW',down:'KeyS',left:'KeyA',right:'Key
 let binds={...BIND_DEFAULTS};try{const saved=JSON.parse(localStorage.getItem('deadzone-keybinds')||'{}');for(const [action,code] of Object.entries(saved))if(action in binds&&typeof code==='string')binds[action]=code;}catch{}
 const pressed=action=>keys.has(binds[action]);
 const who=()=>currentUser?.id, name=id=>viewPerson(id)?.displayName||'Survivor';
-let pendingJoinCode='',tabLobbyCode='',tabLobbyOwner='';const createJoinCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>String.fromCharCode(65+n%26)).join('');
+let pendingJoinCode='',tabLobbyCode='',tabLobbyOwner='';const createJoinCode=Net.createJoinCode;
 const emit=(id,p)=>{if(!id)return;const packet={...p,z:'deadzone',v:1};if((p.t==='dz-state'||p.t==='dz-input')&&window.deadZoneSendRealtime?.(id,packet))return;connectTo(id);return sendTo(id,packet);};
 const saveKey=()=> 'deadzone-save-v1-'+String(who()||'guest');
 const slotKey=(slot=1)=>saveKey()+'-slot-'+Math.max(1,Math.min(3,Number(slot)||1));

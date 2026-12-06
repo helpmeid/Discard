@@ -77,6 +77,7 @@ class RealtimeTransport{
  send(id,payload){const c=this.open(id);if(!c||c.readyState!=='open')return false;if(c.bufferedAmount>8192)return true;try{const text=JSON.stringify(payload);if(text.length>49152)return false;c.send(text);return true;}catch{return false;}}
  close(id){const entry=this.channels.get(id);this.channels.delete(id);this.attempts.delete(id);try{entry?.channel.close();}catch{}}
 }
-const api={STEP,MAX_PENDING,cleanInput,packCommand,unpackCommand,stepMovement,HostInputs,Prediction,SnapshotBuffer,RealtimeTransport};
+const createJoinCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>String.fromCharCode(65+n%26)).join("");
+const api={createJoinCode,STEP,MAX_PENDING,cleanInput,packCommand,unpackCommand,stepMovement,HostInputs,Prediction,SnapshotBuffer,RealtimeTransport};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.DeadZoneNet=api;
 })(typeof window!=='undefined'?window:globalThis);
