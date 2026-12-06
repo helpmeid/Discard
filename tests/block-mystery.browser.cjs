@@ -121,7 +121,16 @@ async function profile(browser, name, mobile, errors) {
     // Record actual inputs and frames while delegating to production code.
     window.bmInputs=[];
     window.bmViews=[];
-    const prototype=BlockMysteryCore.Match.prototype, input=prototype.input;
+    const prototype=BlockMysteryCore.Match.prototype, input=prototype.input, startRound=prototype.startRound;
+    prototype.startRound=function () {
+      startRound.call(this);
+      if(this.phase!=='play') return;
+      // Keep the camera and rejoin assertions independent of randomized combat.
+      const killer=this.players.find(player=>player.role==='Murderer');
+      const bot=this.players.find(player=>player.bot && player.role==='Innocent');
+      if(killer && !killer.bot && bot) [killer.role,bot.role]=[bot.role,killer.role];
+      this.armedAt=this.time+25;
+    };
     prototype.input=function (id,command) {
       if(command.x || command.z || command.jump || command.attack) window.bmInputs.push({id,...command});
       return input.call(this,id,command);
