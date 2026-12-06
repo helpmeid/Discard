@@ -278,9 +278,10 @@ async function touchMovement(page) {
     await host.getByRole('button',{name:'Play Solo'}).click();
     await host.getByRole('heading',{name:'Vote for a Map'}).waitFor();
     await host.getByRole('button',{name:'Return to Games'}).click();
-    for (const [launcher,root] of [['#hubPlayTetris','#tetRoot'],['#hubPlayBlockBlast','#bbRoot'],['#hubPlayDeadZone','#deadZoneRoot']]) {
+    for (const [id,launcher,root] of [['tetris','#hubPlayTetris','#tetRoot'],['blockblast','#hubPlayBlockBlast','#bbRoot'],['deadzone','#hubPlayDeadZone','#deadZoneRoot']]) {
       await host.locator(launcher).click();
       await host.locator(root).waitFor();
+      await host.waitForFunction(id=>window.discardBrowserTabs.activeTab()===id,id);
       await host.locator('#discardBrowser .db-new[aria-label=Games]').click();
       await host.locator(root).waitFor({state:'hidden'});
     }
