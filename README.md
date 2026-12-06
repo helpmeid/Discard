@@ -2,7 +2,7 @@
 
 A Discord-style chat app that is **fully peer to peer**. There is no server: download `index.html`, open it in Chrome, and chat.
 
-**Version 4.8.29**
+**Version 6.6.0**
 
 ## How to play
 
@@ -42,6 +42,18 @@ Because there is no central server, offline members may retain an older copy unt
 Open any chat, press the **+** at the left of the message bar and choose **🧄 Garlic Fone** to invite everyone in it to a telephone-pictionary game (2-8 players). Everyone writes a phrase, then the chains rotate: draw what you read, describe what you see, and so on. At the end each chain is revealed step by step. The host picks the number of rounds in the lobby (one per player by default, or 2 to 12; extra rounds loop the chains back around) and sets the time limits (presets or custom seconds per round type, or no limit; defaults are 40s to write, 90s to draw, 45s to describe) and a countdown bar shows the time left, and a step bar shows how far through the game you are. When time runs out your work is submitted automatically. The drawing pad has a fill bucket, an opacity slider and an eraser, and **Ctrl+Z** undoes and **Ctrl+Shift+Z** redoes (Cmd on Mac). Leaving mid-game asks for confirmation, and closing or reloading the tab always asks "are you sure?". The host's browser runs the game, so everyone must stay online, and invites only reach people who are online. The host can **Skip waiting** for slow players.
 
 ## Games
+
+
+### Block Mystery
+
+Launch **Games → Play Block Mystery**. Play solo with NPCs, or host a lobby and share its five-letter code with up to 11 other players. Hosts can fill vacant seats with NPCs or start with three or more human players. Keep the host tab open while the lobby is active. Players who join an active round spectate until the next vote.
+
+The Murderer tries to eliminate everyone. The Sheriff can stop the Murderer, but is eliminated for shooting an Innocent. Innocents win by surviving the timer or by recovering the dropped gun and stopping the Murderer. Between rounds, vote for one of three original arenas. The catalog includes 42 arenas inspired by the regular, retired, and seasonal settings in the [community roster](https://rblxguide.com/games/murder-mystery-2/maps).
+
+Move with WASD or the arrow keys, click the arena to capture the mouse, and press Space to jump. Press Q to draw or holster your weapon and use click or F to attack. On touchscreens use the joystick, drag the arena to look, and tap Jump, Draw, or Attack. The Locker saves clothing, hair, faces, accessories, weapon skins, effects, and the graphics setting per local Discard profile. All skins and effects are available immediately. Collected coins are saved with the profile.
+
+Run the round-logic suite with `node tests/block-mystery.test.cjs`. Run the Playwright browser check with `node tests/block-mystery.browser.cjs` against a server on port 3000, or set `BM_URL` to your local Discard URL. The browser check uses two profiles and a controlled multiplayer transport. Set `BM_LIVE_NETWORK=1` to use public PeerJS and WebRTC, or `BM_CHROMIUM` to select a Chromium executable.
+
 
 **Oakhaven is a private demo.** Open the existing Discard loader, choose **Games → Play Oakhaven**, and enter **1423**. Choose one of six local worlds, or create a solo, couch or online world. The campfire lets you change equipment and gather your party before loading. Online worlds require both players to join, ready up and finish loading; a remaining player waits at camp if their companion leaves.
 

@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.5.2";
+const APP_VERSION = "6.6.0";
 const UPDATE_LOG = [
+  { version: "6.6.0", notes: ["Added Block Mystery, an original 3D deduction game with solo NPC rounds, five-letter multiplayer lobbies, map voting, and customizable characters."] },
   { version: "6.5.1", notes: ["Removed keyboard instruction text from the profile picker."] },
   { version: "6.5.0", notes: ["Centered console profile picker with circular avatars, glowing blue selection and an add-profile tile."] },
   { version: "6.4.9", notes: ["Blue full-screen console profile picker with horizontal keyboard navigation."] },
@@ -1245,6 +1246,16 @@ function sendTo(id, payload) {
   }
 }
 
+function discardPeerConfig() {
+  return {
+    iceCandidatePoolSize: 4,
+    iceServers: [
+      { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:global.stun.twilio.com:3478"] },
+      { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turns:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }
+    ]
+  };
+}
+
 function startPeer() {
   if (!state || peerBlocked || (peer && !peer.destroyed)) return;
   if (typeof Peer === "undefined") {
@@ -1252,15 +1263,7 @@ function startPeer() {
     return;
   }
   setNet("Disconnected — connecting...", false);
-  const current = new Peer(state.me.id, {
-    config: {
-      iceCandidatePoolSize: 4,
-      iceServers: [
-        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:global.stun.twilio.com:3478"] },
-        { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turns:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }
-      ]
-    }
-  });
+  const current = new Peer(state.me.id, {config: discardPeerConfig()});
   peer = current;
   const restart = delay => {
     if (peer === current) peer = null;
@@ -2481,6 +2484,7 @@ async function signOutForTakeover() {
   window.closeVoidForgeForTakeover?.(ownsAccountSession());
   window.closeOakhaven?.();
   window.closeDeadZone?.();
+  window.closeBlockMystery?.(false);
   if (typeof endGameLocal === "function") endGameLocal();
   if (typeof partyEndLocal === "function") partyEndLocal();
   if (typeof unoEndLocal === "function") unoEndLocal();
@@ -4810,6 +4814,22 @@ const setGamesHub = open => {
   gamesHub.classList.toggle("hidden", !open);
   hubStatus.textContent = "";
 };
+window.blockMysteryDiscard = {
+  get id() { return currentUser?.id; },
+  get name() { return state?.me?.displayName || state?.me?.username || "Player"; },
+  createCode: () => window.DeadZoneNet.createJoinCode(),
+  peerConfig: discardPeerConfig,
+  showGames: () => {
+    window.discardBrowserTabs?.close("blockmystery");
+    window.discardBrowserTabs?.activate("discard");
+    setGamesHub(true);
+    document.querySelector("#hubPlayBlockMystery")?.focus();
+  },
+};
+document.querySelector("#hubPlayBlockMystery")?.addEventListener("click", () => {
+  setGamesHub(false);
+  window.openBlockMystery();
+});
 const hubReport = result => { hubStatus.textContent = result.ok ? result.message : result.error; };
 document.querySelector("#gamesToggle").addEventListener("click", () => setGamesHub(true));
 document.querySelector("#hubClose").addEventListener("click", () => setGamesHub(false));
