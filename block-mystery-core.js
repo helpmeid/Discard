@@ -23,6 +23,8 @@
   const cleanInput = raw => ({
     x:clamp(raw?.x,-1,1), z:clamp(raw?.z,-1,1),
     yaw:clamp(raw?.yaw,-Math.PI,Math.PI), pitch:clamp(raw?.pitch,-.55,.45),
+    moveYaw:Number.isFinite(raw?.moveYaw) ? clamp(raw.moveYaw,-Math.PI,Math.PI) : undefined,
+    strafe:raw?.strafe === true,
     attack:raw?.attack === true, jump:raw?.jump === true, equip:raw?.equip === true,
   });
   const deltaAngle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -222,7 +224,7 @@
       if (!p) return;
       const command = cleanInput(raw);
       if (command.equip && !p.input.equip) p.drawn = p.armed && !p.drawn;
-      p.attackPending ||= command.attack;
+      if(command.attack && !p.attackPending) p.attackPending = command;
       p.jumpPending ||= command.jump;
       p.input = command;
       p.inputAt = this.time;
@@ -319,13 +321,19 @@
       for (const p of this.players) {
         if (!p.alive) continue;
         const a = p.bot ? this.botInput(p) : this.time-p.inputAt < .5 ? p.input : {...p.input,x:0,z:0};
-        p.yaw = a.yaw;
-        p.pitch = a.pitch;
-        const len = Math.max(1,Math.hypot(a.x,a.z));
-        const speed = p.bot ? (p.role === ROLE.murderer ? 5.4 : 5.0) : 6;
-        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+        const heading = a.moveYaw ?? a.yaw;
+        const sin = Math.sin(heading), cos = Math.cos(heading);
+        const dx = sin*a.z-cos*a.x, dz = cos*a.z+sin*a.x;
+        const len = Math.max(1,Math.hypot(dx,dz));
+        const speed = p.bot ? (p.role === ROLE.murderer ? 5.4 : 5.0) : 6.4;
         const oldX = p.x, oldZ = p.z;
-        move(this.map,p,(sin*a.z-cos*a.x)*speed*dt/len,(cos*a.z+sin*a.x)*speed*dt/len);
+        if (a.moveYaw === undefined || a.strafe || p.attackPending) p.yaw = p.attackPending?.yaw ?? a.yaw;
+        else if (Math.hypot(dx,dz)>.05) {
+          const turn = deltaAngle(p.yaw, Math.atan2(dx,dz));
+          p.yaw += turn*Math.min(1,dt*16);
+        }
+        p.pitch = p.attackPending?.pitch ?? a.pitch;
+        move(this.map,p,dx*speed*dt/len,dz*speed*dt/len);
         p.speed = Math.hypot(p.x-oldX,p.z-oldZ)/dt || 0;
         if (p.jumpPending && !p.y) p.vy = 5.7;
         p.jumpPending = false;
