@@ -399,6 +399,11 @@
       room.send(id,{type:'snapshot',view:match.view(id)});
       return;
     }
+    if(data.type==='join' && entry.joined) {
+      room.send(id,{type:'joined',id});
+      room.send(id,{type:'snapshot',view:match.view(id)});
+      return;
+    }
     if(!entry.joined) return;
     if(data.type==='input') match.input(id,data.command);
     if(data.type==='vote') match.vote(id,data.map);
