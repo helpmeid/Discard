@@ -17,7 +17,7 @@
       this.ready = false;
       this.closed = false;
       this.peer = host ? new Peer(ROOM_PREFIX+code,{config}) : new Peer({config});
-      this.timer = setTimeout(()=>this.fail('The lobby could not be reached. Check the code and your connection.'),15000);
+      this.timer = setTimeout(()=>this.fail('The lobby could not be reached. Check the code and your connection.'),45000);
       this.peer.on('open',()=>{
         if (this.closed) return;
         if (host) {
@@ -54,7 +54,10 @@
       this.connections.set(id,entry);
       connection.on('open',()=>{
         if (this.closed) return;
-        if(!this.host) this.onJoin(id);
+        if(!this.host) {
+          this.onJoin(id);
+          entry.joinRetry=setInterval(()=>{if(this.closed || this.ready || !connection.open){clearInterval(entry.joinRetry);return;} this.onJoin(id);},1500);
+        }
       });
       connection.on('data',data=>{
         if (this.closed || this.connections.get(id)!==entry || !data || typeof data !== 'object' || typeof data.type !== 'string') return;
@@ -66,6 +69,7 @@
       });
       const gone=()=>{
         if (this.connections.get(id)!==entry) return;
+        clearInterval(entry.joinRetry);
         this.connections.delete(id);
         if(this.closed) return;
         if(this.host) this.onLeave(id);
@@ -77,6 +81,7 @@
 
     accept() {
       this.ready = true;
+      for(const entry of this.connections.values()) clearInterval(entry.joinRetry);
       clearTimeout(this.timer);
       this.onState();
     }
@@ -86,7 +91,8 @@
     expire() {
       const now=Date.now();
       for (const [id,entry] of this.connections) {
-        if (now-entry.seen < (entry.connection.open && !entry.joined && this.host ? 6000 : 18000)) continue;
+        if (now-entry.seen < (!entry.connection.open || (this.host ? !entry.joined : !this.ready) ? 45000 : 35000)) continue;
+        clearInterval(entry.joinRetry);
         entry.connection.close();
         if (this.connections.get(id)!==entry) continue;
         this.connections.delete(id);
@@ -105,6 +111,7 @@
       if (this.closed) return;
       this.closed=true;
       clearTimeout(this.timer);
+      for(const entry of this.connections.values()) clearInterval(entry.joinRetry);
       this.peer.destroy();
       this.connections.clear();
     }
