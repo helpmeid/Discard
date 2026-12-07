@@ -242,8 +242,8 @@
       const target = hunt && nearest || arrest && killer;
       const direct = target && sees(target) && distance(p,target) < (hunt ? 2.1 : 14);
       if (this.time >= p.think) {
-        p.think = this.time + .55 + this.random()*.45;
-        let destination = target || this.gun || this.coins[Math.floor(this.random()*this.coins.length)];
+        p.think = this.time + 1.2 + this.random()*1.3;
+        let destination = (this.random()<.65 ? target : null) || this.gun || this.coins[Math.floor(this.random()*this.coins.length)];
         if (flee && !arrest && !hunt) {
           const choices = this.shuffled(this.map.open).slice(0,16);
           destination = choices.sort((a,b) => distance(b,killer)-distance(a,killer))[0];
@@ -254,9 +254,9 @@
       if (p.path[0] && distance(p,p.path[0]) < .35) p.path.shift();
       const goal = direct ? target : p.path[0];
       const angle = goal ? Math.atan2(goal.x-p.x,goal.z-p.z) : p.yaw;
-      const attack = !!direct && this.time >= p.cooldown && (hunt || this.random()<.07);
+      const attack = !!direct && this.time >= p.cooldown && this.random() < (hunt ? .035 : .025);
       if (attack) p.drawn = true;
-      return {x:0,z:goal && !(direct && !hunt) ? 1 : 0,yaw:angle,pitch:0,attack};
+      return {x:0,z:goal && !(direct && !hunt) ? 1 : 0,yaw:attack ? angle+(this.random()-.5)*(hunt ? 2.4 : .85) : angle,pitch:attack && !hunt ? (this.random()-.5)*.18 : 0,attack};
     }
 
     attack(p) {
@@ -264,7 +264,7 @@
       p.drawn = true;
       const knife = p.role === ROLE.murderer;
       const reach = knife ? 2.35 : 19;
-      p.cooldown = this.time+(knife ? .85 : 1.6);
+      p.cooldown = this.time+(p.bot ? (knife ? 1.5 : 2.8) : (knife ? .85 : 1.6));
       p.swing = this.time+.38;
       const dx = Math.sin(p.yaw), dz = Math.cos(p.yaw);
       const targets = this.players.filter(q => {
@@ -310,7 +310,7 @@
     step(dt) {
       dt = clamp(dt,0,.1);
       this.time += dt;
-      if (this.phase === 'vote' && this.time >= this.deadline) this.startRound();
+      if (this.phase === 'vote' && (this.time >= this.deadline || (this.people.size > 0 && [...this.people.keys()].every(id => this.votes.has(id))))) this.startRound();
       else if (this.phase === 'result' && this.time >= this.deadline) this.beginVote();
       if (this.phase !== 'play') return;
       const ready = this.time >= this.armedAt;
@@ -325,7 +325,7 @@
         const sin = Math.sin(heading), cos = Math.cos(heading);
         const dx = sin*a.z-cos*a.x, dz = cos*a.z+sin*a.x;
         const len = Math.max(1,Math.hypot(dx,dz));
-        const speed = p.bot ? (p.role === ROLE.murderer ? 5.4 : 5.0) : 6.4;
+        const speed = p.bot ? (p.role === ROLE.murderer ? 4.5 : 4.3) : 6.4;
         const oldX = p.x, oldZ = p.z;
         if (a.moveYaw === undefined || a.strafe || p.attackPending) p.yaw = p.attackPending?.yaw ?? a.yaw;
         else if (Math.hypot(dx,dz)>.05) {
