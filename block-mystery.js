@@ -21,7 +21,7 @@
   const orbitTouches=new Map();
   let moveX=0, moveZ=0, attack=false, jump=false, equip=false, drag=null, touchMove=null;
   const bridge = () => root.blockMysteryDiscard;
-  const visible = () => active && !nodes.shell.classList.contains('db-away');
+  const visible = () => active && !document.hidden && !nodes.shell.classList.contains('db-away');
   const element = (tag, attrs={}, ...children) => {
     const node = document.createElement(tag);
     for(const [key,value] of Object.entries(attrs)) {
@@ -242,6 +242,7 @@
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('blur',resetInput);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) resetInput(); });
   window.addEventListener('resize',()=>{
     if(active && !visible()) {
       resetInput();
@@ -340,7 +341,7 @@
   }
   function simulate() {
     lastTick=performance.now();
-    timer=setInterval(tick,1000/30);
+    timer=setInterval(()=>{try { tick(); } catch(error) { recover(error); }},1000/30);
   }
   function solo() {
     mode='solo'; screen='room'; setStatus('');
@@ -685,17 +686,29 @@
     }
     for(const [id,label] of nodes.labels) if(!show.has(id)) { label.remove();nodes.labels.delete(id); }
   }
+  function recover(error) {
+    console.error('Block Mystery recovered from an error',error);
+    try { close(); } catch(cleanupError) {
+      console.error(cleanupError); active=false; clearInterval(timer); timer=null; cancelAnimationFrame(raf);
+      if(nodes) nodes.shell.hidden=true;
+      try { renderer?.dispose(); } catch {} renderer=null;
+      try { room?.close(); } catch {} room=null; match=null; state=null;
+      bridge()?.showGames();
+    }
+  }
   function frame(now) {
     if(!active) return;
     raf=requestAnimationFrame(frame);
-    const interval=(low || state?.phase!=='play') ? 32 : 15;
+    const interval=state?.phase!=='play' ? 66 : low ? 33 : 16;
     if(!renderer || !visible() || document.hidden || now-lastFrame<interval) return;
     const dt=Math.min(.1,(now-lastFrame)/1000);
     lastFrame=now;
     const watching=watchId && state?.players.find(p=>p.id===watchId);
     if(watching && focusDefault) yaw=watching.yaw;
+    try {
     const image=renderer.draw(state,me,watchId,{yaw,pitch,zoom,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
     drawNames(image);
+    } catch(error) { recover(error); }
   }
 
   root.openBlockMystery=open;
