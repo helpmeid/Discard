@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.6.2";
+const APP_VERSION = "6.6.3";
 const UPDATE_LOG = [
+  { version: "6.6.3", notes: ["Inline required game and mobile styles for local loaders."] },
   { version: "6.6.2", notes: ["Block Mystery: scoped game styles, improved error recovery and reduced menu rendering load."] },
   { version: "6.6.1", notes: ["Block Mystery: rebuilt the third-person camera, movement, touch controls, weapon slot, arena lighting, and interface."] },
   { version: "6.6.0", notes: ["Added Block Mystery, an original 3D deduction game with solo NPC rounds, five-letter multiplayer lobbies, map voting, and customizable characters."] },
