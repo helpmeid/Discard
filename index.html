@@ -846,11 +846,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="discard-icon.png">
   <meta name="apple-mobile-web-app-title" content="Discard">
-  <link rel="stylesheet" href="mobile.css?v=6.5.2">
-  <link rel="stylesheet" href="block-mystery.css?v=2">
+  <link rel="stylesheet" href="mobile.css?v=6.6.2">
+  <link rel="stylesheet" href="block-mystery.css?v=3">
 <style>
 #chatTyping{display:flex;align-items:center;gap:7px;max-width:900px;margin:0 auto 6px;padding:0 8px;color:var(--muted);font-size:12px;line-height:18px}#chatTyping[hidden],.chat-typing-preview[hidden],.chat-preview[hidden]{display:none!important}.typing-dots{display:inline-flex;align-items:center;gap:3px}.typing-dots i{width:5px;height:5px;border-radius:50%;background:var(--accent,#609179);animation:discard-typing .95s infinite ease-in-out}.typing-dots i:nth-child(2){animation-delay:.13s}.typing-dots i:nth-child(3){animation-delay:.26s}.chat-typing-preview{color:var(--accent,#609179);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}@keyframes discard-typing{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-3px);opacity:1}}@media(prefers-reduced-motion:reduce){.typing-dots i{animation:none}}
-</style></head>
+</style><style>
+#chatView .message-area > .message { flex-shrink:0; }
+#discardMobileNav button { box-sizing:border-box; }
+#discardMobileNav button svg { flex:none; width:22px; height:22px; }
+</style>
+</head>
 <body>
   <div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
   <div class="profile-modal hidden" id="profileModal"><div class="profile-card" role="dialog" aria-modal="true" aria-label="Profile" id="profileCard"></div></div>
@@ -1054,7 +1059,7 @@
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.6.1"></script>
+  <script src="app.js?v=6.6.2"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1070,7 +1075,7 @@
   <script src="block-mystery-core.js?v=2"></script>
   <script src="block-mystery-net.js?v=1"></script>
   <script src="block-mystery-render.js?v=2"></script>
-  <script src="block-mystery.js?v=2"></script>
+  <script src="block-mystery.js?v=3"></script>
   <script src="free-draw.js?v=4.8.37"></script>
   <script src="meme-tower-defense.js?v=4.8.43"></script>
   <script src="block-blast.js?v=6.3.10"></script>
