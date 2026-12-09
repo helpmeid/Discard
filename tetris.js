@@ -7,62 +7,297 @@ const W=10,H=20,SHAPES={
  L:[[2,0],[0,1],[1,1],[2,1]]
 },COLORS={I:'#40dcff',O:'#ffe36a',T:'#b484ff',S:'#57eea1',Z:'#ff688b',J:'#6595ff',L:'#ffad62'};
 const $=id=>document.getElementById('tet'+id);
-let root,board,active,queue=[],bag=[],held=null,holdUsed=false,score=0,lines=0,level=1,best=0,playing=false,paused=false,over=false,interval=null,last=0,elapsed=0,soft=false;
-const heldKeys=new Set();const oneShotKeys=new Set();let lastHardDropAt=-Infinity;let dropLocked=false;let repeatTimer=null,repeatAction=null,repeatStart=0,repeatLast=0;
-const REPEAT_DELAY=145,REPEAT_RATE=42;
-function clearControls(){heldKeys.clear();oneShotKeys.clear();soft=false;repeatAction=null;if(repeatTimer){clearInterval(repeatTimer);repeatTimer=null;}}
-function syncHeld(){soft=heldKeys.has('ArrowDown')||heldKeys.has('s');const direction=heldKeys.has('ArrowLeft')||heldKeys.has('a')?'left':heldKeys.has('ArrowRight')||heldKeys.has('d')?'right':null;if(direction!==repeatAction){repeatAction=direction;repeatStart=performance.now();repeatLast=repeatStart;if(direction)press(direction);}}
-function controlTick(){if(!root||root.classList.contains('hidden')||!playing||paused){clearControls();return;}if(!repeatAction)return;const now=performance.now();if(now-repeatStart>=REPEAT_DELAY&&now-repeatLast>=REPEAT_RATE){press(repeatAction);repeatLast=now;}}
-function editableTarget(t){return t instanceof Element&&!!t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]');}
-const key='discard-tetris-best-v1';
-const empty=()=>Array.from({length:H},()=>Array(W).fill(''));
-function refill(){if(!bag.length){bag=Object.keys(SHAPES);for(let i=bag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[bag[i],bag[j]]=[bag[j],bag[i]];}}return bag.pop();}
-function fillQueue(){while(queue.length<5)queue.push(refill());}
-function newPiece(type){return {type,cells:SHAPES[type].map(c=>c.slice()),x:3,y:-1};}
-function collides(p,dx=0,dy=0,cells=p.cells){return cells.some(([cx,cy])=>{const x=p.x+cx+dx,y=p.y+cy+dy;return x<0||x>=W||y>=H||(y>=0&&!!board[y][x]);});}
-function spawn(type){active=newPiece(type||queue.shift());fillQueue();if(collides(active)){clearControls();playing=false;over=true;pauseTimer();render();}}
-function start(){clearControls();lastHardDropAt=-Infinity;dropLocked=false;board=empty();queue=[];bag=[];held=null;holdUsed=false;score=0;lines=0;level=1;elapsed=0;playing=true;paused=false;over=false;fillQueue();spawn();last=performance.now();runTimer();render();}
-function pauseTimer(){if(interval)clearInterval(interval);interval=null;}
-function runTimer(){pauseTimer();interval=setInterval(()=>{if(!playing||paused||document.hidden)return;const now=performance.now(),dt=Math.min(200,now-last);last=now;elapsed+=dt;const speed=soft?40:Math.max(95,820*Math.pow(.82,level-1));if(elapsed>=speed){elapsed=0;step();}render();},40);}
-function step(){if(!playing||paused)return;if(!collides(active,0,1))active.y++;else lock();}
-function move(dx){if(!playing||paused)return;if(!collides(active,dx,0))active.x+=dx;render();}
-function rotate(){if(!playing||paused||active.type==='O')return;const rotated=active.cells.map(([x,y])=>[3-y,x]);for(const dx of [0,-1,1,-2,2]){if(!collides(active,dx,0,rotated)){active.cells=rotated;active.x+=dx;break;}}render();}
-function hardDrop(){if(!playing||paused||dropLocked)return;const now=performance.now();if(now-lastHardDropAt<320)return;dropLocked=true;lastHardDropAt=now;let n=0;while(!collides(active,0,1)){active.y++;n++;}score+=n*2;lock();}
-function lock(){for(const [cx,cy] of active.cells){const x=active.x+cx,y=active.y+cy;if(y<0){clearControls();playing=false;over=true;pauseTimer();render();return;}board[y][x]=active.type;}
-let removed=0;for(let y=H-1;y>=0;y--){if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(W).fill(''));removed++;y++;}}
-if(removed){score+=[0,100,300,500,800][removed]*level;lines+=removed;level=1+Math.floor(lines/10);}
-if(score>best){best=score;try{localStorage.setItem(key,String(best));}catch{}}
-holdUsed=false;spawn();dropLocked=false;render();}
-function hold(){if(!playing||paused||holdUsed)return;const old=active.type;if(held){spawn(held);held=old;}else{held=old;spawn();}holdUsed=true;render();}
-function ghostY(){let dy=0;while(!collides(active,0,dy+1))dy++;return active.y+dy;}
-function cellMarkup(type,extra=''){return '<div class="tet-cell '+extra+(type?' filled':'')+'" '+(type?'style="--c:'+COLORS[type]+'"':'')+'></div>';}
-function miniature(type){if(!type)return '';const cells=SHAPES[type];return '<div class="tet-mini">'+Array.from({length:16},(_,i)=>{const x=i%4,y=Math.floor(i/4);return cellMarkup(cells.some(v=>v[0]===x&&v[1]===y)?type:'');}).join('')+'</div>';}
-function draw(){if(!root)return;const stage=$('Board');if(!stage)return;
-const m=board.map(row=>row.slice());const ghosts=new Set(),live=new Map();
-if(active&&playing){const gy=ghostY();for(const [cx,cy] of active.cells){const gx=active.x+cx,by=gy+cy,ay=active.y+cy;if(by>=0&&by<H)ghosts.add(by*W+gx);if(ay>=0&&ay<H)live.set(ay*W+gx,active.type);}}
-stage.innerHTML=m.flatMap((row,y)=>row.map((v,x)=>{const i=y*W+x;return cellMarkup(live.get(i)||v,(!live.has(i)&&!v&&ghosts.has(i))?' ghost':'');})).join('');
-$('Score').textContent=score.toLocaleString();$('Best').textContent=best.toLocaleString();$('Lines').textContent=lines;$('Level').textContent=level;
-$('Next').innerHTML=queue.slice(0,3).map(miniature).join('');$('Hold').innerHTML=miniature(held)||'<span class="tet-muted">Empty</span>';
-$('Pause').textContent=paused?'▶ Resume':'Ⅱ Pause';
-$('Overlay').classList.toggle('hidden',playing&&!paused);
-$('Overlay').innerHTML=over?'<h2>GAME OVER</h2><p>Final score: '+score.toLocaleString()+'</p><button class="tet-btn primary" id="tetAgain">Play again</button>':paused?'<h2>PAUSED</h2><button class="tet-btn primary" id="tetResume">Resume</button>':'';
-$('Again')?.addEventListener('click',start);$('Resume')?.addEventListener('click',togglePause);
+let root, board, active, queue = [], bag = [], held = null, holdUsed = false;
+let score = 0, lines = 0, level = 1, best = 0, playing = false, paused = false, over = false;
+let frame = null, last = null, gravity = 0, grounded = 0, lockResets = 0, dirty = true;
+let direction = null, repeatAt = 0;
+const heldKeys = new Map(), pointers = new Map(), oneShotKeys = new Set();
+const REPEAT_DELAY = 125, REPEAT_RATE = 33, LOCK_DELAY = 440;
+const key = 'discard-tetris-best-v1';
+const stageCells = [], displayed = Array(W * H).fill(null), previews = new Map();
+let displayedOverlay = null;
+function editableTarget(target) {
+  return target instanceof Element && !!target.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]');
 }
-function render(){draw();}
-function togglePause(){if(!playing)return;clearControls();paused=!paused;last=performance.now();render();}
-function close(){clearControls();pauseTimer();playing=false;paused=false;root?.classList.add('hidden');window.setDiscardGameActivity?.('');document.querySelector('#gamesHub')?.classList.remove('hidden');}
-function press(action){if(action==='left')move(-1);if(action==='right')move(1);if(action==='rotate')rotate();if(action==='down'){if(playing&&!paused){if(!collides(active,0,1)){active.y++;score++;render();}else lock();}}if(action==='drop')hardDrop();if(action==='hold')hold();if(action==='pause')togglePause();}
+function clearControls() {
+  heldKeys.clear();
+  pointers.clear();
+  direction = null;
+}
+function activeActions() { return [...heldKeys.values(), ...pointers.values()]; }
+function syncDirection() {
+  const next = activeActions().reverse().find(action => action === 'left' || action === 'right') || null;
+  if (next === direction) return;
+  direction = next;
+  if (direction) {
+    press(direction);
+    repeatAt = performance.now() + REPEAT_DELAY;
+  }
+}
+const empty = () => Array.from({ length: H }, () => Array(W).fill(''));
+function refill() {
+  if (!bag.length) {
+    bag = Object.keys(SHAPES);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.random() * (i + 1) | 0;
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+  }
+  return bag.pop();
+}
+function fillQueue() { while (queue.length < 5) queue.push(refill()); }
+function collides(piece, dx = 0, dy = 0, cells = piece.cells) {
+  return cells.some(([cx, cy]) => {
+    const x = piece.x + cx + dx, y = piece.y + cy + dy;
+    return x < 0 || x >= W || y >= H || (y >= 0 && !!board[y][x]);
+  });
+}
+function endGame() {
+  clearControls();
+  playing = false;
+  over = true;
+  render();
+}
+function spawn(type) {
+  const next = type || queue.shift();
+  active = { type: next, cells: SHAPES[next], x: 3, y: -1 };
+  fillQueue();
+  gravity = grounded = lockResets = 0;
+  if (collides(active)) endGame();
+}
+function start() {
+  stopFrame();
+  clearControls();
+  board = empty();
+  queue = [];
+  bag = [];
+  held = null;
+  holdUsed = false;
+  score = lines = 0;
+  level = 1;
+  playing = true;
+  paused = over = false;
+  fillQueue();
+  spawn();
+  last = null;
+  render();
+}
+function stopFrame() {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+}
+function render() {
+  dirty = true;
+  if (frame === null) frame = requestAnimationFrame(tick);
+}
+function tick(now) {
+  frame = null;
+  if (!root || root.classList.contains('hidden')) return;
+  if (playing && !paused && !document.hidden) {
+    const dt = last === null ? 0 : Math.min(64, Math.max(0, now - last));
+    last = now;
+    if (direction && now >= repeatAt) {
+      press(direction);
+      repeatAt = Math.max(repeatAt + REPEAT_RATE, now);
+    }
+    const soft = activeActions().includes('down');
+    const speed = soft ? 38 : Math.max(95, 820 * Math.pow(.82, level - 1));
+    if (collides(active, 0, 1)) {
+      grounded += dt;
+      if (grounded >= LOCK_DELAY) lock();
+    } else {
+      grounded = 0;
+      gravity += dt;
+      while (gravity >= speed && !collides(active, 0, 1)) {
+        gravity -= speed;
+        active.y++;
+        if (soft) score++;
+        dirty = true;
+      }
+    }
+  }
+  if (dirty) {
+    draw();
+    dirty = false;
+  }
+  if (playing && !paused && !document.hidden && frame === null) frame = requestAnimationFrame(tick);
+}
+function resetLock(wasGrounded) {
+  if (wasGrounded && lockResets < 12) {
+    grounded = 0;
+    lockResets++;
+  }
+}
+function move(dx) {
+  if (!playing || paused || collides(active, dx)) return;
+  const wasGrounded = collides(active, 0, 1);
+  active.x += dx;
+  resetLock(wasGrounded);
+  render();
+}
+function rotate() {
+  if (!playing || paused || active.type === 'O') return;
+  const pivot = active.type === 'I' ? 3 : 2;
+  const rotated = active.cells.map(([x, y]) => [pivot - y, x]);
+  const wasGrounded = collides(active, 0, 1);
+  for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1], [-1, -1], [1, -1], [0, -2]]) {
+    if (collides(active, dx, dy, rotated)) continue;
+    active.cells = rotated;
+    active.x += dx;
+    active.y += dy;
+    resetLock(wasGrounded);
+    render();
+    return;
+  }
+}
+function hardDrop() {
+  if (!playing || paused) return;
+  const target = ghostY();
+  score += (target - active.y) * 2;
+  active.y = target;
+  lock();
+}
+function lock() {
+  if (active.cells.some(([, cy]) => active.y + cy < 0)) {
+    endGame();
+    return;
+  }
+  for (const [cx, cy] of active.cells) board[active.y + cy][active.x + cx] = active.type;
+  const kept = board.filter(row => !row.every(Boolean));
+  const removed = H - kept.length;
+  if (removed) {
+    board = [...Array.from({ length: removed }, () => Array(W).fill('')), ...kept];
+    score += [0, 100, 300, 500, 800][removed] * level;
+    lines += removed;
+    level = 1 + Math.floor(lines / 10);
+    if (!$('Flash').hidden && typeof $('Flash').animate === 'function') {
+      $('Flash').animate([{ opacity: .62 }, { opacity: 0 }], { duration: 230 });
+    }
+  }
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem(key, String(best)); } catch {}
+  }
+  holdUsed = false;
+  spawn();
+  render();
+}
+function hold() {
+  if (!playing || paused || holdUsed) return;
+  const old = active.type;
+  spawn(held);
+  held = old;
+  holdUsed = true;
+  render();
+}
+function ghostY() {
+  let dy = 0;
+  while (!collides(active, 0, dy + 1)) dy++;
+  return active.y + dy;
+}
+function cellMarkup(type) {
+  return '<div class="tet-cell' + (type ? ' filled" style="--c:' + COLORS[type] + '"' : '"') + '></div>';
+}
+function miniature(type) {
+  if (!type) return '';
+  const cells = SHAPES[type];
+  return '<div class="tet-mini">' + Array.from({ length: 16 }, (_, i) =>
+    cellMarkup(cells.some(([x, y]) => x === i % 4 && y === (i >> 2)) ? type : '')).join('') + '</div>';
+}
+function setText(id, value) {
+  const node = $(id);
+  if (node.textContent !== value) node.textContent = value;
+}
+function setPreview(id, signature, markup) {
+  if (previews.get(id) === signature) return;
+  previews.set(id, signature);
+  $(id).innerHTML = markup();
+}
+function draw() {
+  const cells = board.flat();
+  if (playing && active) {
+    const target = ghostY();
+    for (const [x, y] of active.cells) {
+      const row = target + y, index = row * W + active.x + x;
+      if (row >= 0 && !cells[index]) cells[index] = 'ghost';
+    }
+    for (const [x, y] of active.cells) {
+      const row = active.y + y;
+      if (row >= 0) cells[row * W + active.x + x] = active.type;
+    }
+  }
+  cells.forEach((type, i) => {
+    if (displayed[i] === type) return;
+    displayed[i] = type;
+    stageCells[i].className = 'tet-cell' + (type === 'ghost' ? ' ghost' : type ? ' filled tet-color-' + type : '');
+  });
+  setText('Score', score.toLocaleString());
+  setText('Best', best.toLocaleString());
+  setText('Lines', String(lines));
+  setText('Level', String(level));
+  setText('Pause', paused ? '▶ Resume' : 'Ⅱ Pause');
+  setPreview('Next', queue.slice(0, 3).join(''), () => queue.slice(0, 3).map(miniature).join(''));
+  setPreview('Hold', held, () => miniature(held) || '<span class="tet-muted">Empty</span>');
+  const overlay = over ? 'over' : paused ? 'paused' : 'ready';
+  if (overlay !== displayedOverlay) {
+    displayedOverlay = overlay;
+    $('Overlay').classList.toggle('hidden', overlay === 'ready');
+    $('Overlay').innerHTML = over ? '<h2>Game over</h2><p>Final score: ' + score.toLocaleString() +
+      '</p><button class="tet-btn primary" id="tetAgain">Play again</button>' :
+      paused ? '<h2>Paused</h2><button class="tet-btn primary" id="tetResume">Resume</button>' : '';
+    if (over) $('Again').onclick = start;
+    if (paused) $('Resume').onclick = togglePause;
+  }
+}
+function togglePause() {
+  if (!playing) return;
+  clearControls();
+  paused = !paused;
+  last = null;
+  render();
+}
+function close() {
+  clearControls();
+  oneShotKeys.clear();
+  stopFrame();
+  playing = paused = false;
+  root?.classList.add('hidden');
+  window.setDiscardGameActivity?.('');
+  document.querySelector('#gamesHub')?.classList.remove('hidden');
+}
+function press(action) {
+  switch (action) {
+    case 'left': move(-1); break;
+    case 'right': move(1); break;
+    case 'rotate': rotate(); break;
+    case 'down':
+      if (playing && !paused && !collides(active, 0, 1)) {
+        active.y++;
+        gravity = 0;
+        score++;
+        render();
+      }
+      break;
+    case 'drop': hardDrop(); break;
+    case 'hold': hold(); break;
+    case 'pause': togglePause(); break;
+  }
+}
 function setup(){if(root)return;const style=document.createElement('style');style.textContent=`
-#tetRoot{position:fixed;inset:0;z-index:15000;background:radial-gradient(ellipse at 45% -25%,#253968,#090e22 65%);color:#f0f6ff;overflow:auto;font:500 14px/1.4 system-ui,sans-serif}
+#tetRoot{position:fixed;inset:0;z-index:15000;background:radial-gradient(ellipse at 45% -25%,#243e72,#090e22 65%);color:#f0f6ff;overflow:auto;font:500 14px/1.4 system-ui,sans-serif}
 #tetRoot.hidden{display:none!important}#tetRoot *{box-sizing:border-box}
 #tetRoot .tet-shell{max-width:980px;min-height:100dvh;margin:auto;padding:14px 20px;display:flex;flex-direction:column;gap:14px}
 #tetRoot .tet-top{display:flex;justify-content:space-between;align-items:center;gap:12px}#tetRoot h1{font-size:clamp(22px,3vw,33px);margin:0;letter-spacing:3px;background:linear-gradient(90deg,#5bdcff,#bd85ff);background-clip:text;color:transparent}#tetRoot .tet-kicker{color:#8a9fca;letter-spacing:2px;font-size:10px;font-weight:800}
-#tetRoot .tet-content{display:grid;grid-template-columns:minmax(0,340px) minmax(0,240px);gap:24px;justify-content:center;align-items:start}
+#tetRoot .tet-content{display:grid;grid-template-columns:minmax(0, min(340px, calc((100dvh - 130px) / 2))) minmax(0,240px);gap:24px;justify-content:center;align-items:start}
 #tetRoot .tet-board-frame{position:relative;padding:7px;border:2px solid #58689e;border-radius:12px;background:#0e1733;box-shadow:0 0 60px #549aff20}
-#tetRoot .tet-board{width:100%;aspect-ratio:1/2;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(20,1fr);gap:2px;background:#091126}
+#tetRoot .tet-board{width:100%;aspect-ratio:1/2;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:repeat(20,minmax(0,1fr));gap:2px;background:#091126;contain:layout paint}
 #tetRoot .tet-cell{min-width:0;min-height:0;border:1px solid #23305055;border-radius:3px;background:#17233c45}
-#tetRoot .tet-cell.filled{background:var(--c);border:1px solid #ffffff66;box-shadow:inset -3px -3px 0 #0003,inset 2px 2px 0 #fff7,0 0 9px color-mix(in srgb,var(--c),transparent 65%)}
-#tetRoot .tet-cell.ghost{border:2px solid #ffffff77;background:#ffffff12}
+#tetRoot .tet-cell.filled{background:var(--c);border:1px solid #ffffff66;box-shadow:inset -2px -2px 0 #0003,inset 1px 1px 0 #fff7}
+#tetRoot .tet-cell.ghost{border:1px dashed #b6d6ff95;background:#b6d6ff14}
+${Object.entries(COLORS).map(([type,color])=>'#tetRoot .tet-color-'+type+'{--c:'+color+'}').join('')}
+#tetRoot .tet-flash{position:absolute;inset:7px;pointer-events:none;background:#c4f0ff;border-radius:8px;opacity:0;z-index:3}
+#tetRoot .tet-controls button{touch-action:none;user-select:none}
+#tetRoot button:focus-visible{outline:2px solid #a8efff;outline-offset:2px}
 #tetRoot .tet-side{display:flex;flex-direction:column;gap:10px}#tetRoot .tet-card{border:1px solid #475782;background:#151e3b;border-radius:12px;padding:11px 14px}
 #tetRoot .tet-card small{display:block;color:#9bafd8;letter-spacing:1.6px;font-weight:750;font-size:10px}#tetRoot .tet-card strong{font-size:26px;font-variant-numeric:tabular-nums}
 #tetRoot .tet-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}#tetRoot .tet-metrics .tet-card{padding:8px 11px}
@@ -72,45 +307,79 @@ function setup(){if(root)return;const style=document.createElement('style');styl
 #tetRoot .tet-overlay{position:absolute;inset:7px;background:#090e22dc;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:13px;z-index:4;border-radius:8px}#tetRoot .tet-overlay.hidden{display:none!important}#tetRoot .tet-overlay h2{letter-spacing:3px;font-size:27px;margin:0}#tetRoot .tet-overlay p{margin:0}
 #tetRoot .tet-controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;touch-action:manipulation}#tetRoot .tet-controls .tet-btn{min-width:48px;padding:11px}
 #tetRoot .tet-playtime{color:#a9c6f5;font-size:13px;text-align:center}#tetRoot .tet-muted{color:#8090b7}
-@media(max-width:650px){#tetRoot .tet-shell{padding:8px;gap:7px}#tetRoot .tet-content{grid-template-columns:minmax(0, min(49vw,280px)) minmax(0,140px);gap:8px}#tetRoot .tet-card{padding:7px}#tetRoot .tet-card strong{font-size:18px}#tetRoot .tet-mini{grid-template-columns:repeat(4,13px);grid-template-rows:repeat(4,13px);gap:1px}#tetRoot .tet-help{font-size:10px}#tetRoot .tet-board{gap:1px}#tetRoot .tet-controls{gap:4px}#tetRoot .tet-controls .tet-btn{min-width:40px;padding:9px}#tetRoot .tet-side{gap:5px}}
+@media(max-width:650px){#tetRoot .tet-shell{padding:8px;gap:7px}#tetRoot .tet-content{grid-template-columns:minmax(0, min(53vw,280px, calc((100dvh - 135px) / 2))) minmax(0,140px);gap:8px}#tetRoot .tet-card{padding:7px}#tetRoot .tet-card strong{font-size:18px}#tetRoot .tet-mini{grid-template-columns:repeat(4,13px);grid-template-rows:repeat(4,13px);gap:1px}#tetRoot .tet-help{font-size:10px}#tetRoot .tet-board{gap:1px}#tetRoot .tet-controls{gap:4px}#tetRoot .tet-controls .tet-btn{min-width:40px;padding:9px}#tetRoot .tet-side{gap:5px}#tetRoot .tet-controls{position:sticky;bottom:0;z-index:5;padding:6px;background:#101a31e8;border:1px solid #405583;border-radius:12px}}
 @media(max-height:690px) and (min-width:651px){#tetRoot .tet-content{grid-template-columns:minmax(0,230px) minmax(0,250px)}}
 `;document.head.appendChild(style);
 root=document.createElement('section');root.id='tetRoot';root.className='hidden';root.innerHTML=`
 <div class="tet-shell"><header class="tet-top"><div><div class="tet-kicker">DISCARD ARCADE</div><h1>TETRIS</h1></div><button id="tetExit" class="tet-btn">✕ Close Tab</button></header>
-<div class="tet-content"><div class="tet-board-frame"><div id="tetBoard" class="tet-board" aria-label="10 by 20 Tetris board"></div><div id="tetOverlay" class="tet-overlay hidden"></div></div>
+<div class="tet-content"><div class="tet-board-frame"><div id="tetBoard" class="tet-board" aria-label="10 by 20 Tetris board"></div><div id="tetFlash" class="tet-flash" aria-hidden="true"></div><div id="tetOverlay" class="tet-overlay hidden"></div></div>
 <aside class="tet-side"><div class="tet-metrics"><div class="tet-card"><small>SCORE</small><strong id="tetScore">0</strong></div><div class="tet-card"><small>BEST</small><strong id="tetBest">0</strong></div><div class="tet-card"><small>LINES</small><strong id="tetLines">0</strong></div><div class="tet-card"><small>LEVEL</small><strong id="tetLevel">1</strong></div></div><div class="tet-card"><small>NEXT</small><div id="tetNext"></div></div><div class="tet-card"><small>HOLD (C)</small><div id="tetHold"></div></div><div class="tet-actions"><button class="tet-btn" id="tetPause">Ⅱ Pause</button><button class="tet-btn" id="tetRestart">↻ Restart</button></div><div class="tet-help">← → or A/D move · ↑ or W rotate · ↓ or S soft drop<br>Space hard drop · C hold · P pause</div></aside></div>
 <div class="tet-controls"><button class="tet-btn" data-action="left">◀</button><button class="tet-btn" data-action="rotate">↻</button><button class="tet-btn" data-action="right">▶</button><button class="tet-btn" data-action="down">▼</button><button class="tet-btn primary" data-action="drop">DROP</button><button class="tet-btn" data-action="hold">HOLD</button></div><div class="tet-playtime" data-playtime="tetris">0h 0m played</div>
 </div>`;document.body.appendChild(root);
 $('Exit').onclick=close;$('Pause').onclick=togglePause;$('Restart').onclick=start;
-root.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>press(b.dataset.action));
+$('Flash').hidden = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+for (let i = 0; i < W * H; i++) {
+  const node = document.createElement('div');
+  node.className = 'tet-cell';
+  stageCells.push(node);
+}
+$('Board').append(...stageCells);
+root.querySelectorAll('[data-action]').forEach(button => {
+  const action = button.dataset.action;
+  button.onpointerdown = event => {
+    if (event.button !== 0 || !playing || paused) return;
+    event.preventDefault();
+    if (pointers.has(event.pointerId)) return;
+    button.setPointerCapture(event.pointerId);
+    if (action === 'left' || action === 'right' || action === 'down') {
+      pointers.set(event.pointerId, action);
+      if (action === 'down') press(action);
+      else syncDirection();
+    } else press(action);
+  };
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = event => {
+    if (pointers.delete(event.pointerId)) syncDirection();
+  };
+  button.onclick = event => { if (event.detail === 0) press(action); };
+});
 // Avoid a focused DROP button generating a second click from the same Space key.
 root.querySelector('[data-action="drop"]').addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();}});
 const keyActions={'ArrowLeft':'left','ArrowRight':'right','ArrowDown':'down','ArrowUp':'rotate','a':'left','d':'right','s':'down','w':'rotate',' ':'drop','c':'hold','p':'pause'};
-window.addEventListener('keydown',e=>{
-  if(root.classList.contains('hidden')||editableTarget(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;
-  const key=e.key.length===1?e.key.toLowerCase():e.key,action=keyActions[key];
-  if(!action)return;
-  e.preventDefault();
-  if(e.repeat||heldKeys.has(key)||oneShotKeys.has(key))return;
-  if(action==='drop'||action==='rotate'||action==='hold'||action==='pause')oneShotKeys.add(key);
-  if(action==='left'||action==='right'||action==='down'){
-    heldKeys.add(key);
-    if(action==='down'){soft=true;press('down');}
-    else syncHeld();
-    if(!repeatTimer)repeatTimer=setInterval(controlTick,16);
-  }else press(action);
-},{capture:true});
-window.addEventListener('keyup',e=>{
-  const key=e.key.length===1?e.key.toLowerCase():e.key;
+window.addEventListener('keydown', event => {
+  if (root.classList.contains('hidden') || editableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const action = keyActions[key];
+  if (!action) return;
+  event.preventDefault();
+  if (event.repeat || heldKeys.has(key) || oneShotKeys.has(key)) return;
+  if (action === 'left' || action === 'right' || action === 'down') {
+    if (!playing || paused) return;
+    heldKeys.set(key, action);
+    if (action === 'down') press(action);
+    else syncDirection();
+  } else {
+    oneShotKeys.add(key);
+    press(action);
+  }
+}, { capture: true });
+window.addEventListener('keyup', event => {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   oneShotKeys.delete(key);
-  if(!heldKeys.delete(key))return;
-  syncHeld();
-  // Do not clear one-shot keys while Space is still physically held.
-  // Releasing A/D/S must never re-arm a held hard-drop key.
-  if(!heldKeys.size&&repeatTimer){clearInterval(repeatTimer);repeatTimer=null;repeatAction=null;soft=false;}
+  if (heldKeys.delete(key)) syncDirection();
 });
-window.addEventListener('blur',clearControls);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&!paused){clearControls();paused=true;render();}last=performance.now();});
+window.addEventListener('blur', () => {
+  clearControls();
+  oneShotKeys.clear();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playing && !paused) {
+    clearControls();
+    oneShotKeys.clear();
+    paused = true;
+    render();
+  }
+  last = null;
+});
 try{best=Number(localStorage.getItem(key))||0;}catch{}
 }
 window.tetrisIsPlaying=()=>!!(root&&!root.classList.contains('hidden')&&playing&&!paused&&!over);

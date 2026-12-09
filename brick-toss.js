@@ -29,6 +29,7 @@
     const save = () => { try { localStorage.setItem(key, JSON.stringify(data)); } catch {} };
     let zone = 0, angle = 43, phase = "ready", phaseStart = 0, last = 0, flight, raf, trainings = 0;
     let tab = "eggs";
+    let canvasDirty = true;
     const element = (tag, className, content = "") => {
       const node = document.createElement(tag);
       node.className = className;
@@ -48,6 +49,11 @@
     meter.low = 0.55;
     meter.high = 0.90;
     meter.setAttribute("aria-label", "Timing meter. Aim for 90 percent or higher.");
+    const timingTrack = element("div", "toss-timing");
+    const sweetSpot = element("span", "toss-sweet-spot");
+    sweetSpot.setAttribute("aria-hidden", "true");
+    timingTrack.append(meter, sweetSpot);
+    const estimate = element("div", "toss-estimate");
     const controls = element("div", "toss-controls");
     const aim = element("input", "toss-angle");
     aim.type = "range";
@@ -58,6 +64,7 @@
     aim.oninput = () => {
       angle = Number(aim.value);
       angleLabel.textContent = "Angle " + angle + "°";
+      updateEstimate();
     };
     const angleLabel = element("label", "toss-angle-label", "Angle 43°");
     aim.id = "discardTossAngle";
@@ -84,12 +91,13 @@
     });
     controls.append(launch, train, angleLabel, aim);
     shop.append(tabs, shopMessage, shelf);
-    play.append(hud, canvas, meter, controls, runInfo, shop);
+    play.append(hud, canvas, timingTrack, controls, estimate, runInfo, shop);
 
     const petPower = id => pets[id][3] * (1 + Math.min(10, Math.max(0, data.owned[id] - 1)) * 0.05);
     const boost = () => data.equipped.reduce((total, id) => total + petPower(id), 0);
     const charge = time => 1 - Math.abs((Math.max(0, time - phaseStart) / 850) % 2 - 1);
     function drawHud() {
+      updateEstimate();
       hud.replaceChildren(...[
         ["Strength", data.strength], ["Wins", data.wins], ["Best distance", compact(data.best) + " m"],
         ["Pet power", "+" + Math.round(boost() * 100) + "%"]
@@ -185,6 +193,19 @@
       aim.disabled = phase !== "ready";
       if (tab === "zones") drawShop();
     }
+    function trajectory(timing) {
+      const radians = angle * Math.PI / 180;
+      const velocity = (24 + 3.25 * Math.sqrt(data.strength)) * (1 + boost()) * (0.55 + timing * 0.45);
+      const vx = Math.cos(radians) * velocity;
+      const vy = Math.sin(radians) * velocity;
+      const duration = (vy + Math.sqrt(vy * vy + 2 * 12 * 2)) / 12;
+      return { vx, vy, duration, timing };
+    }
+    function updateEstimate() {
+      const bestShot = trajectory(1);
+      estimate.textContent = "Perfect release: up to " + compact(number(bestShot.vx * bestShot.duration)) + " m";
+    }
+
     function activate(action) {
       if (phase === "ready") {
         setPhase(action);
@@ -204,12 +225,7 @@
         setPhase("ready");
         return;
       }
-      const radians = angle * Math.PI / 180;
-      const velocity = (24 + 3.25 * Math.sqrt(data.strength)) * (1 + boost()) * (0.55 + timing * 0.45);
-      const vx = Math.cos(radians) * velocity;
-      const vy = Math.sin(radians) * velocity;
-      const duration = (vy + Math.sqrt(vy * vy + 2 * 12 * 2)) / 12;
-      flight = { vx, vy, duration, timing };
+      flight = trajectory(timing);
       last = 0;
       setPhase("flight");
       runInfo.textContent = "In flight…";
@@ -219,6 +235,7 @@
       last = number(flight.vx * flight.duration);
       const reward = Math.min(100000, Math.floor(last / area.gate) * (zone + 1));
       const previousBest = data.best;
+      canvasDirty = true;
       data.best = Math.max(data.best, last);
       data.wins = number(data.wins + reward);
       data.total = number(data.total + reward);
@@ -227,6 +244,9 @@
       drawHud();
       drawShop();
       setPhase("ready");
+      if (reward && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        runInfo.animate?.([{ transform: "scale(.98)", opacity: .65 }, { transform: "scale(1)", opacity: 1 }], { duration: 240 });
+      }
       runInfo.textContent = compact(last) + " m · +" + compact(reward) + " wins · " +
         Math.round(flight.timing * 100) + "% timing" + (last > previousBest ? " · New best!" : "") +
         zones.filter(item => item.unlock > previousBest && item.unlock <= last).map(item => " · Unlocked " + item.name).join("");
@@ -239,13 +259,20 @@
       if (phase === "flight" && t >= flight.duration) land();
       if (phase === "throw" || phase === "train") meter.value = charge(time);
       else if (phase === "ready") meter.value = 0;
-      if (ctx) {
+      if (ctx && (phase === "flight" || canvasDirty)) {
+        canvasDirty = false;
         const x = phase === "flight" ? flight.vx * t : last;
         const altitude = phase === "flight" ? Math.max(0, 2 + flight.vy * t - 6 * t * t) : 0;
         const scale = clamp(560 / (area.gate * 2), 0.08, 7);
         const origin = 83 - Math.max(0, x * scale - 285);
         ctx.fillStyle = area.sky;
         ctx.fillRect(0, 0, 720, 248);
+        ctx.fillStyle = "#ffffff18";
+        ctx.fillRect(0, 0, 720, 54);
+        for (let i = 0; i < 35; i++) {
+          const offset = ((i * 139 + origin * .08) % 760 + 760) % 760;
+          ctx.fillRect(offset, (i * 23 + 41) % 132, i % 5 ? 2 : 4, i % 5 ? 2 : 4);
+        }
         ctx.fillStyle = "#ffffff26";
         for (let i = 0; i < 13; i++) {
           const offset = ((i * 117 + origin * 0.20) % 830 + 830) % 830 - 60;
@@ -274,6 +301,15 @@
         ctx.fillRect(avatarX + 12, 188, 8, 8);
         const blockX = origin + x * scale;
         const blockY = clamp(186 - altitude * scale * 0.68, 43, 186);
+        if (phase === "flight") {
+          for (let i = 6; i > 0; i--) {
+            const old = Math.max(0, t - Math.min(0.055, flight.duration / 90) * i);
+            const trailX = origin + flight.vx * old * scale;
+            const trailY = clamp(186 - (2 + flight.vy * old - 6 * old * old) * scale * .68, 43, 186);
+            ctx.fillStyle = "rgba(255,191,118," + (.36 - i * .045) + ")";
+            ctx.fillRect(trailX - 4, trailY - 4, 8, 8);
+          }
+        }
         ctx.save();
         ctx.translate(blockX, blockY);
         if (phase === "flight") ctx.rotate(t * 8);
@@ -288,6 +324,7 @@
       if (phase === "flight" || phase === "train" || phase === "throw") raf = requestAnimationFrame(paint);
     }
     const redraw = () => {
+      canvasDirty = true;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(paint);
     };

@@ -280,13 +280,15 @@
     let turn = 1;
     let result = "";
     let winning = [];
+    let lastDrop = -1;
 
     function drop(col) {
       if (result || !Number.isInteger(col) || col < 0 || col >= 7) return false;
       let row = 5;
       while (row >= 0 && slots[row * 7 + col]) row--;
       if (row < 0) return false;
-      slots[row * 7 + col] = turn;
+      lastDrop = row * 7 + col;
+      slots[lastDrop] = turn;
       for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
         const line = [row * 7 + col];
         for (const direction of [-1, 1]) {
@@ -315,16 +317,37 @@
     function draw(focusColumn) {
       status.textContent = result || turnLabel(player[turn], turn - 1);
       const board = grid(7, "arcade-four", "Connect 4 board");
+      board.dataset.turn = player[turn].toLowerCase();
+      const columns = [];
       for (let col = 0; col < 7; col++) {
         const node = cell(board, "Drop in column " + (col + 1), () => { if (canAct()) submit(col); }, "arcade-column", "↓");
         node.disabled = Boolean(result || slots[col] || !canAct());
+        columns[col] = [node];
       }
       slots.forEach((value, index) => {
-        const node = cell(board, player[value] || "Empty", () => { if (canAct()) submit(index % 7); },
-          "arcade-slot player-" + value + (winning.includes(index) ? " arcade-win" : ""));
+        const col = index % 7;
+        const row = Math.floor(index / 7);
+        const node = cell(board, "Column " + (col + 1) + ", row " + (row + 1) + ": " + (player[value] || "empty"),
+          () => { if (canAct()) submit(col); },
+          "arcade-slot player-" + value + (winning.includes(index) ? " arcade-win" : "") +
+            (index === lastDrop ? " arcade-drop-new" : ""));
         node.tabIndex = -1;
+        node.style.setProperty("--drop-rise", "-" + ((row + 1) * 86) + "%");
+        columns[col].push(node);
       });
-      if (focusColumn !== undefined) board.children[focusColumn].focus();
+      columns.forEach(nodes => {
+        if (nodes[0].disabled) return;
+        let hovered = false;
+        let focused = false;
+        const preview = () => nodes.forEach(node => node.classList.toggle("arcade-column-preview", hovered || focused));
+        for (const node of nodes) {
+          node.onpointerenter = () => { hovered = true; preview(); };
+          node.onpointerleave = () => { hovered = false; preview(); };
+        }
+        nodes[0].onfocus = () => { focused = true; preview(); };
+        nodes[0].onblur = () => { focused = false; preview(); };
+      });
+      if (focusColumn !== undefined && canAct()) board.children[focusColumn].focus();
     }
     draw();
   }
@@ -337,6 +360,7 @@
     const side = color => color === "w" ? "White" : "Black";
     let selected = null;
     let promotion = null;
+    let lastMove = null;
 
     function move(option) {
       if (!option || typeof option.from !== "string" || typeof option.to !== "string" ||
@@ -344,7 +368,9 @@
           game.game_over()) return false;
       const choice = game.moves({ square: option.from, verbose: true })
         .find(item => item.to === option.to && item.promotion === option.promotion);
-      if (!choice || !game.move(choice)) return false;
+      if (!choice) return false;
+      lastMove = game.move(choice);
+      if (!lastMove) return false;
       selected = promotion = null;
       actions.replaceChildren();
       draw(choice.to);
@@ -363,11 +389,14 @@
         : game.in_draw() ? "Draw."
         : promotion ? moving + ": choose a promotion."
         : turnLabel(moving, ruleset.turn()) + (game.in_check() ? " · Check" : "");
-      const board = grid(8, "arcade-chess", "Chessboard, white at the bottom");
+      const flipped = match?.role === 1;
+      const board = grid(8, "arcade-chess", "Chessboard, " + (flipped ? "black" : "white") + " at the bottom");
       const legal = selected ? game.moves({ square: selected, verbose: true }) : [];
       const position = game.board();
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
+      for (let displayRow = 0; displayRow < 8; displayRow++) {
+        for (let displayCol = 0; displayCol < 8; displayCol++) {
+          const r = flipped ? 7 - displayRow : displayRow;
+          const c = flipped ? 7 - displayCol : displayCol;
           const square = "abcdefgh"[c] + (8 - r);
           const piece = position[r][c];
           const options = legal.filter(item => item.to === square);
@@ -386,9 +415,14 @@
               draw(square);
             }
           }, ((r + c) % 2 ? "arcade-dark " : "arcade-light ") +
-            (options.length ? "arcade-target " : "") + (piece?.color === "w" ? "arcade-white" : "arcade-black"),
+            (options.length ? "arcade-target " : "") +
+            (lastMove?.from === square || lastMove?.to === square ? "arcade-last-move " : "") +
+            (piece?.type === "k" && piece.color === game.turn() && game.in_check() ? "arcade-in-check " : "") +
+            (piece?.color === "w" ? "arcade-white" : "arcade-black"),
           piece ? pieces[piece.type] : "", selected === square);
-          if (square === focusSquare) node.focus();
+          if (displayCol === 0) node.dataset.rank = square[1];
+          if (displayRow === 7) node.dataset.file = square[0];
+          if (square === focusSquare && canAct()) node.focus();
         }
       }
     }
@@ -406,6 +440,7 @@
     let selected = -1;
     let forced = -1;
     let quietMoves = 0;
+    let lastJump = null;
     const previous = new Map();
     const team = value => value > 0 ? "Red" : "Black";
 
@@ -471,6 +506,7 @@
         const key = turn + ":" + position.join(",");
         previous.set(key, (previous.get(key) || 0) + 1);
       }
+      lastJump = option;
       draw(option.to);
       return true;
     }
@@ -483,8 +519,11 @@
       const over = !moves.length || isDraw();
       status.textContent = !moves.length ? team(-turn) + " wins!"
         : over ? "Draw." : turnLabel(team(turn), ruleset.turn()) + (moves[0].jumped >= 0 ? " · Jump required" : "");
-      const board = grid(8, "arcade-checkers", "Checkers board");
-      position.forEach((piece, i) => {
+      const flipped = match?.role === 1;
+      const board = grid(8, "arcade-checkers", "Checkers board, " + (flipped ? "black" : "red") + " at the bottom");
+      for (let display = 0; display < position.length; display++) {
+        const i = flipped ? 63 - display : display;
+        const piece = position[i];
         const dark = ((i >> 3) + i % 8) % 2;
         const option = moves.find(move => move.from === selected && move.to === i);
         const node = cell(board,
@@ -496,7 +535,9 @@
               selected = i !== selected && moves.some(move => move.from === i) ? i : -1;
               draw(i);
             }
-          }, (dark ? "arcade-dark" : "arcade-light") + (option ? " arcade-target" : ""), "", selected === i);
+          }, (dark ? "arcade-dark" : "arcade-light") + (option ? " arcade-target" : "") +
+            (lastJump?.from === i || lastJump?.to === i ? " arcade-last-move" : "") +
+            (!over && canAct() && moves.some(move => move.from === i) ? " arcade-movable" : ""), "", selected === i);
         if (piece) {
           const disc = document.createElement("span");
           disc.className = piece > 0 ? "arcade-red-disc" : "arcade-black-disc";
@@ -505,8 +546,8 @@
           node.append(disc);
         }
         if (!dark) node.disabled = true;
-        if (i === focusIndex) node.focus();
-      });
+        if (i === focusIndex && canAct()) node.focus();
+      }
     }
     draw();
   }
@@ -568,13 +609,28 @@
     const previous = button("Previous level", () => changeLevel(-1));
     previous.disabled = catLevel === 1;
     const next = button("Next level", () => changeLevel(1));
-    actions.append(previous, next);
+    const markNeighbors = button("Mark ruled-out squares", () => {
+      if (finished()) return;
+      const confirmed = cats.filter(index => tiles[index] === 2);
+      for (let index = 0; index < tiles.length; index++) {
+        const row = Math.floor(index / size), col = index % size;
+        if (confirmed.some(cat => {
+          const dy = Math.abs(row - Math.floor(cat / size)), dx = Math.abs(col - cat % size);
+          return !dy || !dx || (dy <= 1 && dx <= 1) || regions[cat] === regions[index];
+        })) mark(index);
+      }
+      lastTap = null;
+    });
+    markNeighbors.disabled = true;
+    actions.append(previous, markNeighbors, next);
     const squares = tiles.map((_, index) => {
       const square = cell(board, "", event => {
         // Physical mouse/touch input is handled by the board. Keyboard activation uses the same tap rules.
         if (event.detail === 0) tap(index);
       }, "region-" + regions[index]);
       square.dataset.catTile = String(index);
+      if (index % size && regions[index - 1] !== regions[index]) square.classList.add("cat-edge-left");
+      if (index >= size && regions[index - size] !== regions[index]) square.classList.add("cat-edge-top");
       return square;
     });
 
@@ -583,6 +639,7 @@
         !lives ? "Out of lives. Restart this level to try again." :
         message === "No cat there" ? "No cat there · " + lives + (lives === 1 ? " life left" : " lives left") : message;
       next.disabled = catLevel >= unlockedCatLevel;
+      markNeighbors.disabled = !found || finished();
       hearts.textContent = "♥".repeat(lives) + "♡".repeat(3 - lives);
       hearts.setAttribute("aria-label", lives + " lives");
       remaining.textContent = found + " / " + size + " cats";

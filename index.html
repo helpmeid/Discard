@@ -1222,6 +1222,46 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   #discardArcade .toss-card { padding:10px;border:1px solid #52668a;border-radius:8px;background:#25385d; }
   #discardArcade .toss-card p { margin:.35rem 0;color:#d9e4fa;font-size:.85rem; }
   #discardArcade .toss-collection { margin:0;grid-column:1/-1; }
+  #discardArcade:is([data-game="chess"],[data-game="checkers"],[data-game="four"],[data-game="toss"]) { border-radius:22px;box-shadow:0 20px 75px #03091db3; }
+  #discardArcade[data-game="chess"] { background:radial-gradient(ellipse at top,#2a4846,#10252a 78%);border-color:#527972; }
+  #discardArcade[data-game="checkers"] { background:radial-gradient(ellipse at top,#593544,#231e32 76%);border-color:#875969; }
+  #discardArcade[data-game="four"] { background:radial-gradient(ellipse at top,#314b8b,#141d40 75%);border-color:#6480c8; }
+  #discardArcade[data-game="toss"] { background:radial-gradient(ellipse at top,#403979,#172241 76%);border-color:#7666b1; }
+  #discardArcade .arcade-chess,#discardArcade .arcade-checkers { width:min(100%,420px);border:5px solid #ffffff29;box-shadow:0 8px 22px #08111c77;border-radius:13px;box-sizing:border-box; }
+  #discardArcade .arcade-chess .arcade-light { background:#e8ddbd; }
+  #discardArcade .arcade-chess .arcade-dark { background:#729484; }
+  #discardArcade .arcade-chess :is([data-rank],[data-file]) { isolation:isolate; }
+  #discardArcade .arcade-chess [data-rank]::before,#discardArcade .arcade-chess [data-file]::before { position:absolute;inset:1px auto auto 2px;content:attr(data-rank);color:#142b26;font:800 clamp(7px,2.5vw,10px)/1 system-ui;text-shadow:none;pointer-events:none; }
+  #discardArcade .arcade-chess [data-file]::before { inset:auto 2px 1px auto;content:attr(data-file); }
+  #discardArcade .arcade-chess [data-rank][data-file]::before { inset:1px auto auto 2px;content:attr(data-rank); }
+  #discardArcade .arcade-chess [data-rank][data-file]::after { position:absolute;inset:auto 2px 1px auto;content:attr(data-file);color:#142b26;font:800 9px/1 system-ui;text-shadow:none;pointer-events:none; }
+  #discardArcade .arcade-checkers .arcade-light { background:#eed4b2; }
+  #discardArcade .arcade-checkers .arcade-dark { background:#795060; }
+  #discardArcade .arcade-last-move { background-image:linear-gradient(#e9b96060,#e9b96060); }
+  #discardArcade .arcade-in-check { background-image:radial-gradient(circle,#f26563 10%,#d9595870 47%,transparent 80%); }
+  #discardArcade .arcade-movable span { border-color:#ffd684; }
+  #discardArcade .arcade-red-disc { background:radial-gradient(circle at 36% 28%,#f399a4,#b02a47 68%); }
+  #discardArcade .arcade-black-disc { background:radial-gradient(circle at 36% 28%,#648095,#171f34 72%); }
+  #discardArcade .arcade-four { border:2px solid #7796ed;background:linear-gradient(155deg,#547cde,#294ca5);gap:clamp(3px,1vw,7px);padding:8px;box-shadow:0 7px 0 #1d387d,0 14px 30px #0c173ba0;margin-bottom:7px; }
+  #discardArcade .arcade-four .arcade-slot { overflow:visible; }
+  #discardArcade .arcade-four .arcade-slot.player-1 { background:radial-gradient(circle at 36% 29%,#ff9a9a,#f04b66 65%,#a92949); }
+  #discardArcade .arcade-four .arcade-slot.player-2 { background:radial-gradient(circle at 36% 29%,#fff7b0,#fbd04d 65%,#b88326); }
+  #discardArcade .arcade-four .arcade-column-preview.player-0 { background:#243e79;box-shadow:inset 0 0 0 2px #d8e4ff8a; }
+  #discardArcade .arcade-four[data-turn="red"] .arcade-column-preview.arcade-column { color:#ffa6b1; }
+  #discardArcade .arcade-four[data-turn="yellow"] .arcade-column-preview.arcade-column { color:#ffe798; }
+  #discardArcade .arcade-drop-new { animation:discard-disc-drop .24s cubic-bezier(.25,.76,.42,1.11);z-index:1; }
+  @keyframes discard-disc-drop { from { transform:translateY(var(--drop-rise));opacity:.4; } to { transform:translateY(0);opacity:1; } }
+  #discardArcade .arcade-cats .cat-edge-left { border-inline-start:2px solid #49304b65; }
+  #discardArcade .arcade-cats .cat-edge-top { border-block-start:2px solid #49304b65; }
+  #discardArcade .toss-canvas { border:1px solid #776cac;box-shadow:0 8px 22px #1216337c; }
+  #discardArcade .toss-timing { position:relative;margin:10px 0; }
+  #discardArcade .toss-timing .toss-meter { margin:0; }
+  #discardArcade .toss-sweet-spot { pointer-events:none;position:absolute;inset:2px 2px 2px 90%;border:1px solid #ffe1a3;border-radius:999px;background:#ffc96b26; }
+  #discardArcade .toss-estimate { color:#c7cff3;font-size:.82rem;margin-top:6px; }
+  #discardArcade .toss-card { background:linear-gradient(145deg,#304473,#242e52); }
+  #discardArcade .toss-card button:enabled:hover,#discardArcade .arcade-button:enabled:hover { filter:brightness(1.13); }
+  @media(prefers-reduced-motion:reduce) { #discardArcade .arcade-drop-new { animation:none; } }
+
   @media (max-width:450px) {
     #discardArcade .toss-hud { grid-template-columns:repeat(2,minmax(0,1fr));gap:5px; }
     #discardArcade .toss-stat { padding:5px 8px; }
@@ -1476,13 +1516,13 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.6.8"></script>
+  <script src="app.js?v=6.6.9"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
-  <script src="brick-toss.js?v=1"></script>
+  <script src="brick-toss.js?v=2"></script>
   <script src="cat-courtyards-puzzles.js?v=1"></script>
-  <script src="discard-arcade.js?v=4"></script>
+  <script src="discard-arcade.js?v=5"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1502,7 +1542,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="free-draw.js?v=4.8.37"></script>
   <script src="meme-tower-defense.js?v=4.8.43"></script>
   <script src="block-blast.js?v=6.3.10"></script>
-  <script src="tetris.js?v=5.4.7"></script>
+  <script src="tetris.js?v=5.4.8"></script>
   <script src="game-time.js?v=3"></script>
   <section id="apexRoot" class="hidden" style="position:fixed;inset:0;z-index:1100;background:#10151c;display:flex;flex-direction:column;overflow:hidden" aria-label="Apex Collision"><button type="button" id="apexExit" style="align-self:flex-end;background:#1d2935;color:white;padding:6px 12px;border:0;cursor:pointer">Return to Discard</button><iframe id="apexFrame" title="Apex Collision racing game" style="flex:1;min-height:0;width:100%;border:0" allow="fullscreen"></iframe></section>
   <style>#apexRoot.hidden,#apexRoot.db-away{display:none!important}</style>
