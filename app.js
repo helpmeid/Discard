@@ -1148,7 +1148,7 @@ function accountUser() {
 const conns = new Map();
 const lastAttempt = new Map();
 const requestLastSend = new Map();
-const REQUEST_RETRY_MS = 12000;
+const REQUEST_RETRY_MS = 3000;
 function requestStatus(request) { return request.delivered ? "Delivered · waiting for acceptance" : "Pending delivery · waiting for a connection"; }
 function deliverFriendRequest(id, force = false) {
   const request = state?.requests.find(item => item.id === id && item.direction === "outgoing");
@@ -1619,7 +1619,7 @@ function handleData(from, data) {
     case "friend-request":
       if (!profile) return;
       // Acknowledge receipt even if this request is already in the inbox.
-      sendTo(from, { t: "friend-request-received" });
+      if (state.friends[from] || state.requests.some(r => r.id === from) || state.requests.length < 50) sendTo(from, { t: "friend-request-received" });
       if (isOfficialSelf() && !state.friends[from] && Object.keys(state.friends).length < 5000) {
         addFriend(from, profile);
         sendTo(from, { t: "friend-accept", profile: myProfile() });
@@ -1634,6 +1634,7 @@ function handleData(from, data) {
         state.requests.push({ id: from, direction: "incoming", user: profile });
         state.people[from] = profile;
         touchMeta();
+        notify();
       }
       break;
     case "friend-request-received": {
@@ -1971,9 +1972,14 @@ window.setInterval(() => {
   if (!state) return;
   conns.forEach((entry, id) => sendTo(id, { t: "ping" }));
   connectAll();
-  state.requests.filter(r => r.direction === "outgoing" && !r.delivered).forEach(r => deliverFriendRequest(r.id));
+
   enforceStorageLimit();
 }, 10000);
+
+window.setInterval(() => {
+  if (!state || !ownsAccountSession()) return;
+  state.requests.filter(r => r.direction === "outgoing" && !r.delivered).forEach(r => deliverFriendRequest(r.id));
+}, 1500);
 
 // ---------- local stand-in for the old server API ----------
 function fail(message) {
