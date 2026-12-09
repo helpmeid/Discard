@@ -12,7 +12,12 @@
     ["racing","Apex Collision","🏎️","hubPlayRacing","apexRoot"],
     ["rumble","Rumble Rooftops","🥊","hubPlayRumble","rumbleRoot"],
     ["blockmystery","Block Mystery","🔍","hubPlayBlockMystery","blockMysteryRoot"],
-    ["deadzone","Dead Zone","🧟","hubPlayDeadZone","deadZoneRoot"]
+    ["deadzone","Dead Zone","🧟","hubPlayDeadZone","deadZoneRoot"],
+    ["arcade-chess","Chess","♞","arcade-launch-chess","discard-arcade-chess"],
+    ["arcade-checkers","Checkers","⛀","arcade-launch-checkers","discard-arcade-checkers"],
+    ["arcade-four","Connect 4","🔴","arcade-launch-four","discard-arcade-four"],
+    ["arcade-cat","Cat Courtyards","🐈","arcade-launch-cat","discard-arcade-cat"],
+    ["arcade-toss","Brick Toss","🧱","arcade-launch-toss","discard-arcade-toss"]
   ];
   const byId = Object.fromEntries(games.map(g => [g[0],g]));
   const tabs = ["discard"];
@@ -399,6 +404,7 @@
       const icon=document.createElement("span");icon.className="db-tab-icon";
       if(data)icon.textContent=data[2];else{const favicon=document.createElement("img");favicon.src="discard-icon.png";favicon.alt="";icon.append(favicon);}
       const name=document.createElement("span");name.className="db-title";name.textContent=data?data[1]:"Discard";
+      if (data) select.setAttribute("aria-controls",data[4]);
       select.append(icon,name);tab.append(select);
       if(id==="discard"){
         const badge=document.createElement("span");badge.className="db-unread";
@@ -477,7 +483,7 @@
     // Releasing an existing in-app game uses its own Leave/Back action where available.
     // The root is kept mounted until the game handles its own cleanup, so save/session
     // behavior is not silently reset by destroying its DOM.
-    {root(id)?.classList.add("db-away");if(id==="blockmystery")window.closeBlockMystery?.(false);if(id==="shifting")window.closeShifting?.();if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();}
+    {root(id)?.classList.add("db-away");if(id==="blockmystery")window.closeBlockMystery?.(false);if(id==="shifting")window.closeShifting?.();if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();if(id.startsWith("arcade-"))window.closeDiscardArcadeTab?.(id);}
     saveWorkspace();
     document.getElementById("gamesHub")?.classList.add("hidden");
     if(active===id){
@@ -487,6 +493,7 @@
     else render();
   }
   for(const game of games) {
+    if(game[0].startsWith("arcade-"))continue;
     document.getElementById(game[3])?.addEventListener("click",()=>{
       // Existing hub handlers perform initialization first. Register the tab afterward.
       setTimeout(()=>{if(visible(root(game[0])))openGame(game[0]);},50);
@@ -497,7 +504,7 @@
     if (!btn) return;
     const found = games.find(game => root(game[0])?.contains(btn));
     const id = found?.[0];
-    if (!id || !tabs.includes(id)) return;
+    if (!id || !tabs.includes(id) || id.startsWith("arcade-")) return;
     const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
     if (!/back to games|close tab|return to discard/i.test(label) && !["mtdExit","mtdLeave","tetExit","bbBackGames","bbExit"].includes(btn.id)) return;
     queueMicrotask(() => {

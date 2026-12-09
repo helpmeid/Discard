@@ -93,6 +93,12 @@ function render() {
 function tick(now) {
   frame = null;
   if (!root || root.classList.contains('hidden')) return;
+  if (root.classList.contains('db-away') && playing && !paused) {
+    clearControls();
+    paused = true;
+    last = null;
+    dirty = true;
+  }
   if (playing && !paused && !document.hidden) {
     const dt = last === null ? 0 : Math.min(64, Math.max(0, now - last));
     last = now;
@@ -346,7 +352,7 @@ root.querySelectorAll('[data-action]').forEach(button => {
 root.querySelector('[data-action="drop"]').addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();}});
 const keyActions={'ArrowLeft':'left','ArrowRight':'right','ArrowDown':'down','ArrowUp':'rotate','a':'left','d':'right','s':'down','w':'rotate',' ':'drop','c':'hold','p':'pause'};
 window.addEventListener('keydown', event => {
-  if (root.classList.contains('hidden') || editableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+  if ((root.classList.contains('hidden') || root.classList.contains('db-away')) || editableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const action = keyActions[key];
   if (!action) return;
