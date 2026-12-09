@@ -1,16 +1,22 @@
 (()=>{
 'use strict';
 const SHAPES=[[[0,0]],[[0,0],[1,0]],[[0,0],[0,1]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0],[3,0]],[[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[2,0],[3,0],[4,0]],[[0,0],[0,1],[0,2],[0,3],[0,4]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],[[0,0],[1,0],[2,0],[0,1]],[[0,0],[1,0],[2,0],[2,1]],[[0,0],[0,1],[1,1],[2,1]],[[2,0],[0,1],[1,1],[2,1]],[[0,0],[1,0],[0,1]],[[0,0],[1,0],[1,1]],[[0,0],[0,1],[1,1]],[[1,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[1,1]],[[1,0],[0,1],[1,1],[2,1]],[[0,0],[1,0],[1,1],[2,1]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]]];
+const LEGACY_RULES = 1;
+const SCORING_RULES = 2;
+let matchRules = SCORING_RULES;
+let guestEpoch = 0, lastGuestRequest = 0, rejectedGuestRequest = 0;
+const guestPending = new Map();
 const COLORS=['#37c4fb','#9878ff','#ffd05b','#ff6b99','#52e6bd','#699bff'];
 const $=id=>document.getElementById('bb'+id), net=()=>window.bbNetwork||{};
 const localHand=()=>mode==='solo'||host?0:1;
 const chosen=()=>hands[localHand()];
+const pieceKey=piece=>piece?piece.color+':'+piece.cells.map(([x,y])=>x+','+y).join(';'):'';
 let invitePicker=false,dragPointerType='mouse',misses=0,scoreFrame=0;
 let reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
 try{const p=JSON.parse(localStorage.getItem('discard-bb-settings'));if(p){reduced=!!p.reduced;}}catch{}
 function settings(){try{localStorage.setItem('discard-bb-settings',JSON.stringify({reduced}))}catch{}root?.classList.toggle('bb-reduced',reduced);}
 function comboStep(lines){if(lines){combo=Math.min(8,combo+1);misses=0;}else if(combo&&++misses>=3){combo=0;misses=0;}return combo;}
-function countScore(){cancelAnimationFrame(scoreFrame);const el=$('Score');if(!el)return;const from=Number(el.textContent.replace(/[^0-9]/g,''))||0,to=score,start=performance.now();el.dataset.value=to;const frame=now=>{if(!el.isConnected)return;const t=reduced?1:Math.min(1,(now-start)/450);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-t,3))).toLocaleString();if(t<1)scoreFrame=requestAnimationFrame(frame)};scoreFrame=requestAnimationFrame(frame);}
+function countScore(){const el=$('Score');if(!el||el.dataset.value===String(score))return;cancelAnimationFrame(scoreFrame);const from=Number(el.textContent.replace(/[^0-9]/g,''))||0,to=score,start=performance.now();el.dataset.value=String(to);const frame=now=>{if(!el.isConnected)return;const t=reduced?1:Math.min(1,(now-start)/450);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-t,3))).toLocaleString();if(t<1)scoreFrame=requestAnimationFrame(frame)};scoreFrame=requestAnimationFrame(frame);}
 let root,screen='menu',mode='solo',size=8,board=[],hands=[[],[]],score=0,best=0,combo=0,selected=-1,room='',host=false,peer='',session='',deadline=0,tick=null,playing=false,waiting=false,over=false,otherScore=0,otherBoard=[],seq=0,lastSeq=-1,guestSeq=0,drag=null,returnTimer=null,chatOpen=false,chatLines=[],statusText='',resultsShown=false;
 const make=()=>({cells:(Math.random()<.12?SHAPES[0]:SHAPES[1+(Math.random()*(SHAPES.length-1)|0)]).map(x=>x.slice()),color:COLORS[Math.random()*COLORS.length|0]});
 const deal=()=>[make(),make(),make()];
@@ -47,7 +53,7 @@ function beginSolo(fromSave=false){
 }
 function showSoloChoice(){screen=readSoloSave()?'solo-choice':'game';if(screen==='solo-choice')render();else beginSolo(false)}
 let localDone=false, rivalDone=false;
-function stateReset(){localDone=false;rivalDone=false;stopTimers();board=Array(size*size).fill('');hands=[deal(),deal()];score=0;combo=0;misses=0;selected=-1;over=false;playing=mode==='solo';otherScore=0;otherBoard=[];lastSeq=-1;seq=0;resultsShown=false;statusText='';}
+function stateReset(){matchRules=SCORING_RULES;guestEpoch=lastGuestRequest=rejectedGuestRequest=guestSeq=0;guestPending.clear();localDone=false;rivalDone=false;stopTimers();board=Array(size*size).fill('');hands=[deal(),deal()];score=0;combo=0;misses=0;selected=-1;over=false;playing=mode==='solo';otherScore=0;otherBoard=[];lastSeq=-1;seq=0;resultsShown=false;statusText='';}
 function placeOK(piece,x,y,grid=board,n=size){return !!piece&&piece.cells.every(([dx,dy])=>x+dx>=0&&x+dx<n&&y+dy>=0&&y+dy<n&&!grid[(y+dy)*n+x+dx]);}
 function possible(grid,hand,n){return hand.some(p=>p&&Array.from({length:n*n},(_,i)=>placeOK(p,i%n,Math.floor(i/n),grid,n)).some(Boolean));}
 function persistBest(){if(mode!=='solo')return;if(score>best){best=score;try{localStorage.setItem('discard-block-puzzle-best',String(best))}catch{}}}
@@ -77,10 +83,21 @@ function celebrate(r){
  burst(r.cleared,r.earned);if(reduced)return;
  r.cleared.forEach(i=>{const p=document.createElement('span'),cell=$('Board')?.children[i];if(!cell)return;const a=cell.getBoundingClientRect(),b=el.getBoundingClientRect();p.className='bb-clear-tile'+(r.intersections.includes(i)?' bb-intersection':'');p.style.cssText='left:'+(a.left-b.left)+'px;top:'+(a.top-b.top)+'px;width:'+a.width+'px;height:'+a.height+'px';el.appendChild(p);setTimeout(()=>p.remove(),700)});
 }
+function scorePlacement(blocks, result, streak, rules = SCORING_RULES) {
+ const cleared = result.cleared.length;
+ const linePower = result.lines * result.lines;
+ if(rules===LEGACY_RULES) return cleared*10+10*linePower*streak+(result.perfect?300:0);
+ const lineValue = 28*cleared+180*linePower;
+ const streakValue = Math.round(lineValue*streak*.85);
+ return blocks*20+lineValue+streakValue+(result.perfect?4500+350*streak:0);
+}
 function applyPiece(which,index,x,y){const hand=hands[which],piece=hand[index];if(!playing||over||!placeOK(piece,x,y))return false;let r=tally(piece,x,y,board,size);
- comboStep(r.lines);r.earned=r.cleared.length*10+10*r.lines*r.lines*combo+(r.perfect?300:0);score+=r.earned;
+ comboStep(r.lines);r.earned=scorePlacement(piece.cells.length,r,combo,matchRules);score+=r.earned;
 
- hand[index]=null;if(hand.every(p=>!p))hands[which]=deal();if(which===localHand())selected=-1;persistBest();if(mode==='solo')saveSolo();if(mode==='solo'&&!possible(board,hands[0],size))lose();if(mode==='duo'&&!possible(board,hands[0],size)&&!possible(board,hands[1],size))lose();if(mode==='versus'&&!possible(board,hands[which],size))lose();renderGame();if(r.lines)celebrate(r);return true;}
+ hand[index]=null;if(hand.every(p=>!p)){
+  hands[which]=deal();
+  if(mode==='duo'&&which===1)guestEpoch++;
+ }if(which===localHand())selected=-1;persistBest();if(mode==='solo')saveSolo();if(mode==='solo'&&!possible(board,hands[0],size))lose();if(mode==='duo'&&!possible(board,hands[0],size)&&!possible(board,hands[1],size))lose();if(mode==='versus'&&!possible(board,hands[which],size))lose();const partnerMove=mode==='duo'&&which!==localHand();renderGame(false,partnerMove);if(r.lines&&!(partnerMove&&drag))celebrate(r);return true;}
 function lose(){
  if(over)return;
  if(mode==='versus'){
@@ -106,15 +123,52 @@ function openMenu(){if(mode==='solo'&&playing&&!over)saveSolo();stopTimers();rem
 function selectMode(m){mode=m;size=8;screen='hostjoin';render();}
 function newSolo(){showSoloChoice();}
 function createRoom(){host=true;peer='';waiting=true;room=Array.from({length:5},()=>String.fromCharCode(65+(Math.random()*26|0))).join('');session=room+'-'+Date.now();stateReset();playing=false;screen='lobby';render();}
-function joinRoom(){let code=$('CodeInput')?.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5)||'';if(code.length!==5){$('JoinStatus').textContent='Enter the 5-letter room code.';return;}if(!(net().friends||[]).length){$('JoinStatus').textContent='You must have the host added as a Discard friend.';return;}host=false;peer='';room=code;session='';waiting=true;stateReset();playing=false;screen='lobby';render();(net().friends||[]).forEach(id=>net().send?.(id,{t:'bb-join',room,mode}));}
-function sync(){if(mode!=='duo'||!host||!peer)return;send(peer,{t:'bb-sync',seq:++seq,board,score,combo,misses,hands,playing,deadline});}
+function joinRoom(){let code=$('CodeInput')?.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5)||'';if(code.length!==5){$('JoinStatus').textContent='Enter the 5-letter room code.';return;}if(!(net().friends||[]).length){$('JoinStatus').textContent='You must have the host added as a Discard friend.';return;}host=false;peer='';room=code;session='';waiting=true;stateReset();playing=false;screen='lobby';render();(net().friends||[]).forEach(id=>net().send?.(id,{t:'bb-join',room,mode,rules:SCORING_RULES}));}
+function sync(){if(mode!=='duo'||!host||!peer)return;send(peer,{t:'bb-sync',seq:++seq,board,score,combo,misses,hands,playing,deadline,guestEpoch,guestAck:lastGuestRequest,guestRejected:rejectedGuestRequest});}
 function handle(from,d){if(!d||typeof d.t!=='string'||!d.t.startsWith('bb-')||!from||from===net().id)return;
-if(d.t==='bb-join'){if(host&&waiting&&!peer&&d.room===room&&d.mode===mode){peer=from;waiting=false;send(from,{t:'bb-accept',mode});send(from,{t:'bb-start',mode,hands,board});startClock();if(mode==='duo')sync();}return;}
-if(d.t==='bb-accept'){if(!host&&waiting&&d.room===room){peer=from;session=d.session;mode=d.mode==='duo'?'duo':'versus';size=8;render();}return;}
+if(d.t==='bb-join'){if(host&&waiting&&!peer&&d.room===room&&d.mode===mode){peer=from;waiting=false;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;send(from,{t:'bb-accept',mode,rules:matchRules});send(from,{t:'bb-start',mode,hands,board});startClock();if(mode==='duo')sync();}return;}
+if(d.t==='bb-accept'){if(!host&&waiting&&d.room===room){peer=from;session=d.session;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;mode=d.mode==='duo'?'duo':'versus';size=8;render();}return;}
 if(!peer||from!==peer||d.room!==room||d.session!==session)return;
 if(d.t==='bb-start'&&!host&&waiting){mode=d.mode==='duo'?'duo':'versus';size=8;if(Array.isArray(d.board)&&d.board.length===size*size)board=d.board.slice();if(Array.isArray(d.hands)&&d.hands.length===2)hands=d.hands;startClock();return;}
-if(d.t==='bb-place'&&host&&mode==='duo'&&playing){const i=Number(d.i),x=Number(d.x),y=Number(d.y),request=Number(d.request)||0;if(!Number.isInteger(i)||i<0||i>2||!Number.isInteger(x)||!Number.isInteger(y)||!placeOK(hands[1][i],x,y)){sync();return;}applyPiece(1,i,x,y);send(from,{t:'bb-ack',request});sync();return;}
-if(d.t==='bb-sync'&&!host&&mode==='duo'&&Number(d.seq)>lastSeq&&Array.isArray(d.board)&&d.board.length===64&&Array.isArray(d.hands)&&d.hands.length===2){lastSeq=Number(d.seq);board=d.board.map(c=>COLORS.includes(c)?c:'');hands=d.hands;score=Number(d.score)||0;combo=Math.min(8,Number(d.combo)||0);misses=Math.min(2,Number(d.misses)||0);renderGame();return;}
+if(d.t==='bb-place'&&host&&mode==='duo'&&playing){
+ const {i,x,y,request}=d;
+ if(matchRules===SCORING_RULES){
+  if(!Number.isSafeInteger(request)||request<=lastGuestRequest)return;
+  lastGuestRequest=request;
+  if(d.epoch!==guestEpoch){
+   rejectedGuestRequest=request;
+   sync();
+   return;
+  }
+ }
+ const valid=Number.isInteger(i)&&i>=0&&i<3&&Number.isInteger(x)&&Number.isInteger(y)&&
+  placeOK(hands[1][i],x,y);
+ if(!valid){rejectedGuestRequest=request;sync();return;}
+ applyPiece(1,i,x,y);
+ if(matchRules===LEGACY_RULES)send(from,{t:'bb-ack',request});
+ sync();
+ return;
+}
+if(d.t==='bb-sync'&&!host&&mode==='duo'&&Number(d.seq)>lastSeq&&Array.isArray(d.board)&&d.board.length===64&&Array.isArray(d.hands)&&d.hands.length===2){
+ lastSeq=Number(d.seq);
+ board=d.board.map(c=>COLORS.includes(c)?c:'');
+ hands=d.hands;
+ score=Number(d.score)||0;
+ combo=Math.min(8,Number(d.combo)||0);
+ misses=Math.min(2,Number(d.misses)||0);
+ let showConflict=false;
+ if(matchRules===SCORING_RULES&&Number.isSafeInteger(d.guestAck)&&Number.isSafeInteger(d.guestEpoch)){
+  guestEpoch=d.guestEpoch;
+  for(const [slot,request] of guestPending){
+   if(request>d.guestAck)continue;
+   guestPending.delete(slot);
+   if(request===d.guestRejected)showConflict=true;
+  }
+ }
+ renderGame(false,true);
+ if(showConflict&&!drag)flash('The board changed before that move landed. Try again.');
+ return;
+}
 if(mode==='versus'&&(d.t==='bb-state'||d.t==='bb-end')){
  if(screen!=='game'||over||rivalDone)return;
  const revision=Number(d.seq);
@@ -141,7 +195,35 @@ if(d.t==='bb-end'&&mode==='duo'&&!over){playing=false;over=true;stopTimers();sho
 }
 function sendRivalState(type){send(peer,{t:type,score,board,seq:++seq});}
 window.bbHandle=handle;
-function tryPlace(i,x,y){if(!playing||over||!Number.isInteger(i)||!Number.isInteger(x)||!Number.isInteger(y))return;if(mode==='duo'&&!host){if(placeOK(hands[1][i],x,y)){send(peer,{t:'bb-place',i,x,y,request:++guestSeq});selected=-1;flash('Placing…');renderHand();}return;}if(applyPiece(localHand(),i,x,y)){if(mode==='duo')sync();else if(mode==='versus'&&!localDone)sendRivalState('bb-state');}}
+function tryPlace(i,x,y){
+ if(!playing||over||!Number.isInteger(i)||!Number.isInteger(x)||!Number.isInteger(y))return;
+ if(mode==='duo'&&!host){
+  if(guestPending.has(i)||!placeOK(hands[1][i],x,y))return;
+  const request=++guestSeq;
+  if(!send(peer,{t:'bb-place',i,x,y,request,epoch:guestEpoch})){
+   flash('Could not send that move. Try again.');
+   return;
+  }
+  if(matchRules===SCORING_RULES){
+   guestPending.set(i,request);
+   const activeSession=session;
+   setTimeout(()=>{
+    if(session!==activeSession||guestPending.get(i)!==request)return;
+    guestPending.delete(i);
+    renderHand();
+    flash('Still waiting for the shared board. Try again.');
+   },4500);
+  }
+  selected=-1;
+  renderHand();
+  return;
+ }
+ if(applyPiece(localHand(),i,x,y)){
+  if(mode==='duo')sync();
+  else if(mode==='versus'&&!localDone)sendRivalState('bb-state');
+ }
+}
+
 function addChat(name,text){chatLines.push({name,text});chatLines=chatLines.slice(-45);renderChat();}
 function sendChat(){const input=$('ChatInput'),value=input?.value?.trim();if(!value||!peer)return;send(peer,{t:'bb-chat',text:value.slice(0,180)});addChat('You',value.slice(0,180));input.value='';}
 function renderChat(){const list=$('ChatLines');if(list){list.innerHTML=chatLines.map(x=>'<div><strong>'+esc(x.name)+':</strong> '+esc(x.text)+'</div>').join('');list.scrollTop=list.scrollHeight;}}
@@ -161,8 +243,8 @@ if(screen==='hostjoin'){view.innerHTML='<div class="bb-panel bb-narrow"><h2>'+(m
 if(screen==='lobby'){view.innerHTML='<div class="bb-panel bb-narrow"><div class="bb-spinner">▦</div><h2>'+(host?'Your Room':'Joining Room')+'</h2><p>'+(mode==='duo'?'Shared Board Co-op':'1v1 Score Battle')+'</p><div class="bb-room-code">'+esc(room)+'</div><p>'+(host?'Share this code with a connected Discard friend.':'Searching your online friends for this room…')+'</p><button id="bbCopy" class="bb-button primary">Copy Room Code</button><button id="bbSendCode" class="bb-button violet">✉ Send Code to Friend</button><div id="bbInvitePicker" class="bb-invite-picker hidden"></div><p id="bbInviteStatus" class="bb-status" role="status"></p><button id="bbBackModes" class="bb-button outline">← Cancel</button></div>';nav('BackModes','modes',()=>{if(peer)send(peer,{t:'bb-leave'});peer='';room='';waiting=false;screen='modes';render()});nav('Copy','lobby',()=>{navigator.clipboard?.writeText(room).then(()=>{$('Copy').textContent='Copied!'})});nav('SendCode','lobby',()=>{invitePicker=!invitePicker;showInvitePicker()});if(invitePicker)showInvitePicker();return;}
 if(screen==='game')renderGame(true);
 }
-function renderGame(full=false){if(!root||screen!=='game')return;const view=$('View');if(full||!$('Board')){view.innerHTML='<div class="bb-game"><div class="bb-play-area"><div class="bb-stats"><div><small>SCORE</small><strong id="bbScore">0</strong></div><div><small>👑 BEST</small><strong id="bbBest">0</strong></div><div><small>COMBO</small><strong id="bbCombo">×0</strong><small id="bbMisses"></small></div><div><small>TIME</small><strong id="bbClock">∞</strong></div></div><div class="bb-combo-bar" id="bbComboBar" role="status" aria-live="polite"><div><strong id="bbComboTitle"></strong><span id="bbComboHelp"></span></div><div id="bbComboMeter" class="bb-combo-meter" aria-hidden="true"></div></div><div class="bb-board-wrap"><div id="bbBoard" class="bb-board"></div><div id="bbParticles" class="bb-particles"></div><div id="bbFlash" class="bb-flash" role="status"></div></div><div id="bbHand" class="bb-hand"></div><p class="bb-hint">Select a piece and tap the board, or drag, pause briefly, then release.</p></div><div class="bb-sidebar"><small class="bb-playtime" data-playtime="blockblast">0h 0m played</small><div class="bb-settings"><button class="bb-button" id="bbMotion"></button></div><button class="bb-button outline" id="bbMainMenu">← Main Menu</button><div class="bb-info"><h3>'+(mode==='solo'?'Classic Mode':mode==='duo'?'🤝 Shared Board':'⚔ 1v1 Battle')+'</h3><p>'+(mode==='solo'?'Fill complete rows and columns. 10 points per cleared block + 10 × lines² × combo. Perfect clear +300. Two misses allowed; the third resets your combo.':mode==='duo'?'You and your friend place pieces on the SAME 8×8 grid. Every clear boosts the team score.':'Play until both players run out of moves. Highest score wins.')+'</p></div><div id="bbOpponent" class="'+(mode==='versus'?'':'hidden')+'"><h3>Rival Score <span id="bbOtherScore">0</span></h3><div id="bbOppBoard" class="bb-miniboard"></div></div><div id="bbChatArea" class="'+(mode==='solo'?'hidden':'')+'"><button id="bbChatToggle" class="bb-button outline">💬 Open Match Chat</button><div id="bbChatPanel" class="'+(chatOpen?'':'hidden')+'"><div id="bbChatLines" class="bb-chat-lines"></div><div class="bb-chat-compose"><input maxlength="180" id="bbChatInput" placeholder="Message teammate…"><button id="bbChatSend" class="bb-button primary">Send</button></div></div></div></div></div><div id="bbOverlay" class="bb-overlay"></div>';nav('MainMenu','menu',()=>{openMenu()});let toggle=$('ChatToggle');if(toggle)toggle.onclick=()=>{chatOpen=!chatOpen;$('ChatPanel').classList.toggle('hidden',!chatOpen);toggle.textContent=chatOpen?'✕ Close Match Chat':'💬 Open Match Chat';if(chatOpen)renderChat()};nav('ChatSend','game',sendChat);if($('ChatInput'))$('ChatInput').onkeydown=e=>{if(e.key==='Enter')sendChat()};nav('Motion','game',()=>{reduced=!reduced;settings();renderGame()});const b=$('Board');b.onpointerleave=()=>{if(!drag)clearPreview()};}
-const b=$('Board');b.style.setProperty('--bb-n',size);if(b.children.length!==board.length){b.innerHTML=board.map((c,i)=>'<button class="bb-cell '+(c?'filled':'')+'" style="'+(c?'--tile:'+c:'')+'" data-n="'+i+'" aria-label="Row '+(Math.floor(i/size)+1)+', column '+((i%size)+1)+'"></button>').join('');b.querySelectorAll('button').forEach(cell=>{cell.onclick=()=>{if(Date.now()-(window.bbLastDragAt||0)<260)return;if(selected>=0)tryPlace(selected,Number(cell.dataset.n)%size,Math.floor(Number(cell.dataset.n)/size))};cell.onpointerenter=()=>{if(selected>=0&&!drag)highlight(Number(cell.dataset.n)%size,Math.floor(Number(cell.dataset.n)/size))}});}for(let i=0;i<board.length;i++){const cell=b.children[i],c=board[i];cell.classList.toggle('filled',!!c);if(c)cell.style.setProperty('--tile',c);else cell.style.removeProperty('--tile');}b.onpointerleave=()=>{if(!drag)clearPreview()};const hand=chosen();const el=$('Hand');const handKey=JSON.stringify(hand);if(drag&&(!playing||JSON.stringify(hand[drag.index])!==JSON.stringify(drag.piece))){removeGhost();drag=null;selected=-1;}if(selected>=0&&!hand[selected])selected=-1;if(el.dataset.handKey!==handKey){el.dataset.handKey=handKey;el.innerHTML=hand.map((p,i)=>'<button data-i="'+i+'" aria-label="Piece '+(i+1)+(p?', '+p.cells.length+' blocks':' used')+'" class="bb-piece '+(i===selected?'active':'')+'" '+(!p||!playing?'disabled':'')+'>'+(p?'<span class="bb-shape">'+p.cells.map(([x,y])=>'<span style="grid-column:'+(x+1)+';grid-row:'+(y+1)+';--tile:'+p.color+'"></span>').join('')+'</span>':'<small>USED</small>')+'</button>').join('');el.querySelectorAll('button').forEach(btn=>{const p=hand[Number(btn.dataset.i)],shape=btn.querySelector('.bb-shape');if(p&&shape){shape.style.gridTemplateColumns='repeat('+(Math.max(...p.cells.map(c=>c[0]))+1)+',var(--tray-cell,14px))';shape.style.gridTemplateRows='repeat('+(Math.max(...p.cells.map(c=>c[1]))+1)+',var(--tray-cell,14px))';}btn.onpointerdown=e=>{if(e.button!==0&&e.pointerType==='mouse')return;let i=Number(btn.dataset.i),p=chosen()[i];if(!p||!playing||drag)return;e.preventDefault();drag={index:i,piece:p,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,active:false,startedAt:performance.now()};dragPointerType=e.pointerType||'mouse';try{btn.setPointerCapture?.(e.pointerId);}catch{}};btn.onclick=e=>{e.preventDefault()}});}for(const btn of el.children){const i=Number(btn.dataset.i);btn.disabled=!hand[i]||!playing;btn.classList.toggle('active',i===selected);}if(drag?.active&&Number.isFinite(drag.lastX)){moveGhost(drag.lastX,drag.lastY);}else if(!drag&&selected<0)clearPreview();countScore();$('Motion').textContent=reduced?'Motion: Reduced':'Motion: Full';$('Motion').setAttribute('aria-pressed',String(reduced));$('Best').textContent=best.toLocaleString();$('Combo').textContent=combo?'×'+combo:'—';$('Combo').dataset.tier=combo>=6?'legend':combo>=3?'fire':'glow';$('Misses').textContent=combo?('●'.repeat(2-misses)+'○'.repeat(misses))+' · '+(2-misses)+' safe misses':'Clear to start';$('ComboTitle').textContent=combo?'COMBO ×'+combo+(combo===8?' · MAX!':''):'BUILD YOUR COMBO';$('ComboHelp').textContent=combo?(misses===2?'Clear next move to keep it!':(2-misses)+' safe move'+(2-misses===1?'':'s')+' left · clear to boost'):'Clear a row or column to start';$('ComboMeter').innerHTML=Array.from({length:8},(_,i)=>'<span class="'+(i<combo?'lit':'')+'"></span>').join('');$('ComboBar').dataset.tier=combo>=6?'legend':combo>=3?'fire':combo?'active':'idle';$('Clock').textContent='∞';if(mode==='versus')renderRival();renderChat();}
+function renderGame(full=false,peerUpdate=false){if(!root||screen!=='game')return;const view=$('View');if(full||!$('Board')){view.innerHTML='<div class="bb-game"><div class="bb-play-area"><div class="bb-stats"><div><small>SCORE</small><strong id="bbScore">0</strong></div><div><small>👑 BEST</small><strong id="bbBest">0</strong></div><div><small>COMBO</small><strong id="bbCombo">×0</strong><small id="bbMisses"></small></div><div><small>TIME</small><strong id="bbClock">∞</strong></div></div><div class="bb-combo-bar" id="bbComboBar" role="status" aria-live="polite"><div><strong id="bbComboTitle"></strong><span id="bbComboHelp"></span></div><div id="bbComboMeter" class="bb-combo-meter" aria-hidden="true"></div></div><div class="bb-board-wrap"><div id="bbBoard" class="bb-board"></div><div id="bbParticles" class="bb-particles"></div><div id="bbFlash" class="bb-flash" role="status"></div></div><div id="bbHand" class="bb-hand"></div><p class="bb-hint">Select a piece and tap the board, or drag, pause briefly, then release.</p></div><div class="bb-sidebar"><small class="bb-playtime" data-playtime="blockblast">0h 0m played</small><div class="bb-settings"><button class="bb-button" id="bbMotion"></button></div><button class="bb-button outline" id="bbMainMenu">← Main Menu</button><div class="bb-info"><h3>'+(mode==='solo'?'Classic Mode':mode==='duo'?'🤝 Shared Board':'⚔ 1v1 Battle')+'</h3><p>'+(mode==='solo'?'Every block scores. Clear multiple lines at once, keep your combo going, and empty the board for a perfect-clear bonus. Three moves without a clear reset your combo.':mode==='duo'?'You and your friend place pieces on the SAME 8×8 grid. Every clear boosts the team score.':'Play until both players run out of moves. Highest score wins.')+'</p></div><div id="bbOpponent" class="'+(mode==='versus'?'':'hidden')+'"><h3>Rival Score <span id="bbOtherScore">0</span></h3><div id="bbOppBoard" class="bb-miniboard"></div></div><div id="bbChatArea" class="'+(mode==='solo'?'hidden':'')+'"><button id="bbChatToggle" class="bb-button outline">💬 Open Match Chat</button><div id="bbChatPanel" class="'+(chatOpen?'':'hidden')+'"><div id="bbChatLines" class="bb-chat-lines"></div><div class="bb-chat-compose"><input maxlength="180" id="bbChatInput" placeholder="Message teammate…"><button id="bbChatSend" class="bb-button primary">Send</button></div></div></div></div></div><div id="bbOverlay" class="bb-overlay"></div>';nav('MainMenu','menu',()=>{openMenu()});let toggle=$('ChatToggle');if(toggle)toggle.onclick=()=>{chatOpen=!chatOpen;$('ChatPanel').classList.toggle('hidden',!chatOpen);toggle.textContent=chatOpen?'✕ Close Match Chat':'💬 Open Match Chat';if(chatOpen)renderChat()};nav('ChatSend','game',sendChat);if($('ChatInput'))$('ChatInput').onkeydown=e=>{if(e.key==='Enter')sendChat()};nav('Motion','game',()=>{reduced=!reduced;settings();renderGame()});const b=$('Board');b.onpointerleave=()=>{if(!drag)clearPreview()};}
+const b=$('Board');b.style.setProperty('--bb-n',size);if(b.children.length!==board.length){b.innerHTML=board.map((c,i)=>'<button class="bb-cell '+(c?'filled':'')+'" style="'+(c?'--tile:'+c:'')+'" data-n="'+i+'" aria-label="Row '+(Math.floor(i/size)+1)+', column '+((i%size)+1)+'"></button>').join('');b.querySelectorAll('button').forEach(cell=>{cell.onclick=()=>{if(Date.now()-(window.bbLastDragAt||0)<260)return;if(selected>=0)tryPlace(selected,Number(cell.dataset.n)%size,Math.floor(Number(cell.dataset.n)/size))};cell.onpointerenter=()=>{if(selected>=0&&!drag)highlight(Number(cell.dataset.n)%size,Math.floor(Number(cell.dataset.n)/size))}});}for(let i=0;i<board.length;i++){const cell=b.children[i],c=board[i];cell.classList.toggle('filled',!!c);if(c)cell.style.setProperty('--tile',c);else cell.style.removeProperty('--tile');}b.onpointerleave=()=>{if(!drag)clearPreview()};const hand=chosen();const el=$('Hand');const handKey=hand.map(pieceKey).join('|');if(drag&&(!playing||pieceKey(hand[drag.index])!==pieceKey(drag.piece))){removeGhost();drag=null;selected=-1;}if(selected>=0&&!hand[selected])selected=-1;if(el.dataset.handKey!==handKey){el.dataset.handKey=handKey;el.innerHTML=hand.map((p,i)=>'<button data-i="'+i+'" aria-label="Piece '+(i+1)+(p?', '+p.cells.length+' blocks':' used')+'" class="bb-piece '+(i===selected?'active':'')+'" '+(!p||!playing?'disabled':'')+'>'+(p?'<span class="bb-shape">'+p.cells.map(([x,y])=>'<span style="grid-column:'+(x+1)+';grid-row:'+(y+1)+';--tile:'+p.color+'"></span>').join('')+'</span>':'<small>USED</small>')+'</button>').join('');el.querySelectorAll('button').forEach(btn=>{const p=hand[Number(btn.dataset.i)],shape=btn.querySelector('.bb-shape');if(p&&shape){shape.style.gridTemplateColumns='repeat('+(Math.max(...p.cells.map(c=>c[0]))+1)+',var(--tray-cell,14px))';shape.style.gridTemplateRows='repeat('+(Math.max(...p.cells.map(c=>c[1]))+1)+',var(--tray-cell,14px))';}btn.onpointerdown=e=>{if(e.button!==0&&e.pointerType==='mouse')return;let i=Number(btn.dataset.i),p=chosen()[i];if(!p||!playing||drag||guestPending.has(i))return;e.preventDefault();drag={index:i,piece:p,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,active:false,startedAt:performance.now()};dragPointerType=e.pointerType||'mouse';try{btn.setPointerCapture?.(e.pointerId);}catch{}};btn.onclick=e=>{e.preventDefault()}});}for(const btn of el.children){const i=Number(btn.dataset.i);btn.disabled=!hand[i]||!playing||guestPending.has(i);btn.classList.toggle('bb-pending',guestPending.has(i));btn.classList.toggle('active',i===selected);}if(drag?.active&&Number.isFinite(drag.lastX)){moveGhost(drag.lastX,drag.lastY);}else if(!drag&&selected<0)clearPreview();countScore();$('Motion').textContent=reduced?'Motion: Reduced':'Motion: Full';$('Motion').setAttribute('aria-pressed',String(reduced));$('Best').textContent=best.toLocaleString();$('Combo').textContent=combo?'×'+combo:'—';$('Combo').dataset.tier=combo>=6?'legend':combo>=3?'fire':'glow';$('Misses').textContent=combo?('●'.repeat(2-misses)+'○'.repeat(misses))+' · '+(2-misses)+' safe misses':'Clear to start';$('ComboTitle').textContent=combo?'COMBO ×'+combo+(combo===8?' · MAX!':''):'BUILD YOUR COMBO';$('ComboHelp').textContent=combo?(misses===2?'Clear next move to keep it!':(2-misses)+' safe move'+(2-misses===1?'':'s')+' left · clear to boost'):'Clear a row or column to start';$('ComboMeter').innerHTML=Array.from({length:8},(_,i)=>'<span class="'+(i<combo?'lit':'')+'"></span>').join('');$('ComboBar').dataset.tier=combo>=6?'legend':combo>=3?'fire':combo?'active':'idle';$('Clock').textContent='∞';if(mode==='versus')renderRival();if(!peerUpdate)renderChat();}
 function renderRival(){
  const scoreLabel=$('OtherScore'), grid=$('OppBoard');
  if(!scoreLabel||!grid)return;
@@ -222,7 +304,7 @@ css.textContent+="\n/* Full viewport arcade presentation */\n#bbRoot{height:100d
 #bbRoot:has(.bb-game) .bb-play-area{width:min(100%,calc(100dvh - 290px),710px)}
 @media(max-width:760px){#bbRoot:has(.bb-game) .bb-play-area{width:min(100%,calc(100dvh - 330px),500px)}#bbRoot:has(.bb-game) .bb-sidebar{width:min(100%,500px);max-height:none;overflow:visible;gap:5px}#bbRoot:has(.bb-game) .bb-settings{width:100%;order:2}#bbRoot:has(.bb-game) .bb-top .bb-logo h1{font-size:18px}#bbRoot:has(.bb-game) .bb-top .bb-logo>span{font-size:25px}.bb-shape{grid-template-columns:repeat(5,12px);grid-template-rows:repeat(5,10px)}}
 @media(max-height:500px) and (min-width:600px){#bbRoot:has(.bb-game) .bb-game{display:grid;grid-template-columns:1fr 220px}#bbRoot:has(.bb-game) .bb-play-area{width:min(100%,calc(100dvh - 225px))}#bbRoot:has(.bb-game) .bb-piece{height:44px}#bbRoot:has(.bb-game) .bb-hint{display:none}}
-`;document.head.appendChild(css);root=document.createElement('div');root.id='bbRoot';root.className='hidden';document.body.appendChild(root);settings();window.addEventListener('pagehide',saveSolo);window.addEventListener('blur',()=>{if(drag){returnGhost(drag.index);drag=null;selected=-1;renderHand()}});try{best=Number(localStorage.getItem('discard-block-puzzle-best'))||0}catch{};document.addEventListener('pointermove',e=>{
+#bbRoot .bb-stats strong{white-space:nowrap;font-variant-numeric:tabular-nums}#bbRoot .bb-stats small,#bbRoot .bb-combo-bar strong,#bbRoot .bb-combo-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#bbRoot .bb-combo-bar>div:first-child{min-height:19px}#bbRoot .bb-piece.bb-pending{opacity:.55;}`;document.head.appendChild(css);root=document.createElement('div');root.id='bbRoot';root.className='hidden';document.body.appendChild(root);settings();window.addEventListener('pagehide',saveSolo);window.addEventListener('blur',()=>{if(drag){returnGhost(drag.index);drag=null;selected=-1;renderHand()}});try{best=Number(localStorage.getItem('discard-block-puzzle-best'))||0}catch{};document.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.pointerId)return;
  drag.lastX=e.clientX;drag.lastY=e.clientY;
  if(!drag.active&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>=9){
@@ -235,13 +317,14 @@ document.addEventListener('pointerup',e=>{
  const p=drag,wasDragging=p.active;
  const at=wasDragging?boardCoords(e.clientX,e.clientY,p.piece):null;
  const stable=at&&p.previewKey===at.x+','+at.y&&performance.now()-(p.previewSince||0)>=90;
- const valid=stable&&placeOK(p.piece,at.x,at.y)&&JSON.stringify(chosen()[p.index])===JSON.stringify(p.piece);
+ const fits=at&&placeOK(p.piece,at.x,at.y);
+ const valid=stable&&fits&&pieceKey(chosen()[p.index])===pieceKey(p.piece);
  if(wasDragging&&!valid)returnGhost(p.index);else removeGhost();drag=null;
  window.bbLastDragAt=Date.now();
  if(wasDragging){
    selected=-1;
    if(valid)tryPlace(p.index,at.x,at.y);
-   else {flash('Hold over a square briefly to place');renderHand();}
+   else {flash(at&&!fits?'That space is blocked. Try another spot.':'Hold over a square briefly to place');renderHand();}
  }else{
    // A tap toggles selection. A held piece is never left selected after release.
    selected=(performance.now()-p.startedAt<350)?(selected===p.index?-1:p.index):-1;
