@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.6.4";
+const APP_VERSION = "6.6.5";
 const UPDATE_LOG = [
+  { version: "6.6.5", notes: ["Added Chess, Checkers, Connect 4, Cat Courtyards, and Brick Toss to Games."] },
   { version: "6.6.4", notes: ["Block Mystery: start immediately when all players vote, slower and less accurate NPCs, improved lobby joining. Apex loading fix."] },
   { version: "6.6.3", notes: ["Inline required game and mobile styles for local loaders."] },
   { version: "6.6.2", notes: ["Block Mystery: scoped game styles, improved error recovery and reduced menu rendering load."] },
