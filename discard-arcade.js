@@ -455,6 +455,36 @@
           }
         }
         board.replaceChildren(fragment);
+        if (animateMove && lastMove) {
+          const from = board.querySelector('[data-square="'+lastMove.from+'"]');
+          const to = board.querySelector('[data-square="'+lastMove.to+'"]');
+          const piece = to?.querySelector(".arcade-chess-piece");
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (from && to && piece && !reduced && piece.animate) {
+            const a=from.getBoundingClientRect(), b=to.getBoundingClientRect();
+            piece.classList.remove("arcade-piece-arrive");
+            to.style.zIndex="4";
+            const motion=piece.animate([{transform:"translate("+(a.x-b.x)+"px,"+(a.y-b.y)+"px) scale(1.12)",filter:"drop-shadow(0 0 9px #ffe2a0)"},{transform:"translate(0,0) scale(1)",filter:"drop-shadow(0 2px 2px #0008)"}],{duration:280,easing:"cubic-bezier(.2,.75,.2,1)"});
+            motion.onfinish=()=>{to.style.zIndex="";};
+            if(lastMove.captured){
+              for(let k=0;k<8;k++){
+                const spark=document.createElement("i");spark.className="chess-spark";
+                spark.style.setProperty("--sx",Math.cos(k*Math.PI/4)*32+"px");
+                spark.style.setProperty("--sy",Math.sin(k*Math.PI/4)*32+"px");
+                to.append(spark);setTimeout(()=>spark.remove(),650);
+              }
+            }
+          }
+          if(game.in_check() || game.in_checkmate() || lastMove.captured || lastMove.promotion){
+            const banner=document.createElement("div");
+            banner.className="chess-cinematic-banner"+(game.in_checkmate()?" chess-finale":"");
+            banner.textContent=game.in_checkmate()?"CHECKMATE · "+side(game.turn()==="w"?"b":"w")+" wins":game.in_check()?"CHECK":lastMove.promotion?"PROMOTION":"CAPTURE · "+names[lastMove.captured];
+            banner.setAttribute("aria-hidden","true");
+            board.append(banner);setTimeout(()=>banner.remove(),game.in_checkmate()?2600:1100);
+          }
+        }
+        board.classList.toggle("chess-danger",game.in_check());
+        board.classList.toggle("chess-finished",game.in_checkmate());
         const focus = focusSquare || activeSquare;
         if (focus) board.querySelector(`[data-square="${focus}"]`)?.focus({preventScroll:true});
         dialog.scrollTop = scroll;
