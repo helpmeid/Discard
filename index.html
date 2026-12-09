@@ -1154,7 +1154,29 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   #discardArcade .region-5 { background:#ffe483; }
   #discardArcade .region-6 { background:#6ddcc9; }
   #discardArcade .arcade-conflict { box-shadow:inset 0 0 0 3px #ad1638; }
-  #discardArcade canvas { display:block;width:100%;height:auto;touch-action:none;border-radius:8px; }
+  #discardArcade canvas { display:block;width:100%;height:auto;border-radius:8px; }
+  #discardArcade [hidden] { display:none !important; }
+  #discardArcade .arcade-lobby,#discardArcade .arcade-code-form,#discardArcade .toss-controls { display:flex;gap:8px;flex-wrap:wrap;align-items:center; }
+  #discardArcade .arcade-lobby:not(:empty) { margin:0 0 12px; }
+  #discardArcade .arcade-code-form input { width:90px;min-height:38px;padding:6px 8px;background:#121e33;color:#f8faff;border:1px solid #667daa;border-radius:8px;font:inherit;text-transform:uppercase; }
+  #discardArcade .toss-hud { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0; }
+  #discardArcade .toss-stat { padding:8px;border:1px solid #52668a;border-radius:8px;background:#243658;color:#d4e4ff;font-size:.8rem;overflow-wrap:anywhere; }
+  #discardArcade .toss-stat strong { display:block;color:#fff2b8;font-size:clamp(.95rem,3vw,1.25rem); }
+  #discardArcade .toss-meter { width:100%;height:18px;display:block;margin:8px 0; }
+  #discardArcade .toss-angle { width:105px;accent-color:#ffcc68; }
+  #discardArcade .toss-angle-label { margin-left:auto;color:#e0e8ff; }
+  #discardArcade .toss-run,#discardArcade .toss-message { min-height:1.4em;margin:.45rem 0;color:#ffe8a5; }
+  #discardArcade .toss-message:empty { display:none; }
+  #discardArcade .toss-shop { border-top:1px solid #516588;padding-top:10px; }
+  #discardArcade .toss-shelf { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-top:8px; }
+  #discardArcade .toss-card { padding:10px;border:1px solid #52668a;border-radius:8px;background:#25385d; }
+  #discardArcade .toss-card p { margin:.35rem 0;color:#d9e4fa;font-size:.85rem; }
+  #discardArcade .toss-collection { margin:0;grid-column:1/-1; }
+  @media (max-width:450px) {
+    #discardArcade .toss-hud { grid-template-columns:repeat(2,minmax(0,1fr));gap:5px; }
+    #discardArcade .toss-stat { padding:5px 8px; }
+    #discardArcade .toss-angle-label { margin-left:0; }
+  }
 </style>
 </head>
 <body>
@@ -1167,34 +1189,34 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#643d7e" aria-hidden="true">♞</div>
         <div class="hub-text"><b>Chess</b><p class="hub-description">Castle, promote pawns, and play for checkmate.</p>
-          <div class="hub-modes"><span>Local · 2 players</span></div>
+          <div class="hub-modes"><span>Online codes</span><span>Local</span></div>
           <button class="profile-btn primary" data-arcade="chess" type="button">Play Chess</button>
         </div>
       </article>
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#923858" aria-hidden="true">⛀</div>
         <div class="hub-text"><b>Checkers</b><p class="hub-description">Chain jumps and crown kings.</p>
-          <div class="hub-modes"><span>Local · 2 players</span></div>
+          <div class="hub-modes"><span>Online codes</span><span>Local</span></div>
           <button class="profile-btn primary" data-arcade="checkers" type="button">Play Checkers</button>
         </div>
       </article>
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#3e62cf" aria-hidden="true">●</div>
         <div class="hub-text"><b>Connect 4</b><p class="hub-description">Drop discs and line up four before your opponent.</p>
-          <div class="hub-modes"><span>Local · 2 players</span></div>
+          <div class="hub-modes"><span>Online codes</span><span>Local</span></div>
           <button class="profile-btn primary" data-arcade="four" type="button">Play Connect 4</button>
         </div>
       </article>
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#a0508c" aria-hidden="true">🐈</div>
-        <div class="hub-text"><b>Cat Courtyards</b><p class="hub-description">Find a spot for every cat across 12 original logic puzzles.</p>
+        <div class="hub-text"><b>Cat Courtyards</b><p class="hub-description">Find the hidden cats across 12 original logic puzzles.</p>
           <div class="hub-modes"><span>Solo</span></div>
           <button class="profile-btn primary" data-arcade="cat" type="button">Play Cat Courtyards</button>
         </div>
       </article>
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#486f9e" aria-hidden="true">🧱</div>
-        <div class="hub-text"><b>Brick Toss</b><p class="hub-description">Fling a brick at blocky targets across floating platforms.</p>
+        <div class="hub-text"><b>Brick Toss</b><p class="hub-description">Train strength, throw for distance, and spend wins to hatch pets.</p>
           <div class="hub-modes"><span>Solo</span></div>
           <button class="profile-btn primary" data-arcade="toss" type="button">Play Brick Toss</button>
         </div>
@@ -1225,9 +1247,10 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
     <header><h2 id="arcadeTitle"></h2><button class="arcade-button arcade-exit" type="button">Back to Games</button></header>
     <p class="arcade-rules"></p>
     <p class="arcade-status" role="status"></p>
+    <div class="arcade-lobby"></div>
     <div class="arcade-play"></div>
     <div class="arcade-actions"></div>
-    <footer><button class="arcade-button arcade-reset" type="button">Restart</button></footer>
+    <footer><button class="arcade-button arcade-reset" type="button" hidden>Restart</button><button class="arcade-button arcade-modes" type="button" hidden>Play options</button></footer>
   </dialog>
   <div class="profile-modal game-modal hidden" id="gameModal"><div class="profile-card game-card" role="dialog" aria-label="Garlic Fone" id="gameCard"></div></div>
   <div class="profile-modal game-modal hidden" id="partyGameModal"><div class="profile-card game-card" role="dialog" aria-label="Party game" id="partyGameCard"></div></div>
@@ -1403,9 +1426,11 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.6.5"></script>
+  <script src="app.js?v=6.6.6"></script>
   <script src="arcade-chess.js?v=1"></script>
-  <script src="discard-arcade.js?v=1"></script>
+  <script src="arcade-board-lobby.js?v=1"></script>
+  <script src="brick-toss.js?v=1"></script>
+  <script src="discard-arcade.js?v=2"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
