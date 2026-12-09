@@ -16,6 +16,8 @@ const REPEAT_DELAY = 125, REPEAT_RATE = 33, LOCK_DELAY = 440;
 const key = 'discard-tetris-best-v1';
 const stageCells = [], displayed = Array(W * H).fill(null), previews = new Map();
 let displayedOverlay = null, clearBannerTimer;
+let lastHardDrop = -Infinity;
+const DROP_GUARD_MS = 90;
 function editableTarget(target) {
   return target instanceof Element && !!target.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]');
 }
@@ -170,6 +172,9 @@ function rotate() {
 }
 function hardDrop() {
   if (!playing || paused) return;
+  const now = performance.now();
+  if (now - lastHardDrop < DROP_GUARD_MS) return;
+  lastHardDrop = now;
   const target = ghostY();
   score += (target - active.y) * 2;
   active.y = target;
@@ -359,21 +364,27 @@ for (let i = 0; i < W * H; i++) {
 $('Board').append(...stageCells);
 root.querySelectorAll('[data-action]').forEach(button => {
   const action = button.dataset.action;
+  let lastPointerAction = -Infinity;
   button.onpointerdown = event => {
     if (event.button !== 0 || !playing || paused) return;
     event.preventDefault();
     if (pointers.has(event.pointerId)) return;
+    lastPointerAction = performance.now();
     button.setPointerCapture(event.pointerId);
     if (action === 'left' || action === 'right' || action === 'down') {
       pointers.set(event.pointerId, action);
       if (action === 'down') press(action);
       else syncDirection();
-    } else press(action);
+    } else { pointers.set(event.pointerId, action); press(action); }
   };
   button.onpointerup = button.onpointercancel = button.onlostpointercapture = event => {
     if (pointers.delete(event.pointerId)) syncDirection();
   };
-  button.onclick = event => { if (event.detail === 0) press(action); };
+  button.onclick = event => {
+    if (event.detail !== 0 || performance.now() - lastPointerAction < 700) return;
+    if ([...oneShotKeys].some(key => keyActions[key] === action)) return;
+    press(action);
+  };
 });
 // Avoid a focused DROP button generating a second click from the same Space key.
 root.querySelector('[data-action="drop"]').addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();}});
@@ -384,6 +395,7 @@ window.addEventListener('keydown', event => {
   const action = keyActions[key];
   if (!action) return;
   event.preventDefault();
+  event.stopImmediatePropagation();
   if (event.repeat || heldKeys.has(key) || oneShotKeys.has(key)) return;
   if (action === 'left' || action === 'right' || action === 'down') {
     if (!playing || paused) return;
