@@ -1454,6 +1454,27 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
 @keyframes discardChessCapture{from{background:#f7bd64}to{}}
 @media(prefers-reduced-motion:reduce){#discard-arcade-chess .arcade-piece-arrive,#discard-arcade-chess .arcade-capture{animation:none}}
 </style>
+<style>
+#discard-arcade-chess{background:radial-gradient(ellipse at 50% 0%,#4a493b 0%,#192a30 38%,#080f18 90%);border-color:#a58c56}
+#discard-arcade-chess h2{letter-spacing:.13em;text-transform:uppercase;color:#f5dfaa;text-shadow:0 0 22px #d9aa6255}
+#discard-arcade-chess .arcade-status{color:#ffe6b2;letter-spacing:.045em;text-shadow:0 0 12px #e2a74b66}
+#discard-arcade-chess .arcade-chess{position:relative;isolation:isolate;overflow:visible;border:6px solid #a78a52;box-shadow:0 0 0 3px #29291f,0 16px 40px #0009,0 0 26px #cda45c35}
+#discard-arcade-chess .arcade-chess .arcade-cell{overflow:visible}
+#discard-arcade-chess .arcade-chess .arcade-light{background:linear-gradient(145deg,#f2ead3,#d5c7a8)}
+#discard-arcade-chess .arcade-chess .arcade-dark{background:linear-gradient(145deg,#527b73,#35534e)}
+#discard-arcade-chess .arcade-chess .arcade-in-check{background:radial-gradient(circle,#ed9580,#9e302d)}
+#discard-arcade-chess .arcade-chess .arcade-last-move{box-shadow:inset 0 0 0 3px #e9c66d,inset 0 0 18px #ffdb6b88}
+#discard-arcade-chess .arcade-cell[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff0ad,inset 0 0 24px #ffe39b}
+#discard-arcade-chess .arcade-chess-piece{position:relative;z-index:1}
+#discard-arcade-chess .chess-danger{border-color:#d95c4f;box-shadow:0 0 26px #f0524b66}
+#discard-arcade-chess .chess-finished{border-color:#ffe2a0;box-shadow:0 0 32px #f4cb7788}
+#discard-arcade-chess .chess-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff0a4;box-shadow:0 0 8px #ffb64a;pointer-events:none;z-index:5;animation:chessSpark .6s ease-out forwards}
+#discard-arcade-chess .chess-cinematic-banner{position:absolute;z-index:9;left:0;right:0;top:42%;padding:12px 4px;background:linear-gradient(90deg,transparent,#0a1119ed 18%,#0a1119ed 82%,transparent);color:#ffe1a1;text-align:center;font:900 clamp(13px,4vw,24px)/1.2 system-ui;letter-spacing:.12em;text-transform:uppercase;pointer-events:none;animation:chessBanner .3s ease-out both}
+#discard-arcade-chess .chess-finale{color:#fff1b9;text-shadow:0 0 16px #eeb94f}
+@keyframes chessSpark{to{transform:translate(var(--sx),var(--sy)) scale(.2);opacity:0}}
+@keyframes chessBanner{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#discard-arcade-chess .chess-cinematic-banner{animation:none}#discard-arcade-chess .chess-spark{display:none}}
+</style>
 </head>
 <body>
   <div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
@@ -1714,7 +1735,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="arcade-board-lobby.js?v=1"></script>
   <script src="brick-toss.js?v=2"></script>
   <script src="cat-courtyards-puzzles.js?v=1"></script>
-  <script src="discard-arcade.js?v=7-chess2"></script>
+  <script src="discard-arcade.js?v=7-chess3"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
