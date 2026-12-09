@@ -102,7 +102,7 @@ function localBrain(){
       const ai=await load();stage="prepare prompt";
       // Limit context before allocating the attention cache, including unusual Unicode inputs.
       const history=m.history.map(x=>({...x}));
-      const count=()=>ai.tokenizer.apply_chat_template(history,{tokenize:true,add_generation_prompt:true,return_tensor:false}).length;
+      const count=()=>{const tokens=ai.tokenizer.apply_chat_template(history,{tokenize:true,add_generation_prompt:true,return_tensor:false});return tokens.length ?? tokens.input_ids?.length ?? tokens.dims?.at(-1) ?? 0;};
       while(history.length>2&&count()>448)history.splice(1,Math.min(2,history.length-2));
       while(count()>448&&history.at(-1).content.length>32)history.at(-1).content=history.at(-1).content.slice(0,Math.floor(history.at(-1).content.length*.75));
       cancel=new lib.InterruptableStoppingCriteria();
@@ -111,7 +111,7 @@ function localBrain(){
       stage="generate tokens";const out=await ai(history,{max_new_tokens:96,do_sample:false,return_full_text:false,repetition_penalty:1.12,streamer,stopping_criteria:[cancel]});
       let answer=out?.[0]?.generated_text;
       if(Array.isArray(answer))answer=answer.at(-1)?.content;
-      answer=typeof answer==="string"?answer.trim():streamed.trim();
+      answer=typeof answer==="string"&&answer.trim()?answer.trim():streamed.trim();
       tell("done",{id,answer});
     }catch(e){tell("error",{id,text:stage+": "+String(e?.stack||e?.message||e)});}
     finally{generating=false;cancel=null;}
@@ -204,7 +204,7 @@ $(".ga-compose").onsubmit=async e=>{
 };
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$(".ga-compose").requestSubmit();}});
 const launch=document.createElement("button");launch.id="hubPlayGemini";launch.type="button";launch.hidden=true;document.body.append(launch);
-launch.onclick=()=>{root.classList.remove("hidden");window.discardBrowserTabs?.open("gemini");if(!ready)config.hidden=false;if(!pack)statusText("Import the offline AI folder to begin.");};
+launch.onclick=()=>{root.classList.remove("hidden");window.discardBrowserTabs?.open("gemini");if(!ready)config.hidden=false;packRestore.then(()=>{if(!pack)statusText("Import the offline AI folder to begin. The model is not bundled with Discard.");else if(!ready&&!loading)beginLoad();});};
 window.openDiscardGemini=()=>launch.click();
 function releaseWhenAway(){
   if(!worker)return;
