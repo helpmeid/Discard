@@ -1438,6 +1438,22 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   }
   @media(prefers-reduced-motion:reduce) { #chatView .chat-item { transition:none; } }
 </style>
+<style>
+#discard-arcade-chess .arcade-chess{overflow-anchor:none;border:5px solid #263b3a;border-radius:12px;box-shadow:0 12px 30px #0006}
+#discard-arcade-chess .arcade-chess .arcade-light{background:#e8e5ce}
+#discard-arcade-chess .arcade-chess .arcade-dark{background:#779b86}
+#discard-arcade-chess .arcade-chess .arcade-cell{position:relative;container-type:inline-size;overflow:hidden}
+#discard-arcade-chess .arcade-chess-piece{display:block;font-family:"DejaVu Sans","Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:76cqi;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 1px #0005)}
+#discard-arcade-chess .arcade-white .arcade-chess-piece{color:#fffdf3;-webkit-text-stroke:1px #26343b;text-shadow:0 2px 0 #26343b}
+#discard-arcade-chess .arcade-black .arcade-chess-piece{color:#17242d;-webkit-text-stroke:.5px #d9e1d7;text-shadow:0 2px 0 #0006}
+#discard-arcade-chess .arcade-chess .arcade-last-move{box-shadow:inset 0 0 0 4px #f4c95d}
+#discard-arcade-chess .arcade-chess .arcade-in-check{background:#df7770}
+#discard-arcade-chess .arcade-piece-arrive{animation:discardChessArrive .24s ease-out}
+#discard-arcade-chess .arcade-capture{animation:discardChessCapture .38s ease-out}
+@keyframes discardChessArrive{from{transform:scale(.72);opacity:.65}to{transform:scale(1);opacity:1}}
+@keyframes discardChessCapture{from{background:#f7bd64}to{}}
+@media(prefers-reduced-motion:reduce){#discard-arcade-chess .arcade-piece-arrive,#discard-arcade-chess .arcade-capture{animation:none}}
+</style>
 </head>
 <body>
   <div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
@@ -1698,7 +1714,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="arcade-board-lobby.js?v=1"></script>
   <script src="brick-toss.js?v=2"></script>
   <script src="cat-courtyards-puzzles.js?v=1"></script>
-  <script src="discard-arcade.js?v=7"></script>
+  <script src="discard-arcade.js?v=7-chess2"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
