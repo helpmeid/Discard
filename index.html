@@ -1159,6 +1159,50 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   #discardArcade .arcade-cats { touch-action:none;user-select:none;-webkit-user-select:none; }
   #discardArcade .arcade-cats .cat-marked { color:#812435; }
   #discardArcade .arcade-cats .arcade-conflict { color:#812435; }
+  #discardArcade[data-game="cat"] { color-scheme:light;width:540px;background:radial-gradient(ellipse at top,#fff9ee 0%,#fff1de 60%,#fde6ce 100%);color:#4a302e;border:2px solid #fff8ea;border-radius:25px;box-shadow:0 28px 90px #2e1a326b; }
+  #discardArcade[data-game="cat"]::backdrop { background:#33283dab; }
+  #discardArcade[data-game="cat"] h2 { font-size:clamp(1.55rem,5vw,2.15rem);letter-spacing:-.055em;color:#542f37; }
+  #discardArcade[data-game="cat"] .arcade-rules { max-width:43ch;color:#694d49;font-size:.92rem;line-height:1.45; }
+  #discardArcade[data-game="cat"] .arcade-status { color:#774d4b;font-size:.89rem;min-height:1.35em;margin:.2rem 0; }
+  #discardArcade[data-game="cat"] .arcade-button { background:#fff9ef;border:1px solid #e5ba9f;color:#673b44;font-weight:700;border-radius:13px;box-shadow:0 2px 0 #e5b997; }
+  #discardArcade[data-game="cat"] .arcade-actions { justify-content:space-between; }
+  #discardArcade[data-game="cat"] .arcade-actions button:last-child:not(:disabled) { background:#9c4660;border-color:#7d3551;color:#fff;box-shadow:0 2px 0 #71304b; }
+  #discardArcade .cat-hud { display:flex;align-items:center;justify-content:space-between;gap:6px;max-width:430px;margin:0 auto 9px; }
+  #discardArcade .cat-hud > * { padding:5px 10px;background:#fff8ed;border:1px solid #edd2bb;border-radius:900px;white-space:nowrap;font-size:clamp(.72rem,3.1vw,.9rem);font-weight:750; }
+  #discardArcade .cat-hearts { color:#ab3c55;letter-spacing:.14em;font-size:clamp(1rem,4vw,1.2rem);line-height:1; }
+  #discardArcade .cat-frame { position:relative;isolation:isolate;max-width:430px;margin:auto;padding:7px;background:#fffaf1;border-radius:20px;box-shadow:0 5px 0 #e2bfa7,0 10px 28px #9557392e; }
+  #discardArcade .arcade-cats { width:100%;background:#fffaf1;border:0;gap:2px;border-radius:13px; }
+  #discardArcade .arcade-cats .arcade-cell { border-radius:4px;box-shadow:inset 0 -3px 0 #6337342b,inset 0 1px 0 #fff9;color:#863946;font-size:clamp(.85rem,4.3vw,1.45rem);font-weight:850;transition:filter .13s ease;overflow:hidden; }
+  #discardArcade .arcade-cats .arcade-cell:active { filter:brightness(.91); }
+  #discardArcade .arcade-cats .region-0 { background:#c8b0e8; }
+  #discardArcade .arcade-cats .region-1 { background:#bcdb99; }
+  #discardArcade .arcade-cats .region-2 { background:#f6b685; }
+  #discardArcade .arcade-cats .region-3 { background:#a3c9ef; }
+  #discardArcade .arcade-cats .region-4 { background:#f0a5b5; }
+  #discardArcade .arcade-cats .region-5 { background:#f6db85; }
+  #discardArcade .arcade-cats .region-6 { background:#86c9b9; }
+  #discardArcade .arcade-cats .region-7 { background:#a2afc4; }
+  #discardArcade .arcade-cats .region-8 { background:#c99f79; }
+  #discardArcade .arcade-cats .region-9 { background:#d5df83; }
+  #discardArcade .arcade-cats .cat-marked { color:#883a56; }
+  #discardArcade .arcade-cats .arcade-conflict { color:#8a1f32;background:#ffd8d6;box-shadow:inset 0 0 0 2px #c05960;animation:cat-shake .27s ease-out; }
+  #discardArcade .arcade-cats .cat-revealed { background-image:radial-gradient(ellipse,#fff6cdae 0%,#fff6cd00 73%); }
+  #discardArcade .cat-kitten { position:relative;display:block;width:68%;height:57%;margin-top:12%;background:var(--fur);border:1px solid #85534f;border-radius:43% 43% 46% 46%;box-shadow:0 2px 0 #63373544;animation:cat-pop .42s cubic-bezier(.2,.85,.36,1.28) both; }
+  #discardArcade .cat-kitten::before,#discardArcade .cat-kitten::after { content:"";position:absolute;z-index:-1;top:-32%;width:43%;height:64%;background:linear-gradient(135deg,var(--fur) 20%,#f2abac 55%,var(--fur) 75%);border:1px solid #85534f;border-radius:38% 72% 15% 60%;transform:rotate(-12deg); }
+  #discardArcade .cat-kitten::before { left:-2%; }
+  #discardArcade .cat-kitten::after { right:-2%;transform:scaleX(-1) rotate(-12deg); }
+  #discardArcade .cat-face { position:absolute;inset:12% 0 0;display:block;background:radial-gradient(circle at 28% 47%,#412d37 0 7%,transparent 8%),radial-gradient(circle at 72% 47%,#412d37 0 7%,transparent 8%),radial-gradient(ellipse at 50% 68%,#a15760 0 9%,transparent 10%),radial-gradient(ellipse at 21% 72%,#f4a1a0 0 8%,transparent 9%),radial-gradient(ellipse at 79% 72%,#f4a1a0 0 8%,transparent 9%);border-radius:inherit; }
+  #discardArcade .cat-spark { position:absolute;right:7%;top:2%;color:#fff8ce;text-shadow:0 1px 3px #9a6858;animation:cat-spark .62s ease-out both;pointer-events:none; }
+  #discardArcade [data-cat-result="won"] .cat-frame { box-shadow:0 5px 0 #d2a46b,0 0 24px #f5c35a91; }
+  #discardArcade [data-cat-result="lost"] .cat-frame { opacity:.83; }
+  #discardArcade .cat-confetti { position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3; }
+  #discardArcade .cat-confetti span { position:absolute;top:-12px;left:var(--left);width:8px;height:12px;border-radius:2px;background:hsl(var(--hue) 69% 57%);animation:cat-confetti 1.3s var(--delay) ease-in both; }
+  @keyframes cat-pop { from { transform:translateY(33%) scale(.35) rotate(-18deg);opacity:.2; } to { transform:translateY(0) scale(1) rotate(0);opacity:1; } }
+  @keyframes cat-shake { 25%,75% { transform:translateX(-2px); } 50% { transform:translateX(2px); } }
+  @keyframes cat-spark { from { transform:scale(.2);opacity:0; } 38% { opacity:1; } to { transform:translateY(-55%) scale(1.4);opacity:0; } }
+  @keyframes cat-confetti { from { transform:translate(0,-15px) rotate(0); } to { transform:translate(30px,410px) rotate(400deg);opacity:0; } }
+  @media (prefers-reduced-motion:reduce) { #discardArcade .arcade-cats .arcade-cell,#discardArcade .cat-kitten,#discardArcade .cat-confetti span { animation:none;transition:none; } #discardArcade .cat-spark,#discardArcade .cat-confetti { display:none; } }
+
   #discardArcade .arcade-conflict { box-shadow:inset 0 0 0 3px #ad1638; }
   #discardArcade canvas { display:block;width:100%;height:auto;border-radius:8px; }
   #discardArcade [hidden] { display:none !important; }
@@ -1195,21 +1239,21 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#643d7e" aria-hidden="true">♞</div>
         <div class="hub-text"><b>Chess</b><p class="hub-description">Castle, promote pawns, and play for checkmate.</p>
-          <div class="hub-modes"><span>Online codes</span><span>Local</span></div>
+          <div class="hub-modes"><span>Computer</span><span>Online codes</span><span>Local</span></div>
           <button class="profile-btn primary" data-arcade="chess" type="button">Play Chess</button>
         </div>
       </article>
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#923858" aria-hidden="true">⛀</div>
         <div class="hub-text"><b>Checkers</b><p class="hub-description">Chain jumps and crown kings.</p>
-          <div class="hub-modes"><span>Online codes</span><span>Local</span></div>
+          <div class="hub-modes"><span>Computer</span><span>Online codes</span><span>Local</span></div>
           <button class="profile-btn primary" data-arcade="checkers" type="button">Play Checkers</button>
         </div>
       </article>
       <article class="hub-game">
         <div class="hub-art arcade-cover" style="--arcade-cover:#3e62cf" aria-hidden="true">●</div>
         <div class="hub-text"><b>Connect 4</b><p class="hub-description">Drop discs and line up four before your opponent.</p>
-          <div class="hub-modes"><span>Online codes</span><span>Local</span></div>
+          <div class="hub-modes"><span>Computer</span><span>Online codes</span><span>Local</span></div>
           <button class="profile-btn primary" data-arcade="four" type="button">Play Connect 4</button>
         </div>
       </article>
@@ -1432,12 +1476,13 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.6.7"></script>
-  <script src="arcade-chess.js?v=1"></script>
+  <script src="app.js?v=6.6.8"></script>
+  <script src="arcade-chess.js?v=2"></script>
+  <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
   <script src="brick-toss.js?v=1"></script>
   <script src="cat-courtyards-puzzles.js?v=1"></script>
-  <script src="discard-arcade.js?v=3"></script>
+  <script src="discard-arcade.js?v=4"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>

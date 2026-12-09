@@ -1350,6 +1350,39 @@ const Chess = function (fen) {
       return reset()
     },
 
+    // Use the engine's legal moves and reversible state for the computer opponent.
+    computerMove: function (choose) {
+      const values = { p: 100, n: 320, b: 335, r: 510, q: 950, k: 0 };
+      const priority = move => (values[move.captured] || 0) * 8 - values[move.piece] + (move.promotion ? 600 : 0);
+      const selected = choose({
+        moves: () => generate_moves().sort((a, b) => priority(b) - priority(a)),
+        push: make_move,
+        pop: undo_move,
+        computerTurn: () => turn === BLACK,
+        result: () => half_moves >= 100 ? 0 : null,
+        stuck: () => in_check() ? (turn === BLACK ? -1 : 1) : 0,
+        score() {
+          if (in_check() && !generate_moves().length) return turn === BLACK ? -100000 : 100000;
+          let score = 0;
+          for (let i = 0; i < 128; i++) {
+            if (i & 0x88) { i += 7; continue; }
+            const piece = board[i];
+            if (!piece) continue;
+            const row = i >> 4;
+            const column = i & 7;
+            const advance = piece.color === BLACK ? row : 7 - row;
+            const center = 7 - Math.abs(row - 3.5) - Math.abs(column - 3.5);
+            const bonus = piece.type === PAWN ? advance * 9 + center * 3
+              : piece.type === KNIGHT || piece.type === BISHOP ? center * 12 : 0;
+            score += (piece.color === BLACK ? 1 : -1) * (values[piece.type] + bonus);
+          }
+          return score;
+        }
+      }, 4, 150);
+      return selected ? { from: algebraic(selected.from), to: algebraic(selected.to),
+        promotion: selected.promotion } : null;
+    },
+
     moves: function (options) {
       /* The internal representation of a chess move is in 0x88 format, and
        * not meant to be human-readable.  The code below converts the 0x88

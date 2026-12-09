@@ -16,7 +16,7 @@
   const lobby = dialog.querySelector(".arcade-lobby");
   const modes = dialog.querySelector(".arcade-modes");
   const boardGames = { chess: ["White", "Black"], checkers: ["Red", "Black"], four: ["Red", "Yellow"] };
-  let start, stop, launcher, selectedGame, match, ruleset;
+  let start, stop, launcher, selectedGame, match, ruleset, computer = false, computerTimer;
 
   function leaveMatch() {
     const previous = match;
@@ -27,12 +27,14 @@
 
   function showModes(message = "") {
     leaveMatch();
+    computer = false;
+    clearTimeout(computerTimer);
     modes.hidden = true;
     reset.hidden = true;
     lobby.replaceChildren();
     actions.replaceChildren();
     play.replaceChildren();
-    rules.textContent = "Host a lobby and share the five-letter code, or join a friend's lobby.";
+    rules.textContent = "Play against the computer, share a five-letter lobby code, or take turns on this device.";
     status.textContent = message;
     const input = document.createElement("input");
     input.placeholder = "ABCDE";
@@ -55,13 +57,16 @@
       event.preventDefault();
       join(input.value.trim().toUpperCase());
     };
-    lobby.append(button("Host online", () => connect(true, window.DeadZoneNet.createJoinCode())),
-      button("Play on this device", () => {
-        lobby.replaceChildren();
-        modes.hidden = false;
-        reset.hidden = false;
-        begin();
-      }), form);
+    function startLocal(withComputer) {
+      computer = withComputer;
+      lobby.replaceChildren();
+      modes.hidden = false;
+      reset.hidden = false;
+      begin();
+    }
+    lobby.append(button("Play computer", () => startLocal(true)),
+      button("Host online", () => connect(true, window.DeadZoneNet.createJoinCode())),
+      button("Play on this device", () => startLocal(false)), form);
   }
 
   function connect(host, code) {
@@ -165,12 +170,28 @@
   }
 
   function canAct() {
-    return !match || (!match.pending && ruleset?.turn() === match.role);
+    return match ? !match.pending && ruleset?.turn() === match.role : !computer || ruleset?.turn() === 0;
   }
 
   function submit(move) {
     if (match) match.submit(move);
-    else ruleset.apply(move);
+    else if (ruleset.apply(move)) queueComputer();
+  }
+
+  function queueComputer() {
+    clearTimeout(computerTimer);
+    if (!computer || ruleset.turn() !== 1 || ruleset.over()) return;
+    const active = ruleset;
+    computerTimer = setTimeout(() => {
+      if (!dialog.open || ruleset !== active || !computer || active.turn() !== 1) return;
+      const move = active.ai();
+      if (move !== null && active.apply(move)) queueComputer();
+    }, 220);
+  }
+
+  function turnLabel(name, turn) {
+    return computer ? (turn === 1 ? "Computer (" + name + ") is thinking…" : "Your turn · " + name)
+      : name + " to move";
   }
 
   function button(label, action, className = "") {
@@ -201,6 +222,7 @@
   }
 
   function begin() {
+    clearTimeout(computerTimer);
     stop?.();
     stop = null;
     actions.replaceChildren();
@@ -213,6 +235,7 @@
     const trigger = event.target.closest("button[data-arcade]");
     if (!trigger || dialog.open) return;
     const game = selectedGame = trigger.dataset.arcade;
+    dialog.dataset.game = game;
     start = games[game];
     launcher = trigger;
     title.textContent = titles[game];
@@ -234,6 +257,8 @@
   dialog.querySelector(".arcade-exit").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {
     leaveMatch();
+    clearTimeout(computerTimer);
+    computer = false;
     lobby.replaceChildren();
     stop?.();
     stop = null;
@@ -284,14 +309,15 @@
       draw(col);
       return true;
     }
-    ruleset = { apply: drop, turn: () => turn - 1 };
+    ruleset = { apply: drop, turn: () => turn - 1,
+      over: () => Boolean(result), ai: () => window.DiscardBoardAI.four(slots) };
 
     function draw(focusColumn) {
-      status.textContent = result || player[turn] + " to move";
+      status.textContent = result || turnLabel(player[turn], turn - 1);
       const board = grid(7, "arcade-four", "Connect 4 board");
       for (let col = 0; col < 7; col++) {
         const node = cell(board, "Drop in column " + (col + 1), () => { if (canAct()) submit(col); }, "arcade-column", "↓");
-        node.disabled = Boolean(result || slots[col] || (match && ruleset.turn() !== match.role));
+        node.disabled = Boolean(result || slots[col] || !canAct());
       }
       slots.forEach((value, index) => {
         const node = cell(board, player[value] || "Empty", () => { if (canAct()) submit(index % 7); },
@@ -324,7 +350,8 @@
       draw(choice.to);
       return true;
     }
-    ruleset = { apply: move, turn: () => game.turn() === "w" ? 0 : 1 };
+    ruleset = { apply: move, turn: () => game.turn() === "w" ? 0 : 1,
+      over: () => game.game_over(), ai: () => game.computerMove(window.DiscardBoardAI.choose) };
     function choose(option) {
       submit({ from: option.from, to: option.to, promotion: option.promotion });
     }
@@ -335,7 +362,7 @@
         : game.in_stalemate() ? "Draw by stalemate."
         : game.in_draw() ? "Draw."
         : promotion ? moving + ": choose a promotion."
-        : moving + " to move" + (game.in_check() ? " · Check" : "");
+        : turnLabel(moving, ruleset.turn()) + (game.in_check() ? " · Check" : "");
       const board = grid(8, "arcade-chess", "Chessboard, white at the bottom");
       const legal = selected ? game.moves({ square: selected, verbose: true }) : [];
       const position = game.board();
@@ -382,7 +409,7 @@
     const previous = new Map();
     const team = value => value > 0 ? "Red" : "Black";
 
-    function movesFrom(index) {
+    function movesFrom(index, position, turn) {
       const piece = position[index];
       if (Math.sign(piece) !== turn) return [];
       const row = index >> 3;
@@ -408,8 +435,8 @@
       return moves;
     }
 
-    function legalMoves() {
-      const moves = forced < 0 ? position.flatMap((_, i) => movesFrom(i)) : movesFrom(forced);
+    function legalMoves(position, turn, forced) {
+      const moves = forced < 0 ? position.flatMap((_, i) => movesFrom(i, position, turn)) : movesFrom(forced, position, turn);
       const captures = moves.filter(move => move.jumped >= 0);
       return captures.length ? captures : moves;
     }
@@ -418,36 +445,44 @@
       return quietMoves >= 80 || (previous.get(turn + ":" + position.join(",")) || 0) >= 3;
     }
 
+    function playMove(board, side, option) {
+      const i = option.to;
+      const movingPiece = board[option.from];
+      board[i] = movingPiece;
+      board[option.from] = 0;
+      if (option.jumped >= 0) board[option.jumped] = 0;
+      const crowned = Math.abs(movingPiece) === 1 && (i >> 3) === (side === 1 ? 0 : 7);
+      if (crowned) board[i] = side * 2;
+      if (!crowned && option.jumped >= 0 && movesFrom(i, board, side).some(move => move.jumped >= 0)) {
+        return { turn: side, forced: i };
+      }
+      return { turn: -side, forced: -1 };
+    }
+
     function apply(move) {
       if (!move || isDraw()) return false;
-      const option = legalMoves().find(candidate => candidate.from === move.from && candidate.to === move.to);
+      const option = legalMoves(position, turn, forced).find(candidate => candidate.from === move.from && candidate.to === move.to);
       if (!option) return false;
-      const i = option.to;
       const movingPiece = position[option.from];
-      position[i] = movingPiece;
-      position[option.from] = 0;
-      if (option.jumped >= 0) position[option.jumped] = 0;
-      const crowned = Math.abs(movingPiece) === 1 && (i >> 3) === (turn === 1 ? 0 : 7);
-      if (crowned) position[i] = turn * 2;
-      if (!crowned && option.jumped >= 0 && movesFrom(i).some(move => move.jumped >= 0)) {
-        forced = selected = i;
-      } else {
+      ({ turn, forced } = playMove(position, turn, option));
+      selected = forced;
+      if (forced < 0) {
         quietMoves = option.jumped >= 0 || Math.abs(movingPiece) === 1 ? 0 : quietMoves + 1;
-        turn = -turn;
-        forced = selected = -1;
         const key = turn + ":" + position.join(",");
         previous.set(key, (previous.get(key) || 0) + 1);
       }
-      draw(i);
+      draw(option.to);
       return true;
     }
-    ruleset = { apply, turn: () => turn === 1 ? 0 : 1 };
+    ruleset = { apply, turn: () => turn === 1 ? 0 : 1,
+      over: () => isDraw() || !legalMoves(position, turn, forced).length,
+      ai: () => window.DiscardBoardAI.checkers(position, turn, forced, legalMoves, playMove) };
 
     function draw(focusIndex) {
-      const moves = legalMoves();
+      const moves = legalMoves(position, turn, forced);
       const over = !moves.length || isDraw();
       status.textContent = !moves.length ? team(-turn) + " wins!"
-        : over ? "Draw." : team(turn) + " to move" + (moves[0].jumped >= 0 ? " · Jump required" : "");
+        : over ? "Draw." : turnLabel(team(turn), ruleset.turn()) + (moves[0].jumped >= 0 ? " · Jump required" : "");
       const board = grid(8, "arcade-checkers", "Checkers board");
       position.forEach((piece, i) => {
         const dark = ((i >> 3) + i % 8) % 2;
@@ -504,6 +539,22 @@
     let drag = null;
     const finished = () => !lives || found === size;
     const board = grid(size, "arcade-cats", "Level " + catLevel + ", " + size + " by " + size + " Cat Courtyards board");
+    const header = document.createElement("div");
+    header.className = "cat-hud";
+    const level = document.createElement("strong");
+    level.textContent = "Level " + catLevel;
+    const hearts = document.createElement("span");
+    hearts.className = "cat-hearts";
+    const remaining = document.createElement("span");
+    remaining.className = "cat-found-count";
+    header.append(level, hearts, remaining);
+    const frame = document.createElement("div");
+    frame.className = "cat-frame";
+    play.append(header, frame);
+    frame.append(board);
+    play.dataset.catResult = "";
+    board.setAttribute("aria-describedby", "catInstructions");
+    rules.id = "catInstructions";
     const saveProgress = () => {
       try { localStorage.setItem(catProgressKey, JSON.stringify({ level: catLevel, unlocked: unlockedCatLevel })); } catch {}
     };
@@ -528,17 +579,47 @@
     });
 
     function report(message = "") {
-      status.textContent = "Level " + catLevel + " · " + size + "×" + size + " · " +
-        found + "/" + size + " cats · " + lives + (lives === 1 ? " life" : " lives") +
-        (found === size ? " · Solved! Next level unlocked." :
-          !lives ? " · Out of lives. Restart this level to try again." : message ? " · " + message : "");
+      status.textContent = found === size ? "Solved! Next level unlocked." :
+        !lives ? "Out of lives. Restart this level to try again." :
+        message === "No cat there" ? "No cat there · " + lives + (lives === 1 ? " life left" : " lives left") : message;
       next.disabled = catLevel >= unlockedCatLevel;
+      hearts.textContent = "♥".repeat(lives) + "♡".repeat(3 - lives);
+      hearts.setAttribute("aria-label", lives + " lives");
+      remaining.textContent = found + " / " + size + " cats";
+      play.dataset.catResult = found === size ? "won" : !lives ? "lost" : "";
+    }
+    function celebrate() {
+      const confetti = document.createElement("div");
+      confetti.className = "cat-confetti";
+      confetti.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 14; i++) {
+        const piece = document.createElement("span");
+        piece.style.setProperty("--left", (i * 37 % 100) + "%");
+        piece.style.setProperty("--delay", (i * 47 % 450) + "ms");
+        piece.style.setProperty("--hue", String(i * 67 % 360));
+        confetti.append(piece);
+      }
+      frame.append(confetti);
     }
     function renderTile(index) {
       const square = squares[index];
       const tile = tiles[index];
-      square.textContent = ["", "×", "🐈", "×"][tile];
+      square.textContent = tile === 1 || tile === 3 ? "×" : "";
+      if (tile === 2) {
+        const kitten = document.createElement("span");
+        kitten.className = "cat-kitten";
+        kitten.setAttribute("aria-hidden", "true");
+        kitten.style.setProperty("--fur", ["#ffcb80", "#fff4dd", "#d6c2f0", "#e19c72"][index % 4]);
+        const face = document.createElement("span");
+        face.className = "cat-face";
+        const shine = document.createElement("span");
+        shine.className = "cat-spark";
+        shine.textContent = "✦";
+        kitten.append(face);
+        square.append(kitten, shine);
+      }
       square.classList.toggle("cat-marked", tile === 1);
+      square.classList.toggle("cat-revealed", tile === 2);
       square.classList.toggle("arcade-conflict", tile === 3);
       square.setAttribute("aria-label", "Row " + (Math.floor(index / size) + 1) + ", column " +
         (index % size + 1) + ", " + colors[regions[index]] +
@@ -565,6 +646,7 @@
             saveProgress();
           }
           report("Cat found!");
+          if (found === size) celebrate();
         } else {
           tiles[index] = 3;
           lives--;
