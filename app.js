@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.2";
+const APP_VERSION = "6.7.3";
 const UPDATE_LOG = [
+  { version: "6.7.3", notes: ["Press R in solo Block Blast and confirm with Enter to restart."] },
   { version: "6.7.2", notes: ["Rebalanced Block Blast scoring for higher runs and improved simultaneous placement in Shared Board co-op."] },
   { version: "6.7.1", notes: ["Refreshed chat, profiles, tabs, and the Games library. New puzzle HUDs, brighter block pieces, and clearer score feedback for Block Blast and Tetris."] },
   { version: "6.7.0", notes: ["Redesigned the Games library and refreshed game interfaces. Chess, Checkers, Connect 4, Cat Courtyards, and Brick Toss now each open in their own game tab."] },
