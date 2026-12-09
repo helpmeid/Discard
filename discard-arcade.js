@@ -375,6 +375,8 @@
       let selected = null;
       let promotion = null;
       let lastMove = null;
+      let board = null;
+      let animateMove = false;
 
       function move(option) {
         if (!option || typeof option.from !== "string" || typeof option.to !== "string" ||
@@ -387,7 +389,8 @@
         if (!lastMove) return false;
         selected = promotion = null;
         actions.replaceChildren();
-        draw(choice.to);
+        animateMove = true;
+        draw();
         return true;
       }
       ruleset = { apply: move, turn: () => game.turn() === "w" ? 0 : 1,
@@ -404,7 +407,10 @@
           : promotion ? moving + ": choose a promotion."
           : turnLabel(moving, ruleset.turn()) + (game.in_check() ? " · Check" : "");
         const flipped = match?.role === 1;
-        const board = grid(8, "arcade-chess", "Chessboard, " + (flipped ? "black" : "white") + " at the bottom");
+        if (!board) board = grid(8, "arcade-chess", "Chessboard, " + (flipped ? "black" : "white") + " at the bottom");
+        const scroll = dialog.scrollTop;
+        const activeSquare = document.activeElement?.dataset.square;
+        const fragment = document.createDocumentFragment();
         const legal = selected ? game.moves({ square: selected, verbose: true }) : [];
         const position = game.board();
         for (let displayRow = 0; displayRow < 8; displayRow++) {
@@ -415,14 +421,14 @@
             const piece = position[r][c];
             const options = legal.filter(item => item.to === square);
             const label = square + (piece ? ", " + side(piece.color) + " " + names[piece.type] : ", empty");
-            const node = cell(board, label, () => {
+            const node = cell(fragment, label, () => {
               if (!canAct() || game.game_over() || promotion) return;
               if (options.length > 1) {
                 promotion = options;
                 draw(square);
                 actions.replaceChildren(...promotion.map(option =>
                   button(names[option.promotion], () => choose(option))));
-                actions.firstElementChild.focus();
+                actions.firstElementChild.focus({preventScroll:true});
               } else if (options.length) choose(options[0]);
               else {
                 selected = piece?.color === game.turn() && selected !== square ? square : null;
@@ -433,12 +439,26 @@
               (lastMove?.from === square || lastMove?.to === square ? "arcade-last-move " : "") +
               (piece?.type === "k" && piece.color === game.turn() && game.in_check() ? "arcade-in-check " : "") +
               (piece?.color === "w" ? "arcade-white" : "arcade-black"),
-            piece ? pieces[piece.type] : "", selected === square);
+            "", selected === square);
+            node.dataset.square = square;
+            if (piece) {
+              const symbol = document.createElement("span");
+              symbol.className = "arcade-chess-piece" + (animateMove && lastMove?.to === square ? " arcade-piece-arrive" : "");
+              symbol.textContent = pieces[piece.type] + "\uFE0E";
+              symbol.setAttribute("aria-hidden", "true");
+              node.append(symbol);
+              if (animateMove && lastMove?.to === square && lastMove.captured) node.classList.add("arcade-capture");
+            }
             if (displayCol === 0) node.dataset.rank = square[1];
             if (displayRow === 7) node.dataset.file = square[0];
-            if (square === focusSquare && canAct()) node.focus();
+            
           }
         }
+        board.replaceChildren(fragment);
+        const focus = focusSquare || activeSquare;
+        if (focus) board.querySelector(`[data-square="${focus}"]`)?.focus({preventScroll:true});
+        dialog.scrollTop = scroll;
+        animateMove = false;
       }
       draw();
     }
