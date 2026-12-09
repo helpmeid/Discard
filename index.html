@@ -1336,6 +1336,96 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   @media (max-width:430px) { #gamesHub .hub-art { min-height:76px; } #gamesHub .hub-text { padding:10px; } #gamesHub .hub-description { font-size:.76rem; } #gamesHub .hub-modes span { font-size:9px; } }
   @media (prefers-reduced-motion:reduce) { #gamesHub .hub-game { transition:none; } #gamesHub .hub-game:hover { transform:none; } }
 </style>
+
+<style id="discard-interface-refresh">
+  #authView .profile-home { border-radius:24px; }
+  #authView .profile-grid button { border-radius:17px; }
+  #chatView .sidebar { border-inline-end:1px solid var(--line); }
+  #chatView .sidebar-top { padding-bottom:12px; }
+  #chatView .chat-item { border:1px solid transparent;border-radius:13px;transition:background .15s,border-color .15s; }
+  #chatView .chat-item:is(.active,:focus-visible) { background:var(--hover);border-color:var(--line); }
+  #chatView .chat-item.active { box-shadow:inset 3px 0 var(--accent,#6b9df3); }
+  #chatView .conversation-header { background:var(--field);box-shadow:0 2px 9px #0714250b; }
+  #chatView .conversation-title { letter-spacing:-.02em;font-size:1rem; }
+  #chatView .conversation-header .avatar,#chatView .chat-item .avatar { box-shadow:inset 0 0 0 1px #ffffff44; }
+  #chatView .message-bubble { border-radius:6px 16px 16px 16px;box-shadow:0 2px 5px #101b2011; }
+  #chatView .message.mine .message-bubble { border-radius:16px 6px 16px 16px; }
+  #chatView .composer { border-radius:16px;box-shadow:0 3px 12px #101b2010; }
+  #chatView .composer:focus-within { border-color:var(--accent,#609179); }
+  #chatView .settings-panel,#chatView .chat-tools { border-radius:14px; }
+  #gamesHub .games-hub { background:radial-gradient(ellipse at 85% 0,#293d66,#142340 53%,#0f192c 100%); }
+  #gamesHub .hub-game { background:linear-gradient(155deg,#243958,#172744); }
+  #gamesHub .hub-game .profile-btn { background:linear-gradient(120deg,#365d94,#2e477c); }
+  #gamesHub .cover-art { border-bottom-color:#b2cbf355; }
+  body #discardBrowser .db-tab[aria-selected="true"] { box-shadow:inset 0 -2px #5598e5,0 1px 3px #18345818; }
+  body #discardBrowser .db-tab-select:focus-visible { outline-offset:-3px;border-radius:8px; }
+
+  body .discard-arcade[data-game="cat"] { background:radial-gradient(ellipse at 70% 0,#faf1df,#ede9db 82%); }
+  .discard-arcade[data-game="cat"] .arcade-window { max-width:555px;background:#fffcf2;border-color:#dfd4bb; }
+  .discard-arcade[data-game="cat"] .arcade-window > header { gap:12px;border-bottom-color:#e4dac4;padding-bottom:10px; }
+  .discard-arcade[data-game="cat"] h2 { color:#4b4540;font-size:clamp(1.45rem,6vw,2rem); }
+  .discard-arcade[data-game="cat"] .arcade-rules { font-size:.82rem;color:#60544b;max-width:55ch;line-height:1.5; }
+  .discard-arcade[data-game="cat"] .arcade-status { color:#3b7472;font-weight:800; }
+  .discard-arcade .cat-hud { background:#f2e8d4;border:1px solid #e0d3b8;border-radius:13px;padding:7px 10px;box-sizing:border-box; }
+  .discard-arcade .cat-hud > .cat-level,.discard-arcade .cat-hud > .cat-stats { border:0;border-radius:0;padding:0;background:none; }
+  .discard-arcade .cat-level { display:grid;gap:1px;color:#4a3d36; }
+  .discard-arcade .cat-level strong { font-size:1.16rem; }
+  .discard-arcade .cat-level span { color:#76685a;font-size:.69rem; }
+  .discard-arcade .cat-stats { display:flex;align-items:center;gap:8px; }
+  .discard-arcade .cat-found-count,.discard-arcade .cat-hearts { border:1px solid #dfcdb5;border-radius:999px;background:#fffaf0;padding:5px 8px; }
+  .discard-arcade .cat-hearts[data-lives="1"] { color:#9b2541;background:#ffe3e3; }
+  .discard-arcade .cat-frame { background:#fffcf3;box-shadow:0 4px 0 #d6c8ae,0 8px 23px #7d5c2e24; }
+  .discard-arcade .arcade-cats { gap:2px;background:#fffcf3;border-radius:7px; }
+  .discard-arcade .arcade-cats .arcade-cell { border-radius:2px; }
+  .discard-arcade .arcade-cats .cat-marked { color:#fffdf2;text-shadow:0 1px 2px #422d467f; }
+  .discard-arcade .arcade-cats .cat-revealed { box-shadow:inset 0 0 0 2px #fff9cc,inset 0 -3px #7652203c; }
+  .discard-arcade .arcade-cats .cat-edge-left { border-inline-start-color:#4f364f88; }
+  .discard-arcade .arcade-cats .cat-edge-top { border-block-start-color:#4f364f88; }
+  .discard-arcade[data-game="cat"] .arcade-actions { align-items:stretch; }
+  .discard-arcade[data-game="cat"] .arcade-actions .arcade-button { font-size:.78rem; }
+  .discard-arcade:is([data-game="chess"],[data-game="checkers"],[data-game="four"]) .arcade-window { background:linear-gradient(145deg,#23334a9c,#101827a8);border-color:#8395ba62; }
+  .discard-arcade:is([data-game="chess"],[data-game="checkers"],[data-game="four"]) .arcade-status { width:fit-content;padding:5px 11px;border:1px solid #b4c9ee55;border-radius:999px;background:#121f3790; }
+  .discard-arcade[data-game="toss"] .toss-canvas { border-radius:15px;border-color:#9391d9; }
+  .discard-arcade[data-game="toss"] .toss-stat { background:linear-gradient(145deg,#3e4d89,#27345f);border-color:#7488ab; }
+
+  #bbRoot { background:radial-gradient(ellipse at 50% 3%,#3e5ba0,#1b2c61 65%); }
+  #bbRoot .bb-stats strong { color:#f6f9ff;font-weight:870; }
+  #bbRoot .bb-stats > div:first-child strong { font-size:clamp(1.35rem,4vw,2.15rem);letter-spacing:-.045em; }
+  #bbRoot .bb-board-wrap { isolation:isolate;border-radius:12px; }
+  #bbRoot .bb-board { background:#101b44;border-color:#839cd3;box-shadow:0 9px 0 #111d45,0 16px 28px #101c4e83; }
+  #bbRoot .bb-cell.filled,#bbRoot .bb-shape span { background:linear-gradient(145deg,#ffffff4a,transparent 45%,#141e561f 65%,#12183c70),var(--tile);border:1px solid #ffffff59;box-shadow:inset 0 2px #ffffff6b,inset 0 -2px #18223c5e; }
+  #bbRoot .bb-piece { border-radius:13px;background:linear-gradient(155deg,#425d9a,#274173); }
+  #bbRoot .bb-flash { inset:21% 0 auto;width:auto;display:grid;justify-items:center;gap:2px;color:#f4f8ff;font-size:clamp(.8rem,2.7vw,1.2rem);text-shadow:0 2px 2px #171c3d,0 3px 9px #0c1839;z-index:5;opacity:0; }
+  #bbRoot .bb-flash.show { animation:none;opacity:1; }
+  #bbRoot .bb-clear-label { border:1px solid #f4d372;padding:3px 10px;border-radius:999px;background:#18254ee8;font-weight:850; }
+  #bbRoot .bb-clear-points { color:#ffe98a;font-size:clamp(1.65rem,6vw,3rem);line-height:1.05; }
+  #bbRoot .bb-clear-streak { color:#cbe7ff; }
+  #bbRoot .bb-flash[data-perfect="true"] .bb-clear-label { background:#67481d;border-color:#fff0a2; }
+
+  body #tetRoot { background:radial-gradient(ellipse at 51% -7%,#333b82,#171c4a 54%,#111434); }
+  #tetRoot .tet-shell .tet-top { width:min(100%,720px);margin:0 auto; }
+  #tetRoot .tet-shell .tet-content { --tet-w:min(300px,calc((100dvh - 125px) / 2));grid-template-columns:minmax(80px,116px) minmax(0,var(--tet-w)) minmax(105px,146px);grid-template-areas:"hold board next" "actions board metrics" "help board metrics";gap:10px 12px; }
+  #tetRoot .tet-shell .tet-side { display:contents; }
+  #tetRoot .tet-shell .tet-board-frame { grid-area:board;border:1px solid #7686c1;border-radius:12px;background:#222b5b;box-shadow:0 8px 25px #0b102d88; }
+  #tetRoot .tet-shell .tet-board { gap:1px;background:#0d1536; }
+  #tetRoot .tet-shell .tet-cell { border-radius:2px; }
+  #tetRoot .tet-shell .tet-cell.filled { background:linear-gradient(145deg,#ffffff44,transparent 45%,#12214342),var(--c);box-shadow:inset 0 1px #ffffff5d,inset 0 -1px #17245263; }
+  #tetRoot .tet-shell .tet-next-card { grid-area:next; }
+  #tetRoot .tet-shell .tet-hold-card { grid-area:hold; }
+  #tetRoot .tet-shell .tet-metrics { grid-area:metrics;grid-template-columns:1fr;gap:5px; }
+  #tetRoot .tet-shell .tet-card { padding:6px 8px;border-color:#606fa9;background:#242f64; }
+  #tetRoot .tet-shell .tet-card strong { font-size:clamp(.95rem,3vw,1.3rem); }
+  #tetRoot .tet-shell .tet-metrics .tet-card { display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap; }
+  #tetRoot .tet-shell .tet-actions { grid-area:actions;gap:4px; }
+  #tetRoot .tet-shell .tet-help { grid-area:help;line-height:1.5; }
+  #tetRoot .tet-shell .tet-mini { grid-template-columns:repeat(4,clamp(10px,2.6vh,16px));grid-template-rows:repeat(4,clamp(10px,2.6vh,16px));margin:3px auto; }
+  #tetRoot .tet-shell .tet-clear { position:absolute;z-index:3;inset:31% 3px auto;text-align:center;pointer-events:none;color:#ffea94;font-size:clamp(.92rem,3vw,1.35rem);font-weight:900;text-shadow:0 2px 7px #0a1234,0 0 14px #283050; }
+  @media(max-width:570px) {
+    #tetRoot .tet-shell .tet-content { grid-template-columns:minmax(0,min(59vw,var(--tet-w))) minmax(84px,120px);grid-template-areas:"board next" "board hold" "board metrics" "help actions";gap:6px; }
+    #tetRoot .tet-shell .tet-actions .tet-btn { padding:5px; }
+  }
+  @media(prefers-reduced-motion:reduce) { #chatView .chat-item { transition:none; } }
+</style>
 </head>
 <body>
   <div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
@@ -1590,13 +1680,13 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.7.0"></script>
+  <script src="app.js?v=6.7.1"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
   <script src="brick-toss.js?v=2"></script>
   <script src="cat-courtyards-puzzles.js?v=1"></script>
-  <script src="discard-arcade.js?v=6"></script>
+  <script src="discard-arcade.js?v=7"></script>
   <script src="garlic.js?v=4.1.2"></script>
   <script src="party-games.js?v=4.1.2"></script>
   <script src="hangman.js?v=4.1.2"></script>
@@ -1615,8 +1705,8 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="block-mystery.js?v=4"></script>
   <script src="free-draw.js?v=4.8.37"></script>
   <script src="meme-tower-defense.js?v=4.8.43"></script>
-  <script src="block-blast.js?v=6.3.10"></script>
-  <script src="tetris.js?v=5.4.9"></script>
+  <script src="block-blast.js?v=6.3.11"></script>
+  <script src="tetris.js?v=5.5.0"></script>
   <script src="game-time.js?v=3"></script>
   <section id="apexRoot" class="hidden" style="position:fixed;inset:0;z-index:1100;background:#10151c;display:flex;flex-direction:column;overflow:hidden" aria-label="Apex Collision"><button type="button" id="apexExit" style="align-self:flex-end;background:#1d2935;color:white;padding:6px 12px;border:0;cursor:pointer">Return to Discard</button><iframe id="apexFrame" title="Apex Collision racing game" style="flex:1;min-height:0;width:100%;border:0" allow="fullscreen"></iframe></section>
   <style>#apexRoot.hidden,#apexRoot.db-away{display:none!important}</style>

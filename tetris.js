@@ -10,12 +10,12 @@ const $=id=>document.getElementById('tet'+id);
 let root, board, active, queue = [], bag = [], held = null, holdUsed = false;
 let score = 0, lines = 0, level = 1, best = 0, playing = false, paused = false, over = false;
 let frame = null, last = null, gravity = 0, grounded = 0, lockResets = 0, dirty = true;
-let direction = null, repeatAt = 0;
+let direction = null, repeatAt = 0, playTime = 0, displayedSecond = -1;
 const heldKeys = new Map(), pointers = new Map(), oneShotKeys = new Set();
 const REPEAT_DELAY = 125, REPEAT_RATE = 33, LOCK_DELAY = 440;
 const key = 'discard-tetris-best-v1';
 const stageCells = [], displayed = Array(W * H).fill(null), previews = new Map();
-let displayedOverlay = null;
+let displayedOverlay = null, clearBannerTimer;
 function editableTarget(target) {
   return target instanceof Element && !!target.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]');
 }
@@ -73,7 +73,12 @@ function start() {
   bag = [];
   held = null;
   holdUsed = false;
-  score = lines = 0;
+  score = lines = playTime = 0;
+  displayedSecond = -1;
+  clearTimeout(clearBannerTimer);
+  setText("Time", "0:00");
+  $("Clear").getAnimations?.().forEach(animation => animation.cancel());
+  $("Clear").hidden = true;
   level = 1;
   playing = true;
   paused = over = false;
@@ -100,8 +105,15 @@ function tick(now) {
     dirty = true;
   }
   if (playing && !paused && !document.hidden) {
-    const dt = last === null ? 0 : Math.min(64, Math.max(0, now - last));
+    const passed = last === null ? 0 : Math.max(0, now - last);
+    const dt = Math.min(64, passed);
     last = now;
+    playTime += passed;
+    const seconds = Math.floor(playTime / 1000);
+    if (seconds !== displayedSecond) {
+      displayedSecond = seconds;
+      setText("Time", Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"));
+    }
     if (direction && now >= repeatAt) {
       press(direction);
       repeatAt = Math.max(repeatAt + REPEAT_RATE, now);
@@ -173,7 +185,22 @@ function lock() {
   const removed = H - kept.length;
   if (removed) {
     board = [...Array.from({ length: removed }, () => Array(W).fill('')), ...kept];
-    score += [0, 100, 300, 500, 800][removed] * level;
+    const gained = [0, 100, 300, 500, 800][removed] * level;
+    score += gained;
+    const banner = $("Clear");
+    const count = ["", "Single", "Double", "Triple", "Four lines"][removed];
+    banner.textContent = count + "  +" + gained.toLocaleString();
+    banner.hidden = false;
+    banner.getAnimations?.().forEach(animation => animation.cancel());
+    if (!banner.animate || $("Flash").hidden) {
+      clearTimeout(clearBannerTimer);
+      clearBannerTimer = setTimeout(() => { banner.hidden = true; }, 800);
+    } else {
+      banner.animate([{ opacity: 0, transform: "translateY(6px)" }, {
+        opacity: 1, transform: "translateY(0)", offset: .18
+      }, { opacity: 1, offset: .72 }, { opacity: 0, transform: "translateY(-15px)" }],
+      { duration: 850 }).onfinish = () => { banner.hidden = true; };
+    }
     lines += removed;
     level = 1 + Math.floor(lines / 10);
     if (!$('Flash').hidden && typeof $('Flash').animate === 'function') {
@@ -317,9 +344,9 @@ ${Object.entries(COLORS).map(([type,color])=>'#tetRoot .tet-color-'+type+'{--c:'
 @media(max-height:690px) and (min-width:651px){#tetRoot .tet-content{grid-template-columns:minmax(0,230px) minmax(0,250px)}}
 `;document.head.appendChild(style);
 root=document.createElement('section');root.id='tetRoot';root.className='hidden';root.innerHTML=`
-<div class="tet-shell"><header class="tet-top"><div><div class="tet-kicker">DISCARD ARCADE</div><h1>TETRIS</h1></div><button id="tetExit" class="tet-btn">✕ Close Tab</button></header>
-<div class="tet-content"><div class="tet-board-frame"><div id="tetBoard" class="tet-board" aria-label="10 by 20 Tetris board"></div><div id="tetFlash" class="tet-flash" aria-hidden="true"></div><div id="tetOverlay" class="tet-overlay hidden"></div></div>
-<aside class="tet-side"><div class="tet-metrics"><div class="tet-card"><small>SCORE</small><strong id="tetScore">0</strong></div><div class="tet-card"><small>BEST</small><strong id="tetBest">0</strong></div><div class="tet-card"><small>LINES</small><strong id="tetLines">0</strong></div><div class="tet-card"><small>LEVEL</small><strong id="tetLevel">1</strong></div></div><div class="tet-card"><small>NEXT</small><div id="tetNext"></div></div><div class="tet-card"><small>HOLD (C)</small><div id="tetHold"></div></div><div class="tet-actions"><button class="tet-btn" id="tetPause">Ⅱ Pause</button><button class="tet-btn" id="tetRestart">↻ Restart</button></div><div class="tet-help">← → or A/D move · ↑ or W rotate · ↓ or S soft drop<br>Space hard drop · C hold · P pause</div></aside></div>
+<div class="tet-shell"><header class="tet-top"><div><h1>TETRIS</h1></div><button id="tetExit" class="tet-btn">✕ Close Tab</button></header>
+<div class="tet-content"><div class="tet-board-frame"><div id="tetBoard" class="tet-board" aria-label="10 by 20 Tetris board"></div><div id="tetFlash" class="tet-flash" aria-hidden="true"></div><div id="tetClear" class="tet-clear" role="status" hidden></div><div id="tetOverlay" class="tet-overlay hidden"></div></div>
+<aside class="tet-side"><div class="tet-card tet-next-card"><small>Next</small><div id="tetNext"></div></div><div class="tet-card tet-hold-card"><small>Hold</small><div id="tetHold"></div></div><div class="tet-metrics"><div class="tet-card"><small>SCORE</small><strong id="tetScore">0</strong></div><div class="tet-card"><small>BEST</small><strong id="tetBest">0</strong></div><div class="tet-card"><small>LINES</small><strong id="tetLines">0</strong></div><div class="tet-card"><small>LEVEL</small><strong id="tetLevel">1</strong></div><div class="tet-card tet-clock"><small>TIME</small><strong id="tetTime">0:00</strong></div></div><div class="tet-actions"><button class="tet-btn" id="tetPause">Ⅱ Pause</button><button class="tet-btn" id="tetRestart">↻ Restart</button></div><div class="tet-help">← → or A/D move · ↑ or W rotate · ↓ or S soft drop<br>Space hard drop · C hold · P pause</div></aside></div>
 <div class="tet-controls"><button class="tet-btn" data-action="left">◀</button><button class="tet-btn" data-action="rotate">↻</button><button class="tet-btn" data-action="right">▶</button><button class="tet-btn" data-action="down">▼</button><button class="tet-btn primary" data-action="drop">DROP</button><button class="tet-btn" data-action="hold">HOLD</button></div><div class="tet-playtime" data-playtime="tetris">0h 0m played</div>
 </div>`;document.body.appendChild(root);
 $('Exit').onclick=close;$('Pause').onclick=togglePause;$('Restart').onclick=start;

@@ -602,7 +602,15 @@
       hearts.className = "cat-hearts";
       const remaining = document.createElement("span");
       remaining.className = "cat-found-count";
-      header.append(level, hearts, remaining);
+      const levelDetails = document.createElement("div");
+      levelDetails.className = "cat-level";
+      const sizeLabel = document.createElement("span");
+      sizeLabel.textContent = size + " × " + size + " board";
+      levelDetails.append(level, sizeLabel);
+      const stats = document.createElement("div");
+      stats.className = "cat-stats";
+      stats.append(remaining, hearts);
+      header.append(levelDetails, stats);
       const frame = document.createElement("div");
       frame.className = "cat-frame";
       play.append(header, frame);
@@ -657,6 +665,7 @@
         hearts.textContent = "♥".repeat(lives) + "♡".repeat(3 - lives);
         hearts.setAttribute("aria-label", lives + " lives");
         remaining.textContent = found + " / " + size + " cats";
+      hearts.dataset.lives = String(lives);
         play.dataset.catResult = found === size ? "won" : !lives ? "lost" : "";
       }
       function celebrate() {

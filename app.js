@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.0";
+const APP_VERSION = "6.7.1";
 const UPDATE_LOG = [
+  { version: "6.7.1", notes: ["Refreshed chat, profiles, tabs, and the Games library. New puzzle HUDs, brighter block pieces, and clearer score feedback for Block Blast and Tetris."] },
   { version: "6.7.0", notes: ["Redesigned the Games library and refreshed game interfaces. Chess, Checkers, Connect 4, Cat Courtyards, and Brick Toss now each open in their own game tab."] },
   { version: "6.6.9", notes: ["Smoother Tetris with frame-driven controls and efficient board updates. Improved board-game visuals, Cat Courtyards marking, and Brick Toss feedback."] },
   { version: "6.6.8", notes: ["Redesigned Cat Courtyards with animated cats and puzzle feedback. Added computer opponents to Chess, Checkers, and Connect 4."] },
