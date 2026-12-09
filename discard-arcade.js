@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const puzzles = [["1100","1332","1332","1332"],["1100","1002","1332","1332"],["1102","1112","3322","3322"],["21110","24113","24313","24333","24443"],["30221","32221","32222","33244","33244"],["11000","11100","11222","22233","44443"],["111220","311122","333222","354444","354444","554444"],["000122","031122","033322","333322","333452","333555"],["022222","022112","224111","224335","224455","255555"],["0000111","0000111","0021111","3321111","3335146","3335166","5555166"],["2222000","2222122","2222222","2235444","2235444","6665444","6666444"],["0233311","2233311","2233331","3333344","3333544","3663544","6663344"]];
   const titles = {
     chess: "Chess", checkers: "Checkers", four: "Connect 4",
     cat: "Cat Courtyards", toss: "Brick Toss"
@@ -477,80 +476,159 @@
     draw();
   }
 
-  let catLevel = 0;
+  const catProgressKey = "discard-cat-courtyards-generated-v1";
+  const catCache = new Map();
+  let catLevel = 1;
+  let unlockedCatLevel = 1;
   try {
-    const saved = Number(localStorage.getItem("discard-cat-courtyards-level"));
-    if (Number.isInteger(saved) && puzzles[saved]) catLevel = saved;
+    const progress = JSON.parse(localStorage.getItem(catProgressKey) || "{}");
+    if (Number.isSafeInteger(progress.unlocked) && progress.unlocked > 0) unlockedCatLevel = progress.unlocked;
+    if (Number.isSafeInteger(progress.level) && progress.level > 0 && progress.level <= unlockedCatLevel) catLevel = progress.level;
   } catch {}
 
   function catCourtyards() {
-    rules.textContent = "Find one hidden cat per color. Cats never share a row or column, and no two cats touch, even diagonally.";
-    const regions = puzzles[catLevel].join("");
-    const size = puzzles[catLevel].length;
-    const tiles = Array(regions.length).fill(0);
-    const colors = ["Lilac", "Mint", "Peach", "Sky", "Rose", "Lemon", "Teal"];
-    const solution = new Set();
-    function locate(row, columns, usedRegions, lastColumn) {
-      if (row === size) return true;
-      for (let col = 0; col < size; col++) {
-        const index = row * size + col;
-        const region = 1 << Number(regions[index]);
-        const column = 1 << col;
-        if ((columns & column) || (usedRegions & region) || Math.abs(lastColumn - col) <= 1) continue;
-        if (locate(row + 1, columns | column, usedRegions | region, col)) {
-          solution.add(index);
-          return true;
-        }
-      }
-      return false;
+    rules.textContent = "One cat per color, row, and column. Cats can’t touch, even diagonally. Tap once to mark or clear an X, tap twice to guess, or drag to mark multiple squares.";
+    let puzzle = catCache.get(catLevel);
+    if (!puzzle) {
+      puzzle = window.generateDiscardCatPuzzle(catLevel);
+      if (catCache.size >= 4) catCache.delete(catCache.keys().next().value);
+      catCache.set(catLevel, puzzle);
     }
-    locate(0, 0, 0, -3);
-    let mark = false;
-    let misses = 0;
+    const { regions, size, cats } = puzzle;
+    const solution = new Set(cats);
+    const tiles = Array(regions.length).fill(0);
+    const colors = ["Lilac", "Mint", "Peach", "Sky", "Rose", "Lemon", "Teal", "Slate", "Tan", "Chartreuse"];
+    let lives = 3;
     let found = 0;
-    const markButton = button("Search mode", () => {
-      mark = !mark;
-      markButton.textContent = mark ? "Mark mode" : "Search mode";
-      markButton.setAttribute("aria-pressed", String(mark));
-    });
-    markButton.setAttribute("aria-pressed", "false");
-    function changePuzzle(index) {
-      catLevel = (index + puzzles.length) % puzzles.length;
-      try { localStorage.setItem("discard-cat-courtyards-level", String(catLevel)); } catch {}
+    let lastTap = null;
+    let drag = null;
+    const finished = () => !lives || found === size;
+    const board = grid(size, "arcade-cats", "Level " + catLevel + ", " + size + " by " + size + " Cat Courtyards board");
+    const saveProgress = () => {
+      try { localStorage.setItem(catProgressKey, JSON.stringify({ level: catLevel, unlocked: unlockedCatLevel })); } catch {}
+    };
+    function changeLevel(direction) {
+      const next = catLevel + direction;
+      if (next < 1 || next > unlockedCatLevel) return;
+      catLevel = next;
+      saveProgress();
       begin();
     }
-    actions.append(button("Previous puzzle", () => changePuzzle(catLevel - 1)), markButton,
-      button("Next puzzle", () => changePuzzle(catLevel + 1)));
+    const previous = button("Previous level", () => changeLevel(-1));
+    previous.disabled = catLevel === 1;
+    const next = button("Next level", () => changeLevel(1));
+    actions.append(previous, next);
+    const squares = tiles.map((_, index) => {
+      const square = cell(board, "", event => {
+        // Physical mouse/touch input is handled by the board. Keyboard activation uses the same tap rules.
+        if (event.detail === 0) tap(index);
+      }, "region-" + regions[index]);
+      square.dataset.catTile = String(index);
+      return square;
+    });
 
-    function draw(focusIndex) {
-      const won = found === size;
-      const lost = misses >= 3;
-      status.textContent = "Puzzle " + (catLevel + 1) + "/" + puzzles.length + " · " +
-        found + "/" + size + " cats · " + (won ? "Solved!" : lost ? "Out of guesses. Restart to try again." :
-          (3 - misses) + " guesses left" + (focusIndex !== undefined && tiles[focusIndex] === 3 ? " · No cat there" : ""));
-      const board = grid(size, "arcade-cats", "Cat Courtyards puzzle");
-      tiles.forEach((tile, i) => {
-        const region = Number(regions[i]);
-        const node = cell(board,
-          "Row " + (Math.floor(i / size) + 1) + ", column " + (i % size + 1) + ", " + colors[region] +
-            (tile === 1 ? ", cat found" : tile === 2 ? ", marked" : tile === 3 ? ", no cat" : ", hidden"),
-          () => {
-            if (won || lost || tile === 1 || tile === 3) return;
-            if (mark) tiles[i] = tile === 2 ? 0 : 2;
-            else if (solution.has(i)) {
-              tiles[i] = 1;
-              found++;
-            } else {
-              tiles[i] = 3;
-              misses++;
-            }
-            draw(i);
-          }, "region-" + region + (tile === 3 ? " arcade-conflict" : ""),
-          tile === 1 ? "🐈" : tile === 2 ? "×" : tile === 3 ? "·" : "");
-        if (i === focusIndex) node.focus();
-      });
+    function report(message = "") {
+      status.textContent = "Level " + catLevel + " · " + size + "×" + size + " · " +
+        found + "/" + size + " cats · " + lives + (lives === 1 ? " life" : " lives") +
+        (found === size ? " · Solved! Next level unlocked." :
+          !lives ? " · Out of lives. Restart this level to try again." : message ? " · " + message : "");
+      next.disabled = catLevel >= unlockedCatLevel;
     }
-    draw();
+    function renderTile(index) {
+      const square = squares[index];
+      const tile = tiles[index];
+      square.textContent = ["", "×", "🐈", "×"][tile];
+      square.classList.toggle("cat-marked", tile === 1);
+      square.classList.toggle("arcade-conflict", tile === 3);
+      square.setAttribute("aria-label", "Row " + (Math.floor(index / size) + 1) + ", column " +
+        (index % size + 1) + ", " + colors[regions[index]] +
+        [", hidden", ", marked", ", cat found", ", checked, no cat"][tile]);
+    }
+    function mark(index) {
+      if (tiles[index] !== 0) return;
+      tiles[index] = 1;
+      renderTile(index);
+    }
+    function tap(index) {
+      if (finished() || tiles[index] >= 2) {
+        lastTap = null;
+        return;
+      }
+      const now = performance.now();
+      if (lastTap?.index === index && now - lastTap.time <= 380) {
+        lastTap = null;
+        if (solution.has(index)) {
+          tiles[index] = 2;
+          found++;
+          if (found === size && catLevel === unlockedCatLevel) {
+            unlockedCatLevel++;
+            saveProgress();
+          }
+          report("Cat found!");
+        } else {
+          tiles[index] = 3;
+          lives--;
+          report("No cat there");
+        }
+      } else {
+        lastTap = { index, time: now };
+        tiles[index] = tiles[index] === 1 ? 0 : 1;
+        report();
+      }
+      renderTile(index);
+    }
+
+    function tileAt(node) {
+      const square = node?.closest?.("[data-cat-tile]");
+      return square && board.contains(square) ? Number(square.dataset.catTile) : -1;
+    }
+    function paintPath(from, to) {
+      const x = from % size;
+      const y = Math.floor(from / size);
+      const dx = to % size - x;
+      const dy = Math.floor(to / size) - y;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+      for (let step = 0; step <= steps; step++) {
+        mark(Math.round(y + dy * step / steps) * size + Math.round(x + dx * step / steps));
+      }
+    }
+    function movePointer(event) {
+      const index = tileAt(document.elementFromPoint(event.clientX, event.clientY));
+      if (index < 0) return;
+      if (!drag.painting && index !== drag.start) {
+        drag.painting = true;
+        lastTap = null;
+      }
+      if (drag.painting) paintPath(drag.last, index);
+      drag.last = index;
+    }
+    board.onpointerdown = event => {
+      if (finished() || drag || event.button !== 0) return;
+      const index = tileAt(event.target);
+      if (index < 0) return;
+      event.preventDefault();
+      drag = { pointer: event.pointerId, start: index, last: index, painting: false };
+      board.setPointerCapture(event.pointerId);
+      squares[index].focus({ preventScroll: true });
+    };
+    board.onpointermove = event => {
+      if (drag?.pointer === event.pointerId) movePointer(event);
+    };
+    board.onpointerup = event => {
+      if (drag?.pointer !== event.pointerId) return;
+      movePointer(event);
+      const index = tileAt(document.elementFromPoint(event.clientX, event.clientY));
+      if (!drag.painting && index === drag.start) tap(index);
+      drag = null;
+    };
+    board.onlostpointercapture = board.onpointercancel = event => {
+      if (drag?.pointer === event.pointerId) {
+        drag = null;
+        lastTap = null;
+      }
+    };
+    tiles.forEach((_, index) => renderTile(index));
+    report();
   }
 
   function brickToss() {

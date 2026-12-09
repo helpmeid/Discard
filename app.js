@@ -218,8 +218,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.6.6";
+const APP_VERSION = "6.6.7";
 const UPDATE_LOG = [
+  { version: "6.6.7", notes: ["Cat Courtyards now generates progressively larger levels, with three lives, double-tap guesses, and drag marking."] },
   { version: "6.6.6", notes: ["Online join codes for Chess, Checkers, and Connect 4. Brick Toss now has training, wins, eggs, and pets. Cat Courtyards now hides the cats."] },
   { version: "6.6.5", notes: ["Added Chess, Checkers, Connect 4, Cat Courtyards, and Brick Toss to Games."] },
   { version: "6.6.4", notes: ["Block Mystery: start immediately when all players vote, slower and less accurate NPCs, improved lobby joining. Apex loading fix."] },
