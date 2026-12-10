@@ -275,7 +275,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.11";
+const APP_VERSION = "6.7.12";
 const UPDATE_LOG = [
   { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
   { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
