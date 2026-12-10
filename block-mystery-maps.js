@@ -137,6 +137,15 @@
     for(let j=1;j<depth-1;j++)for(let i=1;i<width-1;i++)if(outside(i,j)){const old=grid[j][i];put(i,j,1);if(!connected())put(i,j,old);}
     // Only hide exterior tiles that are fully separated from walkable space.
     for(let j=0;j<depth;j++)for(let i=0;i<width;i++)if(outside(i,j)&&grid[j][i]===1&&[[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>grid[j+b]?.[i+a]!==0))put(i,j,3);
+    // Distinct room partitions, alcoves and winding corridors per map.
+    for(let n=0;n<4;n++){
+      const i=3+Math.floor(seed(41+n*4)*(width-6)),j=3+Math.floor(seed(42+n*4)*(depth-6));
+      const horizontal=seed(43+n*4)>.5;
+      const length=3+Math.floor(seed(44+n*4)*4);
+      const gap=1+Math.floor(seed(70+n)*Math.max(1,length-2));
+      for(let k=0;k<length;k++)if(k!==gap)cover(i+(horizontal?k:0),j+(horizontal?0:k));
+      if(map.id%3===0){cover(i+1,j+1);cover(i+1,j+2);}
+    }
     const sectors = [[2,2],[width-3,2],[2,depth-3],[width-3,depth-3],[x,z]];
     const landmarks = [];
     for (const [i, [a, b]] of sectors.entries()) {
