@@ -83,7 +83,7 @@
   function compactBackup(source) {
     const size = value => new Blob([JSON.stringify(value)]).size;
     const limit = 8 * 1024 * 1024;
-    const copy = { ...source, meta: { ...source.meta }, chats: source.chats.map(chat => ({ ...chat, messages: [...(chat.messages || [])] })) };
+    const copy = { ...source, meta: { ...source.meta }, chats: source.chats.map(chat => ({ ...chat, messages: (chat.messages || []).map(message => message.file && Number(message.createdAt) < Date.now() - 7 * 86400000 ? { ...message, file: null, text: message.text || "[File expired]" } : message) })) };
     if (size(copy) <= limit) return copy;
     // Saved GIFs are device-local and can dominate the backup.
     delete copy.meta.gifs;
@@ -102,22 +102,26 @@
     return copy;
   }
 
-  async function migrate(backup) {
+  async function migrate(backup, progress = () => {}) {
+    progress(5, "Verifying server login");
     const supabase = getClient();
     const user = await requireUser(supabase);
     if (backup?.format !== "discard-backup" || backup.version !== 1 || !backup.meta?.me?.id || !backup.meta?.me?.username) {
       throw new Error("The local account data is not a valid Discard backup.");
     }
 
+    progress(15, "Preparing compact backup");
     backup = compactBackup(backup);
     const file = new Blob([JSON.stringify(backup)], { type: "application/json" });
     const filePath = `${user.id}/${backup.meta.me.id}/account-v1.json`;
+    progress(30, "Uploading backup");
     const { error: uploadError } = await supabase.storage.from(bucket).upload(filePath, file, {
       contentType: "application/json",
       upsert: true
     });
     if (uploadError) throw new Error(`Could not upload the account backup: ${uploadError.message}`);
 
+    progress(65, "Registering account");
     const { error: registerError } = await supabase.rpc("register_discard_account_migration", {
       p_legacy_id: backup.meta.me.id,
       p_username: backup.meta.me.username,
@@ -126,6 +130,7 @@
       p_version: backup.version
     });
     if (registerError) throw new Error(`The backup uploaded, but server registration failed: ${registerError.message}. Retry the migration; your local account is unchanged.`);
+    progress(80, "Migrating friends and messages");
     const { error: liveMigrationError } = await supabase.rpc("discard_migrate_local_account", {
       p_legacy_id: backup.meta.me.id,
       p_username: backup.meta.me.username,
@@ -135,6 +140,7 @@
     });
     if (liveMigrationError) throw new Error(`The backup is safe on the server, but live data migration failed: ${liveMigrationError.message}. Retry the migration; your local account is unchanged.`);
     localStorage.setItem(`discard-server-account:${backup.meta.me.id}`, user.id);
+    progress(100, "Migration complete");
     return true;
   }
 
