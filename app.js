@@ -276,12 +276,14 @@ window.setInterval(()=>{
 },45000);
 let activeChatId = null;
 let refreshing = false;
+let refreshQueued = false;
 let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.18";
+const APP_VERSION = "6.7.19";
 const UPDATE_LOG = [
+  { version: "6.7.19", notes: ["Fixed stale conversation rendering and queued overlapping refreshes; server messages no longer imply delivery without recipient confirmation."] },
   { version: "6.7.18", notes: ["Mirrored your own camera preview, combined peer and server online indicators, and removed a redundant snapshot download after sending messages."] },
   { version: "6.7.17", notes: ["Restored private friend nicknames in server-backed chats and friend lists."] },
   { version: "6.7.16", notes: ["Redesigned release notes with a featured latest release and clearer history.", "Improved call controls, responsive participant layout, media feedback and ringing timeout cleanup."] },
@@ -3443,7 +3445,8 @@ async function openChatView() {
 }
 
 async function refreshSnapshot() {
-  if (refreshing || !currentUser) return;
+  if (!currentUser) return;
+  if (refreshing) { refreshQueued = true; return; }
   refreshing = true;
   try {
     const previousSnapshot = snapshot;
@@ -3467,7 +3470,7 @@ async function refreshSnapshot() {
     const activeChat = snapshot.chats.find(chat => chat.id === activeChatId);
     const next = {
       list: JSON.stringify(snapshot.chats.map(chat => [chat.id, chat.name, chat.avatar, chat.online, chat.rev, chat.messages.length, chat.unread, chat.pinned])),
-      conversation: JSON.stringify([activeChatId, activeChat && [activeChat.rev, activeChat.name, activeChat.avatar, activeChat.online, activeChat.ownerId, activeChat.members.map(member => [member.id, member.displayName, member.username, member.avatar?.length || 0])]]),
+      conversation: JSON.stringify([activeChatId, activeChat && [activeChat.rev, activeChat.messages.map(m => [m.id,m.text,m.pending,m.readBy,m.reactions,Boolean(m.image),Boolean(m.file)]), activeChat.name, activeChat.avatar, activeChat.online, activeChat.ownerId, activeChat.members.map(member => [member.id, member.displayName, member.username, member.avatar?.length || 0])]]),
       friends: JSON.stringify([snapshot.friends, snapshot.requests, snapshot.user.id])
     };
     const viewing = activeChat && !document.hidden && document.hasFocus() && (!window.discardBrowserTabs?.activeTab || window.discardBrowserTabs.activeTab() === "discard");
@@ -3490,6 +3493,7 @@ async function refreshSnapshot() {
     else if (serverMode) reportServerError(error);
   } finally {
     refreshing = false;
+    if (refreshQueued) { refreshQueued = false; void refreshSnapshot(); }
   }
 }
 
