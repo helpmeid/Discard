@@ -486,6 +486,13 @@
       const cameraInput=spectating?{...input,yaw:follow.yaw,pitch:follow.pitch??0,zoom:.25,shiftLock:false}:input;
       const back=cameraAt(follow,cameraInput,dt);
       torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=29+Math.sin(time*19)*.8;const pulse=Math.sin(time*1.7+view.map*2.1);if(pulse>.985)torch.intensity*=.68;
+      for(const d of view.doors||[]){
+        map.grid[d.j][d.i]=d.open||d.closet?0:1;
+        const angle=(d.horizontal?0:Math.PI/2)+(d.open?Math.PI/2:0);
+        const offset=d.open?1.12:0;
+        box(d.x+(d.horizontal?offset:0),1.3,d.z+(d.horizontal?0:offset),2.35,2.6,.14,d.closet?0x392820:0x594436,0,angle);
+        box(d.x+(d.horizontal?.85:0),1.2,d.z+(d.horizontal?0:.85),.12,.12,.12,0xa58b50);
+      }
       let shadowCount=0;
       for(const p of people) {
         matrix.makeTranslation(p.x,.021,p.z);
