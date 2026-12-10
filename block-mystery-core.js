@@ -152,13 +152,13 @@
         this.phase = 'lobby';
         return;
       }
-      this.phase = 'vote';
-      this.deadline = this.time+this.voteSeconds;
-      if (this.rotation.length < 3) {
-        const last = new Set(this.rotation);
-        this.rotation.push(...this.shuffled(maps.map(map => map.id).filter(id => !last.has(id))));
+      if(!this.rotation.length){
+        this.rotation=this.shuffled(maps.map(map=>map.id));
+        if(this.rotation[0]===this.lastMap && this.rotation.length>1)this.rotation.push(this.rotation.shift());
       }
-      this.choices = this.rotation.splice(0,3);
+      this.choices=[this.rotation.shift()];
+      this.lastMap=this.choices[0];
+      this.startRound();
     }
 
     vote(id, option) {
