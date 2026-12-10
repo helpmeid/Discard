@@ -375,7 +375,7 @@
         players:this.players.map(p => ({
           id:p.id,name:p.name,bot:p.bot,look:((p.drawn && p.alive)||p.id===id||this.phase==='result')
             ? p.look : {...p.look,knife:0,gun:0,effect:0},
-          x:p.x,y:p.y,z:p.z,yaw:p.yaw,speed:p.speed,alive:p.alive,
+          x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,speed:p.speed,alive:p.alive,
           weapon:p.drawn && p.alive ? (p.role === ROLE.murderer?'knife':'gun') : '',
           swinging:p.swing > this.time, role:this.phase === 'result' ? p.role : undefined,
         })),
