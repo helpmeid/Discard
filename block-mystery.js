@@ -11,7 +11,7 @@
     Innocent:'Survive, collect coins, and recover the Sheriff’s dropped gun.',
   };
   const lowDevice = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8)<=4 || matchMedia('(any-pointer: coarse)').matches;
-  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO','KeyE']);
+  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO','KeyE','KeyR','KeyT']);
   const keys = new Set();
   let nodes, renderer, loadPromise, loading = false, rendererError = '';
   let active=false, profile, look, bank=0, low=lowDevice;
@@ -19,7 +19,7 @@
   let uiKey='', rosterKey='', storedVote, watchId='', lastRound=-1, lastFocus='', focusDefault=true, yaw=0, pitch=0;
   let zoom=.25, shiftLock=false, aimPoint=null;
   const orbitTouches=new Map();
-  let moveX=0, moveZ=0, attack=false, throwKnife=false, jump=false, equip=false, drag=null, touchMove=null;
+  let ability="", moveX=0, moveZ=0, attack=false, throwKnife=false, jump=false, equip=false, drag=null, touchMove=null;
   const bridge = () => root.blockMysteryDiscard;
   const visible = () => active && !document.hidden && !nodes.shell.classList.contains('db-away');
   const element = (tag, attrs={}, ...children) => {
@@ -82,7 +82,7 @@
       control.addEventListener('pointerdown',e=>{e.preventDefault();action();});
       control.addEventListener('click',e=>{if(!e.detail)action();});
     }
-    const touch=element('div',{class:'bm-touch'},moveZone,element('div',{class:'bm-touch-actions'},jumpButton,strike,button('Throw',()=>fire(undefined,true),'bm-strike')));
+    const touch=element('div',{class:'bm-touch'},moveZone,element('div',{class:'bm-touch-actions'},jumpButton,strike,button('Throw',()=>fire(undefined,true),'bm-strike'),button('Rush',()=>ability='rush','bm-strike'),button('Sense',()=>ability='sense','bm-strike')));
     const stage=element('div',{class:'bm-stage'},canvas,menu,hud,touch);
     shell.append(header,stage);
     document.body.append(shell);
@@ -208,7 +208,7 @@
   function resetInput() {
     keys.clear(); orbitTouches.clear(); aimPoint=null;
     drag=null; touchMove=null; moveX=0; moveZ=0;
-    jump=false; attack=false; throwKnife=false; equip=false;
+    jump=false; attack=false; throwKnife=false; ability=""; equip=false;
     if(nodes) { nodes.thumb.style.transform=''; nodes.stick.style.left=''; nodes.stick.style.top=''; }
   }
   function command() {
@@ -223,7 +223,7 @@
       x:has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+moveX,
       z:has('KeyW','ArrowUp')-has('KeyS','ArrowDown')+moveZ,
       yaw:aimYaw,pitch:aimPitch,moveYaw:yaw,strafe:shiftLock || zoom<.75,
-      attack,throwKnife,jump:jump || keys.has('Space'),equip,
+      attack,throwKnife,ability,jump:jump || keys.has('Space'),equip,
     });
   }
   window.addEventListener('keydown',e=>{
@@ -235,6 +235,8 @@
     if(e.repeat) return;
     if(e.code==='KeyF') fire();
     if(e.code==='KeyE') fire(undefined,true);
+    if(e.code==='KeyR') ability='rush';
+    if(e.code==='KeyT') ability='sense';
     if(e.code==='KeyQ' || e.code==='Digit1') equip=true;
     if(e.code==='ShiftLeft' || e.code==='ShiftRight') toggleLock();
     if(e.code==='KeyI') changeZoom(-1);
@@ -441,7 +443,7 @@
     if(match) {
       const self=state?.players.find(a=>a.id===me);
       if(state?.phase==='play' && self?.alive) match.input(me,command());
-      attack=false; throwKnife=false; jump=false; equip=false;
+      attack=false; throwKnife=false; ability=""; jump=false; equip=false;
       match.step(dt);
       update(match.view(me));
       if(mode==='host' && now>=nextSend) {
@@ -453,7 +455,7 @@
       const playing=state?.phase==='play' && self?.alive;
       nextSend=now+(playing?40:750);
       const sent=room.send(hostId,playing ? {type:'input',command:command()} : {type:'ping'},true);
-      if(sent) { attack=false; throwKnife=false; jump=false; equip=false; }
+      if(sent) { attack=false; throwKnife=false; ability=""; jump=false; equip=false; }
     }
     if(room && now>=nextPing) {
       nextPing=now+1500;
@@ -641,6 +643,7 @@
     const roundLabel=maps[state.map].name;
     const seconds=Math.floor(state.seconds/60)+':'+String(state.seconds%60).padStart(2,'0');
     const chips=[roundLabel,'Round '+state.round+' · '+seconds,state.role||'Spectator'];
+    if(alive && state.abilities) chips.push('R Rush '+(state.abilities.rush||'Ready')+' · T Sense '+(state.abilities.sense||'Ready'));
     if(state.warmup && alive) chips.push('Weapons in '+state.warmup+'s');
     const key=chips.join('|');
     if(nodes.top.dataset.key!==key) {
@@ -676,8 +679,8 @@
   function drawNames(frame) {
     const show=new Set();
     if(frame) for(const p of frame.people) {
-      if(p===frame.follow || !p.alive || Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>4 ||
-        !clearLine(frame.map,frame.follow,p)) continue;
+      if(p===frame.follow || !p.alive || (!state?.abilities?.sensing && (Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>4 ||
+        !clearLine(frame.map,frame.follow,p)))) continue;
       const projected=renderer.project(p.x,2.33+p.y,p.z);
       if(!projected.visible || projected.x<3 || projected.x>97 || projected.y<8 || projected.y>95) continue;
       if(!nodes.labels.has(p.id)) {
