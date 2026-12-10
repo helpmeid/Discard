@@ -284,7 +284,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.27";
+const APP_VERSION = "6.7.28";
 const UPDATE_LOG = [
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
@@ -1187,7 +1187,7 @@ function lastReadAt(chat) {
 
 function unreadCount(chat) {
   const since = lastReadAt(chat);
-  return chat.messages.filter(message => message.sender !== state.me.id && message.createdAt > since).length;
+  return new Set(chat.messages.filter(message => message.sender !== state.me.id && message.createdAt > since && !message.readBy?.includes(state.me.id)).map(message => message.id)).size;
 }
 
 function markChatRead(chat) {
@@ -2366,8 +2366,10 @@ async function serverBackedApi(route, method, body) {
     payload.text = body.text;
   } else if (route === "/api/read") {
     const chat = state.chats.find(item => item.id === body.chatId);
-    const latest = chat?.messages.at(-1);
-    if (!chat || !latest) return { ok: true };
+    if (!chat) return { ok: true };
+    markChatRead(chat);
+    const latest = [...chat.messages].reverse().find(m => !m.peerBridge);
+    if (!chat.serverId || !latest) return { ok: true };
     action = "read.mark";
     payload = { conversationId: chat.serverId || chat.id, messageId: latest.serverId || latest.id };
   } else if (route === "/api/profile") {
@@ -2457,6 +2459,7 @@ async function serverBackedApi(route, method, body) {
   }
   if (!action) fail("That server action is not available.");
   const result = await live.liveAction(state.me.id, action, payload);
+  if (action === "read.mark") return result ?? { ok: true };
   if (action === "message.send") { renderedKeys.conversation = ""; renderedKeys.list = ""; notify(); return result ?? { ok: true }; }
   const snapshot = await live.liveSnapshot(state.me.id);
   applyServerSnapshot(snapshot);
@@ -3489,7 +3492,7 @@ async function refreshSnapshot() {
       const previousMessages = new Set(previousSnapshot.chats.flatMap(chat => chat.messages.map(message => message.id)));
       for (const chat of snapshot.chats) {
         for (const message of chat.messages) {
-          if (message.sender !== state.me.id && !previousMessages.has(message.id)) {
+          if (message.sender !== state.me.id && !previousMessages.has(message.id) && !message.readBy?.includes(state.me.id) && message.createdAt > lastReadAt(chat)) {
             showMessageNotification(chat, message.sender, message.text, message.image, message.file);
           }
         }
