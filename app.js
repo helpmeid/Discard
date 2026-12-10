@@ -281,8 +281,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.21";
+const APP_VERSION = "6.7.22";
 const UPDATE_LOG = [
+  { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
   { version: "6.7.20", notes: ["Install verified updates directly in local HTML loaders instead of reloading the old file."] },
   { version: "6.7.19", notes: ["Fixed stale conversation rendering and queued overlapping refreshes; server messages no longer imply delivery without recipient confirmation."] },
@@ -2229,7 +2230,7 @@ function applyServerSnapshot(remote) {
       entries.set(person.id, Number.isFinite(expiresAt) && expiresAt > Date.now() ? expiresAt : Date.now() + TYPING_EXPIRY);
     });
   });
-  const next = { ...previous, me: { ...previous.me, ...me }, friends: {}, people: { ...previous.people }, requests: [], chats: [] };
+  const next = { ...previous, me: { ...previous.me, ...me, preferences: previous.me.preferences }, friends: {}, people: { ...previous.people }, requests: [], chats: [] };
   remote.friends.forEach(person => {
     const profile = sanitizeProfile(person, person?.id);
     if (!profile || profile.id === next.me.id) return;
@@ -2312,13 +2313,13 @@ async function serverBackedApi(route, method, body) {
   if (method === "GET" && route === "/api/me") {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
-    return { user: snapshot.user };
+    return { user: { ...snapshot.user, preferences: state.me.preferences } };
   }
   if (method === "GET" && route === "/api/snapshot") {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
     const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
-    return { ...snapshot, friends: snapshot.friends.map(named), chats: snapshot.chats.map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
+    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: snapshot.friends.map(named), chats: snapshot.chats.map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
   }
 
   let action, payload = {};
@@ -2427,7 +2428,7 @@ async function serverBackedApi(route, method, body) {
   }
   if (!action) fail("That server action is not available.");
   const result = await live.liveAction(state.me.id, action, payload);
-  if (action === "message.send") { notify(); return result ?? { ok: true }; }
+  if (action === "message.send") { renderedKeys.conversation = ""; renderedKeys.list = ""; notify(); return result ?? { ok: true }; }
   const snapshot = await live.liveSnapshot(state.me.id);
   applyServerSnapshot(snapshot);
   if (route === "/api/chats" || route === "/api/chats/direct") {
