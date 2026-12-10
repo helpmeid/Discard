@@ -282,6 +282,7 @@
         id:++this.sequence, at:this.time, source:p.id, x:p.x, z:p.z, y:p.y+1.25,
         yaw:p.yaw, pitch:p.pitch, kind:thrown?'throw':knife?'knife':'gun', effect:p.look.effect,
         range:target ? distance(p,target) : reach,
+        hit:target ? {x:target.x,y:target.y,z:target.z} : null,
       });
       if (!target) return;
       if (knife || target.role === ROLE.murderer) this.eliminate(target);
