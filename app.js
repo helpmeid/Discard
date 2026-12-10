@@ -284,9 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.0.12";
+const APP_VERSION = "7.1.1";
 const UPDATE_LOG = [
-  { version: "7.0.12", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
+  { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
   { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
   { version: "7.0.10", notes: ["Fixed wall gaps and overlapping decorative doors."] },
   { version: "7.0.9", notes: ["Automatic map rotation replaces voting; more varied room layouts."] },
