@@ -164,11 +164,11 @@
       const wall=(a,b)=>grid[b]?.[a]===1;
       const horizontal=wall(i-1,j)&&wall(i+1,j)&&grid[j-1][i]===0&&grid[j+1][i]===0;
       const vertical=wall(i,j-1)&&wall(i,j+1)&&grid[j][i-1]===0&&grid[j][i+1]===0;
-      if((horizontal||vertical)&&doors.every(d=>Math.abs(d.i-i)+Math.abs(d.j-j)>3))doors.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal,open:false});
+      if((horizontal!==vertical)&&doors.every(d=>Math.abs(d.i-i)+Math.abs(d.j-j)>3))doors.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal,open:false});
     }
     const closets=[];
     for(let j=2;j<depth-2;j++)for(let i=2;i<width-2;i++){
-      if(grid[j][i]!==1||closets.length>=4)continue;
+      if(grid[j][i]!==1||closets.length>=4||outside(i,j))continue;
       const exits=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>grid[j+b]?.[i+a]===0);
       if(exits.length!==1)continue;
       const [a,b]=exits[0];closets.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal:b!==0,open:false,closet:true});grid[j][i]=0;
