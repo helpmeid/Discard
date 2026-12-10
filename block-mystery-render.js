@@ -157,7 +157,7 @@
         const outdoor = ['coast','garden','farm','yard','snow','ice','rail'].includes(map.theme);
         indoor=!outdoor;
         scene.background.setHex(outdoor ? 0x101927 : 0x08090e);
-        scene.fog.density=outdoor?.055:.075;
+        scene.fog.density=outdoor?.065:.09;
         scene.fog.color.copy(scene.background);
         const wall=color.setHex(map.wall).lerp(tintBase,.28).getHex();
         const plinth=color.setHex(map.wall).multiplyScalar(.68).getHex();
@@ -225,6 +225,33 @@
               add(x+d*(TILE/2-.04),.32,z,.07,.027,TILE,map.accent);
               add(x,.32,z+d*(TILE/2-.04),TILE,.027,.07,map.accent);
             }
+          }
+        }
+        // Distinct environmental storytelling on existing solid tiles.
+        for(let j=1;j<map.depth-1;j++)for(let i=1;i<map.width-1;i++){
+          if(map.grid[j][i]!==1)continue;
+          const x=(i+.5)*TILE,z=(j+.5)*TILE;
+          for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+            if(map.grid[j+dj]?.[i+di]!==0)continue;
+            const px=x+di*(TILE/2+.045),pz=z+dj*(TILE/2+.045);
+            const panel=(o,y,w,h,d,c)=>di?add(px,y,pz+o,d,h,w,c):add(px+o,y,pz,w,h,d,c);
+            const n=(i*17+j*31+map.id*13)%11;
+            if(n>4)continue;
+            switch(map.theme){
+              case 'ward':case 'lab':
+                panel(0,1.7,1.6,1.4,.07,0x26383b);for(let a=-.6;a<=.6;a+=.3)panel(a,1.7,.025,1.3,.09,0x687c78);panel(0,2.55,.7,.13,.1,0x9b3636);break;
+              case 'mine':case 'farm':
+                for(const a of [-.95,.95])panel(a,1.5,.17,2.9,.2,0x49352a);panel(0,2.88,2.2,.22,.22,0x49352a);break;
+              case 'manor':case 'hotel':case 'house':
+                panel(0,2,1.15,1.45,.12,0x60432b);panel(0,2,.91,1.19,.14,0x141018);panel(0,2.2,.36,.5,.16,0x62534b);break;
+              case 'plant':case 'rail':case 'yard':case 'reactor':
+                for(let a=-.7;a<=.7;a+=.35)panel(a,1.4,.12,2.3,.18,0x4a4b4b);panel(0,2.6,1.8,.2,.2,0x8c5b29);break;
+              case 'coast':case 'ice':case 'snow':
+                panel(0,1.9,1.8,1.3,.1,0x142e40);for(const a of [-.6,0,.6])panel(a,1.9,.06,1.3,.13,0x526477);break;
+              default:
+                panel(0,1.65,1.7,1.5,.08,0x20232b);panel(0,2.4,1.7,.1,.1,map.accent);
+            }
+            if(n===0){panel(.8,2.75,.19,.24,.17,0x8f2525);}
           }
         }
         for (const prop of map.landmarks) {
@@ -446,7 +473,7 @@
       if(!follow) return;
       const cameraInput=spectating?{...input,yaw:follow.yaw,pitch:follow.pitch??0,zoom:.25,shiftLock:false}:input;
       const back=cameraAt(follow,cameraInput,dt);
-      torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=32+Math.sin(time*19)*.8;
+      torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=29+Math.sin(time*19)*.8;const pulse=Math.sin(time*1.7+view.map*2.1);if(pulse>.985)torch.intensity*=.68;
       let shadowCount=0;
       for(const p of people) {
         matrix.makeTranslation(p.x,.021,p.z);
