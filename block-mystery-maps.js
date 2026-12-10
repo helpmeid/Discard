@@ -149,8 +149,24 @@
       if (neighbors.filter(([du,dv]) => grid[v+dv]?.[u+du] === 0).length >= 3 && i !== 4) put(u,v,2);
       landmarks.push({x:(u+.5)*TILE, z:(v+.5)*TILE, index:i, solid:grid[v][u] === 2});
     }
+    const doors=[];
+    for(let j=2;j<depth-2;j++)for(let i=2;i<width-2;i++){
+      if(grid[j][i]!==0)continue;
+      const wall=(a,b)=>grid[b]?.[a]===1;
+      const horizontal=wall(i-1,j)&&wall(i+1,j)&&grid[j-1][i]===0&&grid[j+1][i]===0;
+      const vertical=wall(i,j-1)&&wall(i,j+1)&&grid[j][i-1]===0&&grid[j][i+1]===0;
+      if((horizontal||vertical)&&doors.every(d=>Math.abs(d.i-i)+Math.abs(d.j-j)>3))doors.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal,open:false});
+    }
+    const closets=[];
+    for(let j=2;j<depth-2;j++)for(let i=2;i<width-2;i++){
+      if(grid[j][i]!==1||closets.length>=4)continue;
+      const exits=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>grid[j+b]?.[i+a]===0);
+      if(exits.length!==1)continue;
+      const [a,b]=exits[0];closets.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal:b!==0,open:false,closet:true});grid[j][i]=0;
+    }
+    doors.push(...closets);
     const open = grid.flatMap((line, j) => line.flatMap((value, i) => value ? [] : [{x:(i+.5)*TILE,z:(j+.5)*TILE,i,j}]));
-    return {...map, grid, landmarks, open};
+    return {...map, grid, landmarks, open:open.filter(p=>!doors.some(d=>d.i===p.i&&d.j===p.j)), doors};
   }
 
   const api = {maps, arena, TILE};
