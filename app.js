@@ -275,7 +275,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.13";
+const APP_VERSION = "6.7.14";
 const UPDATE_LOG = [
   { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
   { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
@@ -3932,6 +3932,7 @@ function renderConversation() {
       picture.className = "message-image";
       picture.alt = "Shared image";
       picture.loading = "lazy";
+      picture.decoding = "async";
       picture.src = message.image.url;
       picture.addEventListener("click", () => openLightbox(message.image.url));
       bubble.append(picture);
@@ -5317,12 +5318,12 @@ async function prepareImage(file) {
       element.onerror = () => reject(new Error("That file is not a readable image."));
       element.src = objectUrl;
     });
-    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(image.width * scale);
     canvas.height = Math.round(image.height * scale);
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/webp", 0.85);
+    const dataUrl = canvas.toDataURL("image/webp", 0.72);
     return dataUrl.startsWith("data:image/webp") ? dataUrl : canvas.toDataURL("image/png");
   } finally {
     URL.revokeObjectURL(objectUrl);
