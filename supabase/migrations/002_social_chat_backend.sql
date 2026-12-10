@@ -2488,7 +2488,7 @@ begin
   ),
   conversation_rows as (
     select c.id, c.conversation_type, c.title, c.group_avatar, c.created_at, c.source_legacy_id,
-           c.created_by, c.source_owner_id,
+           c.created_by, c.source_owner_id, c.source_owner_legacy_id,
            coalesce((
              select jsonb_agg(jsonb_build_object(
                'id', listed.legacy_id, 'username', coalesce(p.username, local_identity.username, 'pending'),
