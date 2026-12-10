@@ -549,7 +549,7 @@
 
   function catalogPanel() {
     const list=element('ol',{class:'bm-catalog'},...maps.map(map=>element('li',{},map.name,' ',element('small',{},map.collection+' · '+map.inspiration))));
-    return [element('h2',{},'Map Catalog'),p(maps.length+' original arenas in the vote rotation.'),list,button('Back',()=>{screen='home';paint(true);})];
+    return [element('h2',{},'Map Catalog'),p(maps.length+' original arenas in the automatic rotation.'),list,button('Back',()=>{screen='home';paint(true);})];
   }
 
   function roomPanel() {
@@ -559,7 +559,7 @@
     nodes.roster=roster; nodes.rosterCount=count; rosterKey='';
     const preview=mode==='host'
       ? [element('div',{class:'bm-room-code'},room?.code || '·····'),p(room?.ready?'Share this five-letter code with players.':'Registering your lobby code…')]
-      : [element('div',{class:'bm-room-code'},room?.code||''),p('The host starts the first vote.')];
+      : [element('div',{class:'bm-room-code'},room?.code||''),p('The host starts the match. Maps are selected automatically.')];
     const controls=element('div',{class:'bm-actions'});
     if(mode==='host') {
       const toggle=element('input',{type:'checkbox',onchange:e=>{match.fill=e.target.checked;update(match.view(me));}});
@@ -674,7 +674,7 @@
     const desktop='WASD move · Mouse look · G open/close door · Space jump'+(state.armed?' · 1 equip · Click attack · E throw knife':'');
     const mobile='Joystick move · Swipe to look'+(state.armed?' · Tap slot to equip':'');
     const instruction=alive ? (state.armed && state.role==='Innocent'?'You recovered the gun. Stop the Murderer.':roleText[state.role]) : '';
-    nodes.hint.textContent=alive ? instruction+' '+(touch?mobile:desktop) : playing ? 'Spectating · You’ll join the next round.' : 'Next vote in '+state.seconds+'s';
+    nodes.hint.textContent=alive ? instruction+' '+(touch?mobile:desktop) : playing ? 'Spectating · You’ll join the next round.' : 'Next round in '+state.seconds+'s';
   }
 
   function drawNames(frame) {
