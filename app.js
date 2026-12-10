@@ -281,7 +281,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.24";
+const APP_VERSION = "6.7.25";
 const UPDATE_LOG = [
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
@@ -1995,6 +1995,7 @@ function handleData(from, data) {
         if (chat.messages.length > 1 && chat.messages.at(-2).createdAt > createdAt) chat.messages.sort((first, second) => first.createdAt - second.createdAt);
         touchChat(chat);
         enforceStorageLimit();
+        paintLiveChat(chat);
         showMessageNotification(chat, from, text, image, file);
         if (isOfficialSelf() && Date.now() - (officialReplyAt.get(from) || 0) > 20000) {
           officialReplyAt.set(from, Date.now());
@@ -2192,13 +2193,21 @@ function allowSend() {
   return true;
 }
 
+function paintLiveChat(chat) {
+  if(!currentUser || !snapshot?.chats) return;
+  const view=chatToView(chat), i=snapshot.chats.findIndex(c=>c.id===chat.id);
+  if(i>=0)snapshot.chats[i]=view;else snapshot.chats.push(view);
+  renderedKeys={};
+  renderChatList();
+  if(activeChatId===chat.id)renderConversation();
+}
 function sendMessageLocal(chat, text, image, file, replyTo) {
   if (typingLocal?.chatId === chat.id) stopTyping();
   const recipients = chat.members.filter(id => id !== state.me.id);
   const message = { id: randomId(20), sender: state.me.id, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt: Date.now(), pending: [...recipients], peerBridge: true };
   chat.messages.push(message);
   touchChat(chat);
-  if(serverMode && currentUser && snapshot?.chats){const view=chatToView(chat);const i=snapshot.chats.findIndex(c=>c.id===chat.id);if(i>=0)snapshot.chats[i]=view;else snapshot.chats.push(view);renderedKeys={};renderChatList();if(activeChatId===chat.id)renderConversation();}
+  paintLiveChat(chat);
   notify();
   recipients.forEach(id => {
     connectTo(id);
@@ -3496,7 +3505,7 @@ async function refreshSnapshot() {
     };
     const viewing = activeChat && !document.hidden && document.hasFocus() && (!window.discardBrowserTabs?.activeTab || window.discardBrowserTabs.activeTab() === "discard");
     if (viewing && activeChat.unread) {
-      await api("/api/read", { method: "POST", body: { chatId: activeChat.id } });
+      void api("/api/read", { method: "POST", body: { chatId: activeChat.id } }).catch(error => { if(serverMode) reportServerError(error); });
       activeChat.unread = 0;
       next.list = JSON.stringify(snapshot.chats.map(chat => [chat.id, chat.name, chat.avatar, chat.online, chat.rev, chat.messages.length, chat.unread, chat.pinned]));
     }
