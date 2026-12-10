@@ -275,7 +275,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.12";
+const APP_VERSION = "6.7.13";
 const UPDATE_LOG = [
   { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
   { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
@@ -4969,6 +4969,12 @@ document.querySelector("#copyCode").addEventListener("click", async () => {
 
 document.querySelector("#exportButton").addEventListener("click", exportBackup);
 const supabaseMigrationStatus = document.querySelector("#supabaseMigrationStatus");
+function showMigrationProgress(percent, stage) {
+  let bar = document.querySelector("#migrationProgress");
+  if (!bar) { bar = document.createElement("progress"); bar.id = "migrationProgress"; bar.max = 100; bar.style.width = "100%"; bar.setAttribute("aria-label", "Account migration progress"); supabaseMigrationStatus.before(bar); }
+  bar.value = percent;
+  supabaseMigrationStatus.textContent = `${percent}% — ${stage}`;
+}
 function supabaseMigrationInputs() {
   const url = document.querySelector("#supabaseUrl").value.trim();
   const anonKey = document.querySelector("#supabaseAnonKey").value.trim();
@@ -4993,7 +4999,7 @@ async function runSupabaseMigrationAction(action, successMessage) {
 async function finishAutomaticServerMigration() {
   if (!state || !currentUser || serverMode) return;
   await flushSave();
-  await window.discardSupabaseMigration.migrate(createBackupPayload());
+  await window.discardSupabaseMigration.migrate(createBackupPayload(), showMigrationProgress);
   serverMode = true;
   void startServerRealtime();
   await refreshSnapshot();
@@ -5012,7 +5018,7 @@ document.querySelector("#supabaseSignIn").addEventListener("click", () => runSup
 document.querySelector("#supabaseMigrate").addEventListener("click", () => runSupabaseMigrationAction(async () => {
   if (!state) throw new Error("Open a local profile before migrating it.");
   await flushSave();
-  await window.discardSupabaseMigration.migrate(createBackupPayload());
+  await window.discardSupabaseMigration.migrate(createBackupPayload(), showMigrationProgress);
   serverMode = true;
   void startServerRealtime();
   await refreshSnapshot();
