@@ -281,7 +281,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.22";
+const APP_VERSION = "6.7.23";
 const UPDATE_LOG = [
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
@@ -1501,8 +1501,7 @@ function connectAll() {
 }
 
 function greet(id) {
-  if (serverMode) return;
-  sendTo(id, { t: "hello", profile: myProfile() });
+  sendTo(id, { t: "hello", profile: myProfile(), serverAccount: serverMode });
   if(state.friends[id]) { sendTo(id,{t:"activity",game:myGameActivity}); sendTo(id,{t:"friend-accept",profile:myProfile()}); }
   if (state.requests.some(request => request.id === id && request.direction === "outgoing")) {
     deliverFriendRequest(id, true);
@@ -1766,7 +1765,9 @@ function handleData(from, data) {
     partyGamesHandle(from, data);
     return;
   }
-  if (serverMode) return;
+  if (data.t === "hello" && entry) entry.serverAccount = data.serverAccount === true;
+  if (serverMode && !["hello","msg","ack","read","activity"].includes(data.t)) return;
+  if(serverMode && entry?.serverAccount===true && ["msg","ack"].includes(data.t))return;
   const profile = data.profile ? sanitizeProfile(data.profile, from) : null;
   switch (data.t) {
     case "challenge":
@@ -1990,7 +1991,7 @@ function handleData(from, data) {
       clearPeerTyping(from, chat.id);
       if (!chat.messages.some(message => message.id === msg.id)) {
         const createdAt = Number.isFinite(msg.createdAt) ? Math.min(Math.max(msg.createdAt, 0), Date.now()) : Date.now();
-        chat.messages.push({ id: msg.id, sender: from, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt, pending: [] });
+        chat.messages.push({ id: msg.id, sender: from, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt, pending: [], peerBridge: true });
         if (chat.messages.length > 1 && chat.messages.at(-2).createdAt > createdAt) chat.messages.sort((first, second) => first.createdAt - second.createdAt);
         touchChat(chat);
         enforceStorageLimit();
@@ -2194,7 +2195,7 @@ function allowSend() {
 function sendMessageLocal(chat, text, image, file, replyTo) {
   if (typingLocal?.chatId === chat.id) stopTyping();
   const recipients = chat.members.filter(id => id !== state.me.id);
-  const message = { id: randomId(20), sender: state.me.id, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt: Date.now(), pending: [...recipients] };
+  const message = { id: randomId(20), sender: state.me.id, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt: Date.now(), pending: [...recipients], peerBridge: true };
   chat.messages.push(message);
   touchChat(chat);
   recipients.forEach(id => {
@@ -2288,6 +2289,14 @@ function applyServerSnapshot(remote) {
       ...(Array.isArray(item.deletedMessageIds) ? { deletedMessageIds: item.deletedMessageIds.filter(id => safeIdPattern.test(id)).slice(-2000) } : {})
     });
   });
+  for (const old of previous.chats) {
+    if(old.isGroup) continue;
+    const other=old.members.find(id=>id!==previous.me.id);
+    if(!other)continue;
+    const target=next.chats.find(c=>c.id===old.id);
+    if(!target && previous.friends[other]){next.friends[other]=previous.friends[other];next.chats.push(old);}
+    else if(target){const ids=new Set(target.messages.map(m=>m.id));for(const m of old.messages)if(m.peerBridge&&!ids.has(m.id))target.messages.push(m);}
+  }
   next.chats.forEach(chat => chat.messages.sort((a, b) => a.createdAt - b.createdAt));
   state = next;
   touchMeta();
@@ -2319,7 +2328,7 @@ async function serverBackedApi(route, method, body) {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
     const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
-    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: snapshot.friends.map(named), chats: snapshot.chats.map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
+    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: Object.values(state.friends).map(named), chats: state.chats.map(chatToView).map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
   }
 
   let action, payload = {};
@@ -2399,6 +2408,8 @@ async function serverBackedApi(route, method, body) {
       const localChatId = decodeURIComponent(message[1]);
       const chat = state.chats.find(item => item.id === localChatId);
       if (!chat) fail("Chat not found.");
+      const other = !chat.isGroup && chat.members.find(id=>id!==state.me.id);
+      if(other && (conns.get(other)?.serverAccount === false || !chat.serverId)) return null;
       action = "message.send";
       payload = {
         conversationId: chat.serverId || chat.id,
