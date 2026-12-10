@@ -1269,6 +1269,20 @@ function deliverFriendRequest(id, force = false) {
 }
 let peer = null;
 let peerBlocked = false;
+let peerUnhealthySince=0, lastPeerReset=0;
+function resetPeerNetwork(force=false){
+  if(!currentUser||!state||peerBlocked||navigator.onLine===false)return false;
+  if(Date.now()-lastPeerReset<30000&&!force)return false;
+  lastPeerReset=Date.now();peerUnhealthySince=0;
+  const old=peer;peer=null;
+  for(const [id,entry] of [...conns]){try{entry.conn.close()}catch{}}
+  conns.clear();lastAttempt.clear();
+  try{old?.destroy()}catch{}
+  setNet("P2P resetting — reconnecting",false);
+  setTimeout(()=>{if(currentUser&&!peerBlocked&&!peer)startPeer()},1500);
+  return true;
+}
+
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
@@ -1328,6 +1342,9 @@ window.setInterval(() => {
   if (!currentUser) return;
   checkNetworkConnection();
   if (!peerBlocked && navigator.onLine !== false) {
+    if(peer?.open&&!peer.disconnected)peerUnhealthySince=0;
+    else {peerUnhealthySince ||= Date.now();if(Date.now()-peerUnhealthySince>24000&&resetPeerNetwork())return;}
+
     if (!peer || peer.destroyed) startPeer();
     else if (peer.disconnected) { try { peer.reconnect(); } catch {} }
     else if (peer.open) { conns.forEach((entry,id)=>{if(!entry.conn.open || Date.now()-entry.lastSeen>onlineWindow*2){try{entry.conn.close()}catch{} if(conns.get(id)===entry)conns.delete(id);lastAttempt.delete(id)}}); connectAll(); }
@@ -5779,5 +5796,5 @@ function loadVersion() {
 }
 
 
-(()=>{const label=document.getElementById("netText");if(!label)return;const panel=document.createElement("details");panel.style.cssText="font-size:12px;padding:6px;overflow-wrap:anywhere";const title=document.createElement("summary");title.textContent="Connection diagnostics";const info=document.createElement("div");info.style.whiteSpace="pre-line";const retry=document.createElement("button");retry.type="button";retry.textContent="Reconnect P2P";retry.className="profile-btn";retry.onclick=()=>{if(!currentUser||peerBlocked)return;lastAttempt.clear();if(!peer||peer.destroyed)startPeer();else if(peer.disconnected){try{peer.reconnect()}catch{}}else connectAll();checkNetworkConnection();};panel.append(title,info,retry);label.closest(".storage-note")?.after(panel);
+(()=>{const label=document.getElementById("netText");if(!label)return;const panel=document.createElement("details");panel.style.cssText="font-size:12px;padding:6px;overflow-wrap:anywhere";const title=document.createElement("summary");title.textContent="Connection diagnostics";const info=document.createElement("div");info.style.whiteSpace="pre-line";const retry=document.createElement("button");retry.type="button";retry.textContent="Reset P2P (no refresh)";retry.className="profile-btn";retry.onclick=()=>{resetPeerNetwork(true);checkNetworkConnection();};panel.append(title,info,retry);label.closest(".storage-note")?.after(panel);
 function tick(){if(!currentUser)return;const rows=[];for(const [id,e] of conns){if(!e.conn.open)continue;e.probeStamp=Date.now();sendTo(id,{t:"net-ping",stamp:e.probeStamp});rows.push((state?.friends?.[id]?.displayName||id)+": "+(Date.now()-e.lastSeen>onlineWindow?"stale":Number.isFinite(e.rtt)?e.rtt+" ms":"connected"));}info.textContent=["Device network: "+(navigator.onLine?"online":"offline"),"Web probe: "+(networkProbeOk?"reachable":"unverified"),"Peer signaling: "+(peer?.open&&!peer.disconnected?"connected":"reconnecting"),"Account: "+(serverMode?"server mode (health unverified)":"local"),"Peer links: "+rows.length,...rows].join("\n");}setInterval(tick,5000);})();
