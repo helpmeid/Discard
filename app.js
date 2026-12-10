@@ -239,6 +239,10 @@ const themePresets = [
 
 let currentUser = null;
 let serverMode = false;
+function updateServerAccountLabel() {
+  const label = document.getElementById("serverAccountLabel");
+  if (label) label.hidden = !serverMode;
+}
 let serverRealtimeUnsubscribe = null;
 let serverPresenceTimer = null;
 let snapshot = { friends: [], requests: [], chats: [], user: null };
@@ -275,7 +279,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.14";
+const APP_VERSION = "6.7.15";
 const UPDATE_LOG = [
   { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
   { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
@@ -3011,6 +3015,7 @@ async function enterApp() {
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
   serverMode = Boolean(localStorage.getItem(`discard-server-account:${currentUser.id}`));
+  updateServerAccountLabel();
   refreshStorageLimit();
   startPeer();
   applyPreferences({ ...defaultPreferences, ...currentUser.preferences });
@@ -3487,6 +3492,7 @@ function showAuth() {
   stopServerRealtime();
   currentUser = null;
   serverMode = false;
+  updateServerAccountLabel();
   serverPresence.clear();
   activeChatId = null;
   pendingProfile = null;
@@ -5002,6 +5008,7 @@ async function finishAutomaticServerMigration() {
   await flushSave();
   await window.discardSupabaseMigration.migrate(createBackupPayload(), showMigrationProgress);
   serverMode = true;
+  updateServerAccountLabel();
   void startServerRealtime();
   await refreshSnapshot();
 }
@@ -5021,6 +5028,7 @@ document.querySelector("#supabaseMigrate").addEventListener("click", () => runSu
   await flushSave();
   await window.discardSupabaseMigration.migrate(createBackupPayload(), showMigrationProgress);
   serverMode = true;
+  updateServerAccountLabel();
   void startServerRealtime();
   await refreshSnapshot();
 }, "Social and chat data is now server-backed. Your local data remains unchanged."));
@@ -5043,6 +5051,7 @@ document.querySelector("#supabaseSignOut").addEventListener("click", () => runSu
     serverPresenceTimer = null;
     await window.discardSupabaseMigration.signOut(currentUser.id);
     serverMode = false;
+  updateServerAccountLabel();
     serverPresence.clear();
     typingPeers.clear();
     await refreshSnapshot();
