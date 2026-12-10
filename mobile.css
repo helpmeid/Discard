@@ -148,3 +148,32 @@
  #chatView .conversation-header{min-height:44px;padding-block:2px}
  #chatView .composer-wrap{padding-block:3px}
 }
+
+
+/* Reimagined: shared visual foundation, no changes to account or game state. */
+#chatView .chat-item,#gamesHub .hub-game,.profile-modal .profile-card{border-radius:18px}
+#chatView .chat-item{transition:background-color .15s,border-color .15s}
+#chatView .conversation-header{border-bottom:1px solid #8882}
+#chatView .composer{border-radius:20px}
+#chatView .message{overflow-wrap:anywhere}
+#gamesHub .hub-library{gap:16px}
+#gamesHub .hub-game{border:1px solid #8883;overflow:hidden;transition:transform .16s ease,border-color .16s ease}
+#gamesHub .hub-art{border-radius:12px;overflow:hidden}
+#gamesHub .hub-heading h3{letter-spacing:-.045em;font-weight:800}
+#discardBrowser .db-tab{border-radius:12px 12px 5px 5px}
+@media(hover:hover) and (pointer:fine){
+ #gamesHub .hub-game:hover{transform:translateY(-3px);border-color:#a78bfa}
+}
+@media(max-width:760px),(max-height:500px) and (pointer:coarse){
+ #discardMobileNav{border-top:1px solid #8883;gap:4px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+ #discardMobileNav button{border-radius:16px;font-weight:650}
+ #discardMobileNav button[aria-current=true]{background:#8b5cf633;color:#c4b5fd}
+ #chatView .sidebar-top .brand{font-size:24px;letter-spacing:-.05em}
+ #chatView .chat-item{padding:12px;min-height:70px}
+ #gamesHub .hub-library{gap:12px}
+ #gamesHub .hub-art{height:clamp(90px,26vw,160px)}
+ #chatView .composer-wrap{padding-inline:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ #chatView .chat-item,#gamesHub .hub-game,#discardMobileNav button{transition:none!important;animation:none!important;transform:none!important}
+}
