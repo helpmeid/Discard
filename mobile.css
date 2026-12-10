@@ -123,3 +123,28 @@
  #chatView #mobileChatBack{display:inline-flex!important;min-width:44px;min-height:44px}
  #gamesHub .hub-library{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Phone polish: compact landscape, readable controls, safe-area aware shell. */
+@media (max-width:760px), (max-height:500px) and (pointer:coarse){
+ html,body{overscroll-behavior:none;max-width:100%;overflow-x:hidden}
+ #discardMobileNav{background:var(--panel,#101e35);box-shadow:0 -4px 18px #0002}
+ #discardMobileNav button:active{transform:scale(.94)}
+ #discardMobileNav button{transition:transform .12s ease,background .12s ease}
+ #chatView .conversation{min-width:0;min-height:0;overflow:hidden}
+ #chatView .message-area{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+ #chatView .composer{min-width:0;flex-wrap:nowrap}
+ #chatView .composer input,#chatView textarea{font-size:16px!important;min-width:0}
+ #chatView .conversation-actions button{min-height:44px;min-width:44px}
+ #chatView .chat-item{touch-action:pan-y}
+ #chatView .settings-panel,#chatView .social-panel{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ #chatView .message img,#chatView .message video{max-width:100%;object-fit:contain}
+ body.discard-keyboard-open #discardBrowser{visibility:hidden!important;pointer-events:none!important}
+ @media(prefers-reduced-motion:reduce){#discardMobileNav button{transition:none}}
+}
+@media (max-height:500px) and (pointer:coarse){
+ :root{--discard-mobile-nav:calc(46px + env(safe-area-inset-bottom,0px))}
+ #discardMobileNav button{min-height:38px;flex-direction:row;gap:5px}
+ #discardMobileNav svg{width:19px;height:19px}
+ #chatView .conversation-header{min-height:44px;padding-block:2px}
+ #chatView .composer-wrap{padding-block:3px}
+}
