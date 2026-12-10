@@ -275,8 +275,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.10";
+const APP_VERSION = "6.7.11";
 const UPDATE_LOG = [
+  { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
   { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
   { version: "6.7.9", notes: ["Added optional Supabase account backup migration without removing local data."] },
   { version: "6.7.8", notes: ["Prepared cloud profile registration and migration without deleting local profiles."] },
@@ -3016,7 +3017,17 @@ async function enterApp() {
   await openChatView();
   if (serverMode) void startServerRealtime();
   try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
-  showUpdateLogIfNew();
+  if (!serverMode && !state.me.official) {
+    const migrationPanel = document.querySelector(".server-migration");
+    if (migrationPanel) {
+      settingsPanel.classList.remove("hidden");
+      migrationPanel.open = true;
+      document.querySelector("#supabaseMigrationStatus").textContent = "Server update: sign in or create your server login to automatically migrate this profile. Your local data is preserved.";
+      migrationPanel.scrollIntoView({block:"nearest"});
+    }
+  } else {
+    showUpdateLogIfNew();
+  }
 }
 
 function showUpdateLogIfNew() {
@@ -4979,15 +4990,25 @@ async function runSupabaseMigrationAction(action, successMessage) {
     supabaseMigrationStatus.textContent = error.message || "The server migration action failed.";
   }
 }
+async function finishAutomaticServerMigration() {
+  if (!state || !currentUser || serverMode) return;
+  await flushSave();
+  await window.discardSupabaseMigration.migrate(createBackupPayload());
+  serverMode = true;
+  void startServerRealtime();
+  await refreshSnapshot();
+}
 document.querySelector("#supabaseSignUp").addEventListener("click", () => runSupabaseMigrationAction(async ({ email, password }) => {
   if (!email || password.length < 8) throw new Error("Enter an email and a server password with at least 8 characters.");
   const result = await window.discardSupabaseMigration.signUp(email, password);
   if (!result.confirmed) throw new Error("Check your email to confirm the server login, then sign in here.");
-}, "Server login created. Sign in, then upload your local account."));
+  await finishAutomaticServerMigration();
+}, "Server login created and profile migrated."));
 document.querySelector("#supabaseSignIn").addEventListener("click", () => runSupabaseMigrationAction(async ({ email, password }) => {
   if (!email || !password) throw new Error("Enter your email and server password.");
   await window.discardSupabaseMigration.signIn(email, password);
-}, "Signed in to your server account."));
+  await finishAutomaticServerMigration();
+}, "Signed in and profile migrated."));
 document.querySelector("#supabaseMigrate").addEventListener("click", () => runSupabaseMigrationAction(async () => {
   if (!state) throw new Error("Open a local profile before migrating it.");
   await flushSave();
@@ -5024,6 +5045,11 @@ document.querySelector("#supabaseSignOut").addEventListener("click", () => runSu
 }, "Signed out from the server account."));
 try {
   const savedSupabaseConfig = JSON.parse(localStorage.getItem("discard-supabase-config") || "null");
+  if (!savedSupabaseConfig) {
+    document.querySelector("#supabaseUrl").value = "https://kqzwteibugwepfvbwfyk.supabase.co";
+    document.querySelector("#supabaseAnonKey").value = "sb_publishable_z0zQWb2exHQIdvIm-J_hew_tWBzmwrr";
+    localStorage.setItem("discard-supabase-config", JSON.stringify({url:document.querySelector("#supabaseUrl").value,anonKey:document.querySelector("#supabaseAnonKey").value}));
+  }
   if (savedSupabaseConfig) {
     document.querySelector("#supabaseUrl").value = savedSupabaseConfig.url || "";
     document.querySelector("#supabaseAnonKey").value = savedSupabaseConfig.anonKey || "";
