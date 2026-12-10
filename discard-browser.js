@@ -350,9 +350,8 @@
     if(event.cancelable)event.preventDefault();
   }
   window.addEventListener("keydown",event=>{
-    if(gameOwnsKeyboard()){gameShortcut(event);return;}
-    if(!event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.key.toLowerCase()!=="f")return;
-    if(!visible(document.getElementById("chatView"))||event.repeat||isTypingTarget(event.target))return;
+    if(!event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.key.toLowerCase()!=="f"){if(gameOwnsKeyboard())gameShortcut(event);return;}
+    if(!visible(document.getElementById("chatView"))||event.repeat)return;
     event.preventDefault();
     event.stopImmediatePropagation();
     setAppFullscreen(!appFullscreen);
