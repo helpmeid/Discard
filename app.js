@@ -238,6 +238,9 @@ const themePresets = [
 ];
 
 let currentUser = null;
+let serverMode = false;
+let serverRealtimeUnsubscribe = null;
+let serverPresenceTimer = null;
 let snapshot = { friends: [], requests: [], chats: [], user: null };
 const gameActivity = new Map();
 let myGameActivity = '';
@@ -272,8 +275,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.9";
+const APP_VERSION = "6.7.10";
 const UPDATE_LOG = [
+  { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
   { version: "6.7.9", notes: ["Added optional Supabase account backup migration without removing local data."] },
   { version: "6.7.8", notes: ["Prepared cloud profile registration and migration without deleting local profiles."] },
   { version: "6.7.7", notes: ["Experimental cloud messaging, persistent profiles, friend requests and group chats; refresh and profile validation fixes."] },
@@ -1031,6 +1035,14 @@ async function flushSave() {
 
 window.addEventListener("focus", () => { if (currentUser) refreshSnapshot(); });
 window.addEventListener("pagehide", () => { if (dirty.size) flushSave(); });
+window.addEventListener("pagehide", () => {
+  if (serverMode && currentUser) {
+    void window.discardSupabaseMigration.liveAction(currentUser.id, "presence.set", { presence: "offline" }).catch(reportServerError);
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (serverMode) updateServerPresence().catch(reportServerError);
+});
 
 function defaultState(me) {
   return { me, friends: {}, people: {}, requests: [], gifs: [], favoriteGifs: [], tenorKey: "", pendingFriendRemovals: [], pendingGroupDeletes: [], pendingGroupLeaves: [], nicknames: {}, chats: [] };
@@ -1204,6 +1216,10 @@ function accountUser() {
 
 // ---------- peer-to-peer connections ----------
 const conns = new Map();
+const serverPresence = new Map();
+const seenServerGameInvites = new Set();
+const serverGameInviteReplies = new Map();
+const sentServerGameInvites = new Map();
 const lastAttempt = new Map();
 const requestLastSend = new Map();
 const REQUEST_RETRY_MS = 3000;
@@ -1287,6 +1303,7 @@ function notify() {
 }
 
 function isOnline(id) {
+  if (serverMode) return serverPresence.get(id) === true;
   const entry = conns.get(id);
   return Boolean(entry?.conn.open && officialTrusted(id) && Date.now() - entry.lastSeen < onlineWindow);
 }
@@ -1301,8 +1318,88 @@ window.deadZoneSendRealtime=(id,data)=>deadZoneRealtime.send(id,data);
 window.deadZoneConnectPublic=id=>{if(!id||typeof id!=='string'||id.length>120)return;publicDeadZonePeers.add(id);connectTo(id);};
 window.deadZoneAuthorizePublicPeer=id=>{if(typeof id==='string'&&id.length<=120)publicDeadZonePeers.add(id);};
 window.deadZoneRevokePublicPeer=id=>{publicDeadZonePeers.delete(id);deadZoneRealtime.close(id);};
+function serverGameInvite(payload) {
+  const gameByType = {
+    "game-invite": "garlic-fone",
+    "party-invite": "party-games",
+    "uno-invite": "uno",
+    "hang-invite": "hangman",
+    "mtd-offer": "meme-tower-defense",
+    "oak-invite": "oakhaven",
+    "dz-invite": "dead-zone"
+  };
+  const game = gameByType[payload?.t];
+  if (!game) return null;
+  const metadata = { t: payload.t };
+  for (const key of ["gameId", "chatId", "kind", "code", "id", "version", "v", "z"]) {
+    if (typeof payload[key] === "string" && payload[key].length <= 120) metadata[key] = payload[key];
+    else if (Number.isSafeInteger(payload[key])) metadata[key] = payload[key];
+  }
+  return { game, metadata };
+}
+
+function receiveServerGameInvites(invites) {
+  if (!serverMode || !Array.isArray(invites)) return;
+  invites.forEach(invite => {
+    if (!invite || typeof invite.id !== "string" || seenServerGameInvites.has(invite.id)) return;
+    seenServerGameInvites.add(invite.id);
+    if (seenServerGameInvites.size > 500) seenServerGameInvites.delete(seenServerGameInvites.values().next().value);
+    const senderId = invite.senderId || invite.sender_id;
+    const data = invite.metadata || invite.payload || {};
+    if (!idPattern.test(senderId || "") || typeof data !== "object") return;
+    const game = invite.game || invite.gameKey || invite.game_key;
+    const typeByGame = {
+      "garlic-fone": "game-invite",
+      uno: "uno-invite",
+      hangman: "hang-invite",
+      "meme-tower-defense": "mtd-offer",
+      oakhaven: "oak-invite",
+      "dead-zone": "dz-invite"
+    };
+    const type = data.t || (game?.startsWith("party-") ? "party-invite" : typeByGame[game]);
+    if (!type) return;
+    const gameSessionId = data.gameId || data.game_id || data.id || data.code;
+    if (gameSessionId) {
+      serverGameInviteReplies.set(`${senderId}:${gameSessionId}`, invite.id);
+      if (serverGameInviteReplies.size > 500) serverGameInviteReplies.delete(serverGameInviteReplies.keys().next().value);
+    }
+    connectTo(senderId);
+    handleData(senderId, { ...data, t: type });
+  });
+}
+
 function sendTo(id, payload) {
   if (!ownsAccountSession()) return false;
+  if (serverMode) {
+    const invite = serverGameInvite(payload);
+    if (invite) {
+      const dedupeKey = `${id}:${invite.game}:${invite.metadata.gameId || invite.metadata.code || ""}`;
+      const now = Date.now();
+      for (const [key, sentAt] of sentServerGameInvites) if (now - sentAt >= 10 * 60 * 1000) sentServerGameInvites.delete(key);
+      if (now - (sentServerGameInvites.get(dedupeKey) || 0) < 8 * 60 * 1000) return true;
+      sentServerGameInvites.set(dedupeKey, now);
+      void window.discardSupabaseMigration.liveAction(state.me.id, "game.invite", {
+        recipientId: id,
+        game: invite.game,
+        metadata: invite.metadata
+      }).catch(error => {
+        sentServerGameInvites.delete(dedupeKey);
+        reportServerError(error);
+      });
+      return true;
+    }
+    if (["game-join", "party-join", "uno-join", "hang-join", "oak-join", "dz-join", "mtd-join"].includes(payload?.t)) {
+      const gameSessionId = payload.gameId || payload.id || payload.code;
+      const inviteId = serverGameInviteReplies.get(`${id}:${gameSessionId}`);
+      if (inviteId) {
+        void window.discardSupabaseMigration.liveAction(state.me.id, "game.invite.respond", {
+          inviteId,
+          accept: true
+        }).catch(reportServerError);
+        serverGameInviteReplies.delete(`${id}:${payload.gameId}`);
+      }
+    }
+  }
   const entry = conns.get(id);
   if (!entry?.conn.open || !officialTrusted(id)) return false;
   if (payload?.t?.startsWith('dz-') && !state?.friends?.[id] && !publicDeadZonePeers.has(id)) return false;
@@ -1390,6 +1487,7 @@ function connectAll() {
 }
 
 function greet(id) {
+  if (serverMode) return;
   sendTo(id, { t: "hello", profile: myProfile() });
   if(state.friends[id]) { sendTo(id,{t:"activity",game:myGameActivity}); sendTo(id,{t:"friend-accept",profile:myProfile()}); }
   if (state.requests.some(request => request.id === id && request.direction === "outgoing")) {
@@ -1532,7 +1630,7 @@ function typingNames(chatId) {
   const chat = typingChat(chatId), entries = typingPeers.get(chatId);
   if (!chat || !entries) return [];
   const now = Date.now();
-  return [...entries].filter(([id, until]) => until > now && chat.members.includes(id) && conns.get(id)?.conn.open).map(([id]) => viewPerson(id).displayName || "Someone");
+  return [...entries].filter(([id, until]) => until > now && chat.members.includes(id) && (serverMode ? serverPresence.get(id) === true : conns.get(id)?.conn.open)).map(([id]) => viewPerson(id).displayName || "Someone");
 }
 function typingText(chatId) {
   const names = typingNames(chatId);
@@ -1582,6 +1680,12 @@ function canTypeNow() {
 function sendTypingPresence(chatId, on) {
   const chat = typingChat(chatId);
   if (!chat) return;
+  if (serverMode) {
+    const live = window.discardSupabaseMigration;
+    void live.liveAction(state.me.id, "typing.set", { conversationId: chat.serverId || chat.id, typing: on })
+      .catch(error => { settingsStatus.textContent = error.message; });
+    return;
+  }
   for (const id of chat.members) if (id !== state.me.id) sendTo(id, { t: "typing", chatId, on });
 }
 function stopTyping() {
@@ -1605,7 +1709,7 @@ function typingTick() {
   let changed = false;
   for (const [chatId, entries] of typingPeers) {
     const chat = typingChat(chatId);
-    for (const [id, until] of entries) if (!chat || !chat.members.includes(id) || !conns.get(id)?.conn.open || until <= now) { entries.delete(id); changed = true; }
+    for (const [id, until] of entries) if (!chat || !chat.members.includes(id) || (!serverMode && !conns.get(id)?.conn.open) || until <= now) { entries.delete(id); changed = true; }
     if (!entries.size) typingPeers.delete(chatId);
   }
   if (changed) paintTyping();
@@ -1624,7 +1728,7 @@ function handleData(from, data) {
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
   if (data.t.startsWith("call-")) { discardCalls.receive(from,data); return; }
-  if (data.t === "typing") { receiveTyping(from, data); return; }
+  if (data.t === "typing") { if (!serverMode) receiveTyping(from, data); return; }
   if (data.t.startsWith("dz-")) { if(state?.friends?.[from]||publicDeadZonePeers.has(from)||data.t==='dz-join')window.deadZoneHandle?.(from,data); return; }
   if (data.t.startsWith("oak-")) {
     window.oakhavenHandle?.(from, data);
@@ -1648,6 +1752,7 @@ function handleData(from, data) {
     partyGamesHandle(from, data);
     return;
   }
+  if (serverMode) return;
   const profile = data.profile ? sanitizeProfile(data.profile, from) : null;
   switch (data.t) {
     case "challenge":
@@ -2085,6 +2190,282 @@ function sendMessageLocal(chat, text, image, file, replyTo) {
   enforceStorageLimit();
 }
 
+function applyServerSnapshot(remote) {
+  if (!remote || typeof remote !== "object" || remote.user?.id !== state.me.id
+    || !Array.isArray(remote.friends) || !Array.isArray(remote.requests) || !Array.isArray(remote.chats)) {
+    fail("The server returned an invalid account snapshot. Your local data is unchanged.");
+  }
+  const me = sanitizeProfile(remote.user, state.me.id);
+  if (!me) fail("The server returned an invalid account profile. Your local data is unchanged.");
+  const previous = state;
+  serverPresence.clear();
+  typingPeers.clear();
+  remote.friends.forEach(person => {
+    if (typeof person?.id === "string") serverPresence.set(person.id, person.online === true);
+  });
+  remote.chats.forEach(chat => (chat.members || []).forEach(person => {
+    if (person && typeof person === "object" && typeof person.id === "string") serverPresence.set(person.id, person.online === true);
+  }));
+  remote.chats.forEach(chat => {
+    const typers = Array.isArray(chat.typing) ? chat.typing : (chat.members || []).filter(member => member?.typing === true);
+    typers.forEach(person => {
+      if (!idPattern.test(person?.id || "")) return;
+      let entries = typingPeers.get(chat.id);
+      if (!entries) typingPeers.set(chat.id, entries = new Map());
+      const expiresAt = Number.isFinite(Number(person.expiresAt)) ? Number(person.expiresAt) : Date.parse(person.expiresAt);
+      entries.set(person.id, Number.isFinite(expiresAt) && expiresAt > Date.now() ? expiresAt : Date.now() + TYPING_EXPIRY);
+    });
+  });
+  const next = { ...previous, me: { ...previous.me, ...me }, friends: {}, people: { ...previous.people }, requests: [], chats: [] };
+  remote.friends.forEach(person => {
+    const profile = sanitizeProfile(person, person?.id);
+    if (!profile || profile.id === next.me.id) return;
+    next.friends[profile.id] = profile;
+    next.people[profile.id] = profile;
+  });
+  remote.requests.forEach(request => {
+    if (!request || !idPattern.test(request.id) || !["incoming", "outgoing"].includes(request.direction)) return;
+    const profile = sanitizeProfile(request.user, request.id);
+    if (!profile) return;
+    next.people[profile.id] = profile;
+    next.requests.push({
+      id: profile.id,
+      direction: request.direction,
+      user: profile,
+      delivered: Boolean(request.delivered),
+      ...(typeof request.serverId === "string" ? { serverId: request.serverId } : {})
+    });
+  });
+  remote.chats.forEach(item => {
+    if (!item || typeof item.id !== "string" || !safeIdPattern.test(item.id.replace(/:/g, "-")) || !Array.isArray(item.members)) return;
+    const members = item.members.map(member => typeof member === "string" ? next.people[member] : sanitizeProfile(member, member?.id)).filter(Boolean);
+    if (!members.some(member => member.id === next.me.id)) return;
+    members.forEach(member => { if (member.id !== next.me.id) next.people[member.id] = member; });
+    const messages = (Array.isArray(item.messages) ? item.messages : []).filter(message => message && safeIdPattern.test(message.id || "") && idPattern.test(message.sender))
+      .map(message => {
+        const image = message.image ? sanitizeImage(message.image) : null;
+        const file = message.file ? sanitizeFile(message.file) : null;
+        return {
+          id: message.id,
+          ...(typeof message.serverId === "string" ? { serverId: message.serverId } : {}),
+          sender: message.sender,
+          text: typeof message.text === "string" ? message.text.slice(0, 4000) : "",
+          ...(image ? { image } : {}),
+          ...(file ? { file } : {}),
+          ...(typeof message.replyTo === "string" && safeIdPattern.test(message.replyTo) ? { replyTo: message.replyTo } : {}),
+          createdAt: Number(message.createdAt) || Date.now(),
+          pending: [],
+          ...(Array.isArray(message.readBy) ? { readBy: message.readBy.filter(id => idPattern.test(id)) } : {}),
+          ...(Object.keys(sanitizeReactions(message.reactions)).length ? { reactions: sanitizeReactions(message.reactions) } : {})
+        };
+      });
+    next.chats.push({
+      id: item.id,
+      ...(typeof item.serverId === "string" ? { serverId: item.serverId } : {}),
+      name: typeof item.name === "string" ? item.name.slice(0, 40) : "",
+      isGroup: Boolean(item.isGroup),
+      members: members.map(member => member.id),
+      ...(item.isGroup && sanitizeAvatar(item.avatar) ? { avatar: item.avatar } : {}),
+      ...(item.isGroup && idPattern.test(item.ownerId || "") ? { ownerId: item.ownerId } : {}),
+      invites: [],
+      createdAt: Number(item.createdAt) || Date.now(),
+      rev: Number(item.rev) || 0,
+      messages,
+      ...(Array.isArray(item.deletedMessageIds) ? { deletedMessageIds: item.deletedMessageIds.filter(id => safeIdPattern.test(id)).slice(-2000) } : {})
+    });
+  });
+  next.chats.forEach(chat => chat.messages.sort((a, b) => a.createdAt - b.createdAt));
+  state = next;
+  touchMeta();
+  state.chats.forEach(touchChat);
+  void flushSave();
+  paintTyping();
+}
+
+function isServerBackedRoute(route, method) {
+  if (method === "GET" && ["/api/me", "/api/snapshot"].includes(route)) return true;
+  if (method === "POST" && [
+    "/api/broadcast", "/api/read", "/api/friends/request", "/api/friends/retry",
+    "/api/friends/respond", "/api/friends/cancel", "/api/friends/remove", "/api/chats/direct", "/api/chats"
+  ].includes(route)) return true;
+  if (method === "PATCH" && route === "/api/profile") return true;
+  return /^\/api\/chats\/[^/]+\/(?:group|messages(?:\/[^/]+(?:\/react)?)?)$/.test(route)
+    && ["POST", "DELETE"].includes(method);
+}
+
+async function serverBackedApi(route, method, body) {
+  const live = window.discardSupabaseMigration;
+  if (!live || !await live.isLiveAccount(state.me.id)) return null;
+  if (method === "GET" && route === "/api/me") {
+    const snapshot = await live.liveSnapshot(state.me.id);
+    applyServerSnapshot(snapshot);
+    return { user: snapshot.user };
+  }
+  if (method === "GET" && route === "/api/snapshot") {
+    const snapshot = await live.liveSnapshot(state.me.id);
+    applyServerSnapshot(snapshot);
+    return snapshot;
+  }
+
+  let action, payload = {};
+  const chatId = value => {
+    const chat = state.chats.find(item => item.id === value);
+    if (!chat) fail("Chat not found.");
+    return chat.serverId || chat.id;
+  };
+  const messageId = (localChatId, value) => {
+    const chat = state.chats.find(item => item.id === localChatId);
+    const message = chat?.messages.find(item => item.id === value);
+    if (!message) fail("Message not found.");
+    return message.serverId || message.id;
+  };
+  if (route === "/api/broadcast") {
+    action = "message.broadcast";
+    payload.text = body.text;
+  } else if (route === "/api/read") {
+    const chat = state.chats.find(item => item.id === body.chatId);
+    const latest = chat?.messages.at(-1);
+    if (!chat || !latest) return { ok: true };
+    action = "read.mark";
+    payload = { conversationId: chat.serverId || chat.id, messageId: latest.serverId || latest.id };
+  } else if (route === "/api/profile") {
+    action = "profile.update";
+    payload = body;
+  } else if (route === "/api/friends/request") {
+    action = "friend.request";
+    payload.recipientId = body.username;
+  } else if (route === "/api/friends/retry") {
+    action = "friend.retry";
+    payload.friendId = body.requestId;
+  } else if (route === "/api/friends/respond") {
+    const request = state.requests.find(item => item.id === body.requestId && item.direction === "incoming");
+    if (!request?.serverId) fail("Friend request not found on the server.");
+    action = "friend.respond";
+    payload = { requestId: request.serverId, accept: body.accept === true };
+  } else if (route === "/api/friends/cancel") {
+    action = "friend.cancel";
+    payload.friendId = body.requestId;
+  } else if (route === "/api/friends/remove") {
+    action = "friend.remove";
+    payload.friendId = body.friendId;
+  } else if (route === "/api/chats/direct") {
+    action = "chat.create";
+    payload = { memberIds: [state.me.id, body.friendId], isGroup: false };
+  } else if (route === "/api/chats") {
+    action = "group.create";
+    payload = {
+      memberIds: [state.me.id, ...(Array.isArray(body.memberIds) ? body.memberIds : [])],
+      title: body.name || "",
+      ...(body.avatar ? { avatar: body.avatar } : {})
+    };
+  } else {
+    const group = route.match(/^\/api\/chats\/([^/]+)\/group$/);
+    const message = route.match(/^\/api\/chats\/([^/]+)\/messages$/);
+    const reaction = route.match(/^\/api\/chats\/([^/]+)\/messages\/([^/]+)\/react$/);
+    const deletion = route.match(/^\/api\/chats\/([^/]+)\/messages\/([^/]+)$/);
+    if (group) {
+      const localChatId = decodeURIComponent(group[1]);
+      payload.conversationId = chatId(localChatId);
+      if (body.action === "add") {
+        action = "group.add_member";
+        payload.memberIds = body.memberIds;
+      } else if (body.action === "remove") {
+        action = "group.remove_member";
+        payload.memberId = body.memberId;
+      } else if (body.action === "transfer") {
+        action = "group.transfer_owner";
+        payload.memberId = body.memberId;
+      } else if (body.action === "avatar") {
+        action = "group.avatar";
+        payload.avatar = body.avatar;
+      } else if (body.action === "leave") action = "group.leave";
+      else if (body.action === "delete") action = "group.delete";
+    } else if (message) {
+      const localChatId = decodeURIComponent(message[1]);
+      const chat = state.chats.find(item => item.id === localChatId);
+      if (!chat) fail("Chat not found.");
+      action = "message.send";
+      payload = {
+        conversationId: chat.serverId || chat.id,
+        text: body.text || "",
+        ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+        ...(body.image ? { image: body.image } : {}),
+        ...(body.file ? { file: body.file } : {}),
+        ...(body.gifUrl ? { gifUrl: body.gifUrl } : {}),
+        ...(body.gifId ? { gif: libraryGifs().find(item => item.id === body.gifId) || null } : {})
+      };
+    } else if (reaction) {
+      const localChatId = decodeURIComponent(reaction[1]);
+      action = "message.react";
+      payload = {
+        conversationId: chatId(localChatId),
+        messageId: messageId(localChatId, decodeURIComponent(reaction[2])),
+        emoji: body.emoji
+      };
+    } else if (deletion) {
+      const localChatId = decodeURIComponent(deletion[1]);
+      action = "message.delete";
+      payload = {
+        conversationId: chatId(localChatId),
+        messageId: messageId(localChatId, decodeURIComponent(deletion[2]))
+      };
+    }
+  }
+  if (!action) fail("That server action is not available.");
+  const result = await live.liveAction(state.me.id, action, payload);
+  const snapshot = await live.liveSnapshot(state.me.id);
+  applyServerSnapshot(snapshot);
+  if (route === "/api/chats" || route === "/api/chats/direct") {
+    const conversationId = result?.conversationId;
+    return { chat: snapshot.chats.find(chat => chat.serverId === conversationId) || null };
+  }
+  if (route === "/api/profile") return { user: snapshot.user };
+  return result ?? { ok: true };
+}
+
+function reportServerError(error) {
+  settingsStatus.textContent = error?.message || "The server operation failed.";
+}
+
+function stopServerRealtime(markOffline = true) {
+  serverRealtimeUnsubscribe?.();
+  serverRealtimeUnsubscribe = null;
+  window.clearInterval(serverPresenceTimer);
+  serverPresenceTimer = null;
+  if (markOffline && serverMode && currentUser) {
+    void window.discardSupabaseMigration.liveAction(currentUser.id, "presence.set", { presence: "offline" })
+      .catch(reportServerError);
+  }
+}
+
+async function updateServerPresence() {
+  if (!serverMode || !currentUser) return;
+  await window.discardSupabaseMigration.liveAction(currentUser.id, "presence.set", {
+    presence: document.hidden ? "away" : "online"
+  });
+}
+
+async function startServerRealtime() {
+  stopServerRealtime(false);
+  if (!serverMode || !currentUser) return;
+  const legacyId = currentUser.id;
+  try {
+    await updateServerPresence();
+    serverRealtimeUnsubscribe = await window.discardSupabaseMigration.subscribeLive(
+      legacyId,
+      () => {
+        if (serverMode && currentUser?.id === legacyId) void refreshSnapshot();
+      },
+      reportServerError
+    );
+    serverPresenceTimer = window.setInterval(() => {
+      updateServerPresence().catch(reportServerError);
+    }, 45000);
+  } catch (error) {
+    reportServerError(error);
+  }
+}
+
 function libraryGifs() {
   const seen = new Set();
   const list = [];
@@ -2152,6 +2533,11 @@ async function api(path, options = {}) {
   const body = options.body || {};
   if (route === "/api/version") return { version: APP_VERSION };
   if (!state) fail("Please sign in again.");
+
+  if (isServerBackedRoute(route, method)) {
+    const result = await serverBackedApi(route, method, body);
+    if (result !== null) return result;
+  }
 
   if (method === "GET" && route === "/api/me") return { user: accountUser() };
   if (method === "GET" && route === "/api/snapshot") return snapshotLocal();
@@ -2618,61 +3004,19 @@ function lockAccount(db, { force = false } = {}) {
 }
 
 
-async function discardMigrationPrompt() {
-  const me = state.me;
-  const key = "discard-migration-v1:" + me.id;
-  if (localStorage.getItem(key)) return;
-  const base = "https://kqzwteibugwepfvbwfyk.supabase.co";
-  const api = "sb_publishable_z0zQWb2exHQIdvIm-J_hew_tWBzmwrr";
-  const sessionKey = key + ":session";
-  const dialog = document.createElement("dialog");
-  dialog.style.cssText = "max-width:420px;width:90%;padding:24px;border:0;border-radius:16px;background:#172235;color:white";
-  const title = document.createElement("h2"); title.textContent = "Prepare your account for cloud migration";
-  const info = document.createElement("p"); info.textContent = "Register a cloud profile on this device. Your existing chats, friends and settings stay local for now.";
-  const status = document.createElement("p");
-  const migrate = document.createElement("button"); migrate.textContent = "Register cloud profile";
-  const later = document.createElement("button"); later.textContent = "Continue locally";
-  dialog.append(title,info,status,migrate,later); document.body.append(dialog);
-  async function request(path, method, body, token) {
-    const response = await fetch(base+path,{method,headers:{apikey:api,"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),Prefer:"return=representation"},...(body===undefined?{}:{body:JSON.stringify(body)})});
-    const data = await response.json();
-    if(!response.ok) throw Error(data.message || data.msg || "Cloud request failed");
-    return data;
-  }
-  later.onclick=()=>dialog.close();
-  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-  migrate.onclick=async()=>{
-    migrate.disabled=true; later.disabled=true; status.textContent="Registering...";
-    try {
-      let session=JSON.parse(localStorage.getItem(sessionKey)||"null");
-      if(!session) {session=await request("/auth/v1/signup","POST",{});localStorage.setItem(sessionKey,JSON.stringify(session));}
-      if(!session.access_token || !session.user?.id) throw Error("Anonymous sign-in unavailable");
-      if(session.expires_at < Date.now()/1000+60){session=await request("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:session.refresh_token});localStorage.setItem(sessionKey,JSON.stringify(session));}
-      const path="/rest/v1/profiles?select=id,username&id=eq."+encodeURIComponent(session.user.id);
-      let rows=await request(path,"GET",undefined,session.access_token);
-      if(!rows.length) await request("/rest/v1/profiles","POST",{id:session.user.id,username:me.username.toLowerCase()},session.access_token);
-      rows=await request(path,"GET",undefined,session.access_token);
-      if(rows.length!==1 || rows[0].username!==me.username.toLowerCase()) throw Error("Cloud profile verification failed");
-      localStorage.setItem(key,JSON.stringify({id:session.user.id,registeredAt:Date.now()}));
-      status.textContent="Cloud profile registered. Your local data is unchanged.";
-      later.textContent="Continue";
-    }catch(error){status.textContent=error.message;migrate.disabled=false;}finally{later.disabled=false;}
-  };
-  dialog.showModal();
-}
-
 async function enterApp() {
   leavingAccount = false;
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
+  serverMode = Boolean(localStorage.getItem(`discard-server-account:${currentUser.id}`));
   refreshStorageLimit();
   startPeer();
   applyPreferences({ ...defaultPreferences, ...currentUser.preferences });
   await openChatView();
+  if (serverMode) void startServerRealtime();
   try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
   showUpdateLogIfNew();
-  discardMigrationPrompt().catch(console.warn);
 }
 
 function showUpdateLogIfNew() {
@@ -3080,7 +3424,19 @@ async function refreshSnapshot() {
   if (refreshing || !currentUser) return;
   refreshing = true;
   try {
+    const previousSnapshot = snapshot;
     snapshot = await api("/api/snapshot");
+    receiveServerGameInvites(snapshot.gameInvites);
+    if (serverMode && previousSnapshot.user) {
+      const previousMessages = new Set(previousSnapshot.chats.flatMap(chat => chat.messages.map(message => message.id)));
+      for (const chat of snapshot.chats) {
+        for (const message of chat.messages) {
+          if (message.sender !== state.me.id && !previousMessages.has(message.id)) {
+            showMessageNotification(chat, message.sender, message.text, message.image, message.file);
+          }
+        }
+      }
+    }
     const profileChanged = currentUser.displayName !== snapshot.user.displayName || currentUser.avatar !== snapshot.user.avatar;
     currentUser.displayName = snapshot.user.displayName;
     currentUser.avatar = snapshot.user.avatar;
@@ -3109,6 +3465,7 @@ async function refreshSnapshot() {
     renderedKeys = next;
   } catch (error) {
     if (error.message === "Please sign in again.") showAuth();
+    else if (serverMode) reportServerError(error);
   } finally {
     refreshing = false;
   }
@@ -3116,7 +3473,10 @@ async function refreshSnapshot() {
 
 function showAuth() {
   stopTyping(); typingPeers.clear(); paintTyping();
+  stopServerRealtime();
   currentUser = null;
+  serverMode = false;
+  serverPresence.clear();
   activeChatId = null;
   pendingProfile = null;
   authForm.reset();
@@ -4632,7 +4992,10 @@ document.querySelector("#supabaseMigrate").addEventListener("click", () => runSu
   if (!state) throw new Error("Open a local profile before migrating it.");
   await flushSave();
   await window.discardSupabaseMigration.migrate(createBackupPayload());
-}, "Private account backup uploaded. Your local account remains unchanged."));
+  serverMode = true;
+  void startServerRealtime();
+  await refreshSnapshot();
+}, "Social and chat data is now server-backed. Your local data remains unchanged."));
 document.querySelector("#supabaseDownload").addEventListener("click", () => runSupabaseMigrationAction(async () => {
   const backup = await window.discardSupabaseMigration.downloadBackup();
   const link = document.createElement("a");
@@ -4644,7 +5007,20 @@ document.querySelector("#supabaseDownload").addEventListener("click", () => runS
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }, "Server backup downloaded. Import it from Add profile on the device you want to restore."));
 document.querySelector("#supabaseSignOut").addEventListener("click", () => runSupabaseMigrationAction(async () => {
-  await window.discardSupabaseMigration.signOut();
+  if (serverMode && currentUser) {
+    await window.discardSupabaseMigration.liveAction(currentUser.id, "presence.set", { presence: "offline" });
+    serverRealtimeUnsubscribe?.();
+    serverRealtimeUnsubscribe = null;
+    window.clearInterval(serverPresenceTimer);
+    serverPresenceTimer = null;
+    await window.discardSupabaseMigration.signOut(currentUser.id);
+    serverMode = false;
+    serverPresence.clear();
+    typingPeers.clear();
+    await refreshSnapshot();
+  } else {
+    await window.discardSupabaseMigration.signOut();
+  }
 }, "Signed out from the server account."));
 try {
   const savedSupabaseConfig = JSON.parse(localStorage.getItem("discard-supabase-config") || "null");

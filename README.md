@@ -1,8 +1,8 @@
 # Discard
 
-A Discord-style chat app that is **fully peer to peer**. There is no server: download `index.html`, open it in Chrome, and chat.
+A Discord-style chat app with local accounts by default and optional Supabase-backed accounts. Migrated accounts use the server for social data and chat; voice/video/screen sharing and live gameplay remain peer-to-peer.
 
-**Version 6.6.1**
+**Version 6.7.10**
 
 ## How to play
 
@@ -31,15 +31,15 @@ Enable **Message notifications** in Settings to see incoming message alerts whil
 4. Click anyone's picture or name to set a **nickname** that only you see. Group owners can set a group picture. Every message shows its sender's picture, name and @username.
 5. Settings has **Disguise tab as Minga**, which changes the browser tab's title and icon.
 
-Group owners can use **Manage group** to add friends, remove members, transfer ownership, or delete the group. Other members can leave. Cancel a pending outgoing friend request with **Delete** in the chat list or **Cancel** in Friends. Use **Unadd** in Friends to remove a friend from both friends lists and delete the direct chat history on both devices; if the friend is offline, the removal waits on your device until you reconnect and both apps can communicate. You can delete your own messages; deletion is sent to chat participants who are online.
+Group owners can use **Manage group** to add friends, remove members, transfer ownership, or delete the group. Other members can leave. Cancel a pending outgoing friend request with **Delete** in the chat list or **Cancel** in Friends. Use **Unadd** in Friends to remove a friend; for migrated accounts it also removes the direct chat history from the server. You can delete your own messages.
 
-Messages travel directly between browsers (WebRTC via [PeerJS](https://peerjs.com), which uses a free public service only to introduce peers). Group messages are sent to each member separately: online members receive them right away, while messages for offline members stay queued on the sender's device and are delivered when the sender and recipient are both online. The sender must open Discard again for queued messages to continue delivering; there is no always-on server to deliver them while the sender is offline. The delivery status shows how many group members have received each message.
+Unmigrated local accounts send messages directly between browsers (WebRTC via [PeerJS](https://peerjs.com), which uses a free public service only to introduce peers); offline messages are queued on the sender's device. Migrated accounts use Supabase for profiles, friends, requests, chats, message history, presence, typing, notifications, and game invitations, including delivery while the sender is offline. File and image attachments are stored with the server-backed chat.
 
-Because there is no central server, offline members may retain an older copy until they reconnect. The group owner queues membership changes and group deletions locally and sends them when members reconnect; message deletions are sent only to online chat participants.
+When migrating existing accounts, each friend must also migrate before the friendship and chat can become fully server-backed. Until then, their saved local identity and conversation history remain preserved in the migration data. Voice calls, camera sharing, screen sharing, and live multiplayer gameplay continue to use peer-to-peer connections.
 
 ## Garlic Fone
 
-Open any chat, press the **+** at the left of the message bar and choose **🧄 Garlic Fone** to invite everyone in it to a telephone-pictionary game (2-8 players). Everyone writes a phrase, then the chains rotate: draw what you read, describe what you see, and so on. At the end each chain is revealed step by step. The host picks the number of rounds in the lobby (one per player by default, or 2 to 12; extra rounds loop the chains back around) and sets the time limits (presets or custom seconds per round type, or no limit; defaults are 40s to write, 90s to draw, 45s to describe) and a countdown bar shows the time left, and a step bar shows how far through the game you are. When time runs out your work is submitted automatically. The drawing pad has a fill bucket, an opacity slider and an eraser, and **Ctrl+Z** undoes and **Ctrl+Shift+Z** redoes (Cmd on Mac). Leaving mid-game asks for confirmation, and closing or reloading the tab always asks "are you sure?". The host's browser runs the game, so everyone must stay online, and invites only reach people who are online. The host can **Skip waiting** for slow players.
+Open any chat, press the **+** at the left of the message bar and choose **🧄 Garlic Fone** to invite everyone in it to a telephone-pictionary game (2-8 players). Everyone writes a phrase, then the chains rotate: draw what you read, describe what you see, and so on. At the end each chain is revealed step by step. The host picks the number of rounds in the lobby (one per player by default, or 2 to 12; extra rounds loop the chains back around) and sets the time limits (presets or custom seconds per round type, or no limit; defaults are 40s to write, 90s to draw, 45s to describe) and a countdown bar shows the time left, and a step bar shows how far through the game you are. When time runs out your work is submitted automatically. The drawing pad has a fill bucket, an opacity slider and an eraser, and **Ctrl+Z** undoes and **Ctrl+Shift+Z** redoes (Cmd on Mac). Leaving mid-game asks for confirmation, and closing or reloading the tab always asks "are you sure?". The host's device runs the game, so everyone must stay online for gameplay. Invites are stored server-side for migrated accounts; the live game itself remains peer-to-peer. The host can **Skip waiting** for slow players.
 
 ## Games
 
@@ -107,7 +107,7 @@ The account is verified with a digital signature, so nobody else can pretend to 
 
 ## Your data
 
-Everything is saved on your own computer (IndexedDB): profile, friends, messages, images, GIFs.
+Local accounts save profile, friends, and messages on this computer (IndexedDB). Migrated accounts keep local preferences and game state on-device, while their profile, friends, messages, and chat attachments are server-backed.
 
 - Messages are never deleted on a schedule. Only if the browser truly refuses to save because the disk is full are the oldest messages removed to make room.
 - Settings has **Export backup**; restore it from **Add profile** (Restore from a backup file). Clearing browser data erases your profile, so export a backup first.
@@ -123,12 +123,13 @@ Some strict school/work networks block WebRTC, in which case friends cannot conn
 
 ## Supabase account migration (optional)
 
-The app remains local-first unless you configure Supabase. To create a private server backup without deleting or changing the existing local profile:
+To enable server-backed social and chat features, configure a Supabase project:
 
-1. In Supabase, run [`supabase/migrations/001_local_account_migration.sql`](supabase/migrations/001_local_account_migration.sql) in the SQL editor. Configure email/password authentication and email confirmation in Supabase Auth, and set its Site URL/allowed redirects to the site hosting Discard.
-2. Open Discard with the local profile, open **Customize**, and expand **Connect server and migrate account**. Enter the project URL and publishable anon key, create or sign in to a server login, then choose **Upload local account**.
-3. Keep using **Export backup** as an independent recovery option. To restore on another device, sign in to the same Supabase login, download the private backup, then import it from **Add profile**.
+1. Run [`supabase/migrations/001_local_account_migration.sql`](supabase/migrations/001_local_account_migration.sql), then [`supabase/migrations/002_social_chat_backend.sql`](supabase/migrations/002_social_chat_backend.sql), in the Supabase SQL editor. Configure email/password authentication and email confirmation in Supabase Auth, and set its Site URL/allowed redirects to the site hosting Discard.
+2. Open Discard with the existing local profile, open **Customize**, and expand **Connect server and migrate account**. Enter the project URL and publishable anon key, create or sign in to a server login, then choose **Migrate local account**.
+3. Keep **Export backup** as an independent recovery option. The migration copies the profile, friends and pending requests, groups, message history, reactions, read state, and attachments. It does not delete or overwrite the local account or its device-only preferences/game data.
+4. Friends need to migrate their own accounts before the friendship and active chat can be fully server-backed. The local identities and imported history are retained while other participants migrate. Sign in with the same Supabase account on another device to use the server-backed profile and chats there.
 
-The server stores a private (authenticated, but not end-to-end encrypted) backup of the current profile, friends, requests, groups, messages, and attachments. A migration does not remove local data, claim the old password-free profile for another server user, or silently resolve a duplicate server link. The backup has a 50 MB storage limit. Use a publishable/anon key only; never put a Supabase service-role key in the browser.
+The server stores chat and attachments in your Supabase project; data is authenticated and access-controlled but is not end-to-end encrypted. Only enter a publishable/anon key; never put a Supabase service-role key in the browser. The app does not deploy migrations or create/configure a Supabase project for you.
 
-This migration does **not** make live messaging or presence server-backed yet. Account state remains on-device during normal use; friend requests, message delivery/history sync, online status, and typing still use the existing PeerJS/local flows. Voice, camera, screen sharing, and live multiplayer remain peer-to-peer; game rendering/physics, single-player games, AI, progress, appearance, navigation, and effects remain on-device. A production transition of those live features needs authenticated server APIs/realtime subscriptions and deployment, and is intentionally not implied by uploading a backup.
+For migrated accounts, accounts/usernames, friend requests, friendships, private and group chats, message history, online status, typing indicators, notifications, game invitations, and file/image sharing are server-backed. Voice calls, camera sharing, screen sharing, and live multiplayer gameplay stay peer-to-peer. Game rendering and physics, single-player games, AI, progress/high scores, themes, appearance, tabs/navigation, animations, and effects stay on-device.

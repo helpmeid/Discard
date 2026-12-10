@@ -102,7 +102,79 @@
       p_version: backup.version
     });
     if (registerError) throw new Error(`The backup uploaded, but server registration failed: ${registerError.message}. Retry the migration; your local account is unchanged.`);
+    const { error: liveMigrationError } = await supabase.rpc("discard_migrate_local_account", {
+      p_legacy_id: backup.meta.me.id,
+      p_username: backup.meta.me.username,
+      p_display_name: backup.meta.me.displayName || backup.meta.me.username,
+      p_avatar: backup.meta.me.avatar || null,
+      p_snapshot: backup
+    });
+    if (liveMigrationError) throw new Error(`The backup is safe on the server, but live data migration failed: ${liveMigrationError.message}. Retry the migration; your local account is unchanged.`);
+    localStorage.setItem(`discard-server-account:${backup.meta.me.id}`, user.id);
     return true;
+  }
+
+  async function isLiveAccount(legacyId) {
+    if (typeof legacyId !== "string") return false;
+    const userId = localStorage.getItem(`discard-server-account:${legacyId}`);
+    if (!userId) return false;
+    const { data, error } = await getClient().auth.getSession();
+    if (error) throw new Error(`Could not verify the server login: ${error.message}`);
+    if (!data.session || data.session.user.id !== userId) throw new Error("Sign in to the server account linked to this local Discard profile.");
+    return true;
+  }
+
+  async function liveSnapshot(legacyId) {
+    const supabase = getClient();
+    if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server-backed chat.");
+    const { data, error } = await supabase.rpc("discard_server_snapshot", { p_legacy_id: legacyId });
+    if (error) throw new Error(`Could not load server data: ${error.message}`);
+    return data;
+  }
+
+  async function liveAction(legacyId, action, payload = {}) {
+    const supabase = getClient();
+    if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server-backed chat.");
+    const { data, error } = await supabase.rpc("discard_server_action", {
+      p_legacy_id: legacyId,
+      p_action: action,
+      p_payload: payload
+    });
+    if (error) throw new Error(`Could not complete server action: ${error.message}`);
+    return data;
+  }
+
+  async function subscribeLive(legacyId, onChange, onError) {
+    const supabase = getClient();
+    if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server-backed chat.");
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error(`Could not verify the server login: ${error.message}`);
+    const session = data.session;
+    if (!session) throw new Error("Sign in to the server account linked to this local Discard profile.");
+    const userId = session.user.id;
+    const channel = supabase.channel(`discard-live-${userId}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "discard_notifications",
+        filter: `user_id=eq.${userId}`
+      }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_profiles" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_friend_requests" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_friendships" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_conversations" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_conversation_members" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_messages" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_message_reactions" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_message_attachments" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_read_state" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_presence" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_typing" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "discard_game_invites" }, onChange);
+    channel.subscribe(status => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") onError(new Error(`Server realtime connection failed: ${status}`));
+    });
+    return () => { void supabase.removeChannel(channel); };
   }
 
   async function downloadBackup() {
@@ -120,10 +192,11 @@
     return data;
   }
 
-  async function signOut() {
+  async function signOut(legacyId) {
     const { error } = await getClient().auth.signOut();
     if (error) throw new Error(`Could not sign out from the server: ${error.message}`);
+    if (typeof legacyId === "string") localStorage.removeItem(`discard-server-account:${legacyId}`);
   }
 
-  window.discardSupabaseMigration = { signUp, signIn, migrate, downloadBackup, signOut };
+  window.discardSupabaseMigration = { signUp, signIn, migrate, downloadBackup, signOut, isLiveAccount, liveSnapshot, liveAction, subscribeLive };
 })();
