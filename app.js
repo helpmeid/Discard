@@ -272,7 +272,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.7";
+const APP_VERSION = "6.7.8";
 const UPDATE_LOG = [
   { version: "6.7.7", notes: ["Experimental cloud messaging, persistent profiles, friend requests and group chats; refresh and profile validation fixes."] },
   { version: "6.7.6", notes: ["Discord-style calling layout, prominent red Hang up button, participant tiles, and persistent minimized calls."] },
@@ -2615,6 +2615,50 @@ function lockAccount(db, { force = false } = {}) {
   });
 }
 
+
+async function discardMigrationPrompt() {
+  const me = state.me;
+  const key = "discard-migration-v1:" + me.id;
+  if (localStorage.getItem(key)) return;
+  const base = "https://kqzwteibugwepfvbwfyk.supabase.co";
+  const api = "sb_publishable_z0zQWb2exHQIdvIm-J_hew_tWBzmwrr";
+  const sessionKey = key + ":session";
+  const dialog = document.createElement("dialog");
+  dialog.style.cssText = "max-width:420px;width:90%;padding:24px;border:0;border-radius:16px;background:#172235;color:white";
+  const title = document.createElement("h2"); title.textContent = "Prepare your account for cloud migration";
+  const info = document.createElement("p"); info.textContent = "Register a cloud profile on this device. Your existing chats, friends and settings stay local for now.";
+  const status = document.createElement("p");
+  const migrate = document.createElement("button"); migrate.textContent = "Register cloud profile";
+  const later = document.createElement("button"); later.textContent = "Continue locally";
+  dialog.append(title,info,status,migrate,later); document.body.append(dialog);
+  async function request(path, method, body, token) {
+    const response = await fetch(base+path,{method,headers:{apikey:api,"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),Prefer:"return=representation"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const data = await response.json();
+    if(!response.ok) throw Error(data.message || data.msg || "Cloud request failed");
+    return data;
+  }
+  later.onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  migrate.onclick=async()=>{
+    migrate.disabled=true; later.disabled=true; status.textContent="Registering...";
+    try {
+      let session=JSON.parse(localStorage.getItem(sessionKey)||"null");
+      if(!session) {session=await request("/auth/v1/signup","POST",{});localStorage.setItem(sessionKey,JSON.stringify(session));}
+      if(!session.access_token || !session.user?.id) throw Error("Anonymous sign-in unavailable");
+      if(session.expires_at < Date.now()/1000+60){session=await request("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:session.refresh_token});localStorage.setItem(sessionKey,JSON.stringify(session));}
+      const path="/rest/v1/profiles?select=id,username&id=eq."+encodeURIComponent(session.user.id);
+      let rows=await request(path,"GET",undefined,session.access_token);
+      if(!rows.length) await request("/rest/v1/profiles","POST",{id:session.user.id,username:me.username.toLowerCase()},session.access_token);
+      rows=await request(path,"GET",undefined,session.access_token);
+      if(rows.length!==1 || rows[0].username!==me.username.toLowerCase()) throw Error("Cloud profile verification failed");
+      localStorage.setItem(key,JSON.stringify({id:session.user.id,registeredAt:Date.now()}));
+      status.textContent="Cloud profile registered. Your local data is unchanged.";
+      later.textContent="Continue";
+    }catch(error){status.textContent=error.message;migrate.disabled=false;}finally{later.disabled=false;}
+  };
+  dialog.showModal();
+}
+
 async function enterApp() {
   leavingAccount = false;
   peerBlocked = false;
@@ -2626,6 +2670,7 @@ async function enterApp() {
   await openChatView();
   try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
   showUpdateLogIfNew();
+  discardMigrationPrompt().catch(console.warn);
 }
 
 function showUpdateLogIfNew() {
