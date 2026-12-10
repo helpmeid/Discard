@@ -79,11 +79,12 @@
     const scene = new T.Scene();
     scene.background = new T.Color(0x171824);
     scene.fog = new T.FogExp2(0x222331,.025);
-    scene.add(new T.HemisphereLight(0xf3faff,0xa6b6c9,2.45));
-    const key = new T.DirectionalLight(0xffeed9,2.55);
+    const ambient=new T.HemisphereLight(0x8ba7d4,0x47332d,.65);scene.add(ambient);
+    const key = new T.DirectionalLight(0xffeed9,.45);
     key.position.set(-8,15,-6);
     scene.add(key);
     const camera = new T.PerspectiveCamera(60,1,.06,100);
+    const torch=new T.SpotLight(0xffedcf,32,22,.48,.65,1.5);scene.add(torch,torch.target);
     const geometry = new T.BoxGeometry(1,1,1);
     const material = new T.MeshLambertMaterial();
     const color = new T.Color();
@@ -150,12 +151,13 @@
         add(-1.24,.72,1.01,.77,.35,.1,0xe79988,0,.25);
         add(1.08,.25,1.48,.74,.51,.71,0x426783,0,-.15);
         add(1.08,.52,1.48,.77,.077,.75,0x70bcc4,0,-.15);
-        scene.background.setHex(0x263952);
+        scene.background.setHex(0x263952);scene.fog.density=.025;
         scene.fog.color.copy(scene.background);
       } else {
         const outdoor = ['coast','garden','farm','yard','snow','ice','rail'].includes(map.theme);
         indoor=!outdoor;
-        scene.background.setHex(outdoor ? 0x9bd3fa : 0xb2cce2);
+        scene.background.setHex(outdoor ? 0x101927 : 0x08090e);
+        scene.fog.density=outdoor?.055:.075;
         scene.fog.color.copy(scene.background);
         const wall=color.setHex(map.wall).lerp(tintBase,.28).getHex();
         const plinth=color.setHex(map.wall).multiplyScalar(.68).getHex();
@@ -443,6 +445,7 @@
       const follow = people.find(p=>p.id===(spectating||id)) || people[0];
       if(!follow) return;
       const back=cameraAt(follow,input,dt);
+      torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=32+Math.sin(time*19)*.8;
       let shadowCount=0;
       for(const p of people) {
         matrix.makeTranslation(p.x,.021,p.z);
@@ -486,6 +489,7 @@
           for(;length>.2;length-=.3) if(clearLine(map,e,{x:e.x+dx*length,z:e.z+dz*length})) break;
           box(e.x+dx*length/2,e.y-Math.tan(e.pitch)*length/2,e.z+dz*length/2,.04,.043,length,0xffe19b,e.pitch,e.yaw);
         }
+        if(e.kind==='throw'){const travel=Math.min(e.range,age*42);box(e.x+Math.sin(e.yaw)*travel,e.y-Math.tan(e.pitch)*travel,e.z+Math.cos(e.yaw)*travel,.09,.08,.65,0xc6deec,age*14,e.yaw,0);}
         if(e.kind==='knife' && age<.24) {
           for(let i=-2;i<=2;i++) {
             const angle=e.yaw+i*.24+age*2;
@@ -516,6 +520,7 @@
         frame=world(view,id,spectating,input,dt);
       } else {
         install(null);
+        torch.intensity=0;
         lastWorld=null;
         matrix.makeTranslation(0,.01,0);
         shadows.setMatrixAt(0,matrix);
