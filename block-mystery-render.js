@@ -469,6 +469,7 @@
     function world(view, id, spectating, input, dt) {
       install(view.map);
       count=0;
+      const box = (...args) => part(null,...args);
       const time = performance.now()/1000;
       const people = view.players.map(p=>{
         let previous = transitions.get(p.id);
@@ -519,7 +520,6 @@
       }
       shadows.count=shadowCount;
       shadows.instanceMatrix.needsUpdate=true;
-      const box = (...args) => part(null,...args);
       for (const c of view.coins) {
         const y=.51+Math.sin(time*3+c.id)*.12, angle=time*2.7+c.id;
         box(c.x,y,c.z,.38,.49,.11,0xffc661,0,angle,.18);
