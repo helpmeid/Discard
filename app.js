@@ -1279,13 +1279,12 @@ let networkStatusGood = false;
 function setNet(text, good) {
   networkStatusText = text;
   networkStatusGood = Boolean(good);
-  const connected = navigator.onLine !== false && networkProbeOk && networkStatusGood;
+  const connected = navigator.onLine !== false && Boolean(peer?.open && !peer.disconnected);
   const label = document.querySelector("#netText");
   const dot = document.querySelector("#netDot");
   if (label) label.textContent = navigator.onLine === false
     ? "Disconnected — device offline"
-    : !networkProbeOk ? "Disconnected — checking connection"
-    : connected ? networkStatusText : networkStatusText;
+    : connected ? "P2P connected" + (!networkProbeOk ? " · web probe unavailable" : "") : networkStatusText;
   if (dot) dot.classList.toggle("online", connected);
 }
 async function checkNetworkConnection() {
@@ -1310,7 +1309,7 @@ async function checkNetworkConnection() {
     else if (peer?.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {}
   } catch {
     networkProbeOk = false;
-    setNet("Disconnected — network unreachable", false);
+    setNet(peer?.open && !peer.disconnected ? "P2P connected · web probe unavailable" : "P2P reconnecting · web probe unavailable", Boolean(peer?.open && !peer.disconnected));
   } finally {
     window.clearTimeout(timeout);
     networkProbeRunning = false;
@@ -1328,6 +1327,11 @@ window.addEventListener("online", () => {
 window.setInterval(() => {
   if (!currentUser) return;
   checkNetworkConnection();
+  if (!peerBlocked && navigator.onLine !== false) {
+    if (!peer || peer.destroyed) startPeer();
+    else if (peer.disconnected) { try { peer.reconnect(); } catch {} }
+    else if (peer.open) { conns.forEach((entry,id)=>{if(!entry.conn.open || Date.now()-entry.lastSeen>onlineWindow*2){try{entry.conn.close()}catch{} if(conns.get(id)===entry)conns.delete(id);lastAttempt.delete(id)}}); connectAll(); }
+  }
 }, 6000);
 
 let notifyTimer = null;
@@ -1478,13 +1482,14 @@ function startPeer() {
     connectAll();
   });
   current.on("connection", attach);
+  current.on("close", () => { if(peer===current){peer=null;setNet("P2P disconnected — retrying",false);window.setTimeout(()=>{if(currentUser&&!peerBlocked)startPeer()},3000);} });
   current.on("call", call => discardCalls.incoming(call));
   current.on("disconnected", () => {
     setNet("Disconnected — reconnecting...", false);
     window.setTimeout(() => { if (peer === current && !current.destroyed) try { current.reconnect(); } catch {} }, 3000);
   });
   current.on("error", error => {
-    if (error.type === "peer-unavailable") { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
+    if (["peer-unavailable","webrtc"].includes(error.type) && current.open && !current.disconnected) { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
     if (error.type === "unavailable-id") {
       setNet("This profile looks open somewhere else. Retrying...", false);
       restart(15000);
@@ -1554,6 +1559,7 @@ function attach(conn) {
   };
   conn.on("close", gone);
   conn.on("error", gone);
+  window.setTimeout(()=>{if(!conn.open){try{conn.close()}catch{} gone();}},12000);
 }
 
 function groupPayload(chat) {
