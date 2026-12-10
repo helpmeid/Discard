@@ -37,8 +37,8 @@ const discardCalls = (() => {
  function remove(id){if(!a)return;a.members.delete(id);a.pending.delete(id);for(const [key,l] of a.links)if(l.id===id)closeLink(key);update();}
  function end(){const old=a;if(!old)return;for(const id of new Set([...old.members,...old.pending]))send(id,"leave");a=null;clearTimeout(old.timer);for(const l of old.links.values())try{l.call.close();}catch{};for(const stream of Object.values(old.media))stream?.getTracks().forEach(t=>t.stop());videos.replaceChildren();controls.replaceChildren();panel.style.display="none";}
  function create(cid,room,host){a={cid,room,host,members:new Set(),pending:new Set(),links:new Map(),media:{voice:null,camera:null,screen:null},busy:new Set(),joined:false};panel.classList.remove("call-mini");panel.style.display="flex";videos.hidden=false;videos.style.display="grid";videos.replaceChildren();controls.replaceChildren();return a;}
- function attach(s,call,id,kind,out){const key=id+":"+kind+":"+(out?"out":"in");if(s.links.has(key)){call.close();return;}const l={id,call,box:null};s.links.set(key,l);call.on("stream",stream=>{if(a!==s||out&&kind!=="voice")return;l.box?.remove();l.box=tile((personOf(id)?.displayName||id)+" · "+kind,stream,false);});const gone=()=>{if(a===s&&s.links.get(key)===l){s.links.delete(key);l.box?.remove();}};call.on("close",gone);call.on("error",gone);}
- function dial(s,id,kind){if(a!==s||!s.joined||!s.members.has(id)||!allowed(id,s.cid)||!s.media[kind]||!peer?.open)return;const key=id+":"+kind+":out";if(s.links.has(key))return;try{const call=peer.call(id,s.media[kind],{metadata:{discardCall:2,cid:s.cid,room:s.room,kind}});if(call){attach(s,call,id,kind,true);if(kind==="screen"){const pc=call.peerConnection;const tune=async()=>{try{const sender=pc?.getSenders().find(x=>x.track?.kind==="video");if(!sender)return;const p=sender.getParameters();if(!p.encodings?.length)return;p.degradationPreference="maintain-framerate";for(const e of p.encodings){e.maxBitrate=1800000;e.maxFramerate=24;}await sender.setParameters(p);}catch{}};if(pc){pc.addEventListener("connectionstatechange",()=>{if(pc.connectionState==="connected")tune();});if(pc.connectionState==="connected")tune();}}}}catch{}}
+ function attach(s,call,id,kind,out){const key=id+":"+kind+":"+(out?"out":"in");if(s.links.has(key)){call.close();return;}const l={id,call,box:null};s.links.set(key,l);call.on("stream",stream=>{if(a!==s||out&&kind!=="voice")return;if(l.box?.querySelector("video")?.srcObject===stream)return;l.box?.remove();l.box=tile((personOf(id)?.displayName||id)+" · "+kind,stream,false);if(kind==="screen"){const pc=call.peerConnection;const tuneReceiver=()=>{for(const receiver of pc?.getReceivers()||[]){if(receiver.track?.kind!=="video")continue;try{if("jitterBufferTarget" in receiver)receiver.jitterBufferTarget=50;else if("playoutDelayHint" in receiver)receiver.playoutDelayHint=0.05;}catch{}}};tuneReceiver();pc?.addEventListener("connectionstatechange",tuneReceiver);}});const gone=()=>{if(a===s&&s.links.get(key)===l){s.links.delete(key);l.box?.remove();}};call.on("close",gone);call.on("error",gone);}
+ function dial(s,id,kind){if(a!==s||!s.joined||!s.members.has(id)||!allowed(id,s.cid)||!s.media[kind]||!peer?.open)return;const key=id+":"+kind+":out";if(s.links.has(key))return;try{const call=peer.call(id,s.media[kind],{metadata:{discardCall:2,cid:s.cid,room:s.room,kind}});if(call){attach(s,call,id,kind,true);if(kind==="screen"){const pc=call.peerConnection;const tune=async()=>{try{const sender=pc?.getSenders().find(x=>x.track?.kind==="video");if(!sender)return;const p=sender.getParameters();if(!p.encodings?.length)return;p.degradationPreference="maintain-framerate";for(const e of p.encodings){e.maxBitrate=1200000;e.maxFramerate=24;const settings=sender.track.getSettings();e.scaleResolutionDownBy=Math.max(1,(settings.width||1280)/1280,(settings.height||720)/720);}await sender.setParameters(p);}catch{}};if(pc){pc.addEventListener("connectionstatechange",()=>{if(pc.connectionState==="connected")tune();});if(pc.connectionState==="connected")tune();}}}}catch{}}
  function connect(s,id){if(a!==s||!allowed(id,s.cid))return;s.members.add(id);s.pending.delete(id);setTimeout(()=>{if(a!==s)return;if(currentUser.id<id)dial(s,id,"voice");dial(s,id,"camera");dial(s,id,"screen");},700);update();}
  async function toggle(s,kind,b){if(a!==s||s.busy.has(kind))return;s.busy.add(kind);b.disabled=true;let fresh;try{if(s.media[kind]){const old=s.media[kind];s.media[kind]=null;for(const [key,l] of s.links)if(key.endsWith(":"+kind+":out"))closeLink(key);old.getTracks().forEach(t=>t.stop());s[kind+"Tile"]?.remove();b.textContent=kind==="camera"?"Camera":"Share screen";return;}
  fresh=kind==="camera"?await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:360},frameRate:{ideal:15,max:24}},audio:false}):await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:24,max:24}},audio:false});
@@ -284,7 +284,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.28";
+const APP_VERSION = "6.7.29";
 const UPDATE_LOG = [
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
@@ -5149,7 +5149,7 @@ document.querySelector("#addOfficial").addEventListener("click", async () => {
 });
 
 window.setInterval(() => {
-  if (!document.hidden) refreshSnapshot();
+  if (!document.hidden && (!serverMode || document.querySelector("#discard-call-stage")?.style.display!=="flex")) refreshSnapshot();
 }, 2500);
 
 
