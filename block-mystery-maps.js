@@ -103,6 +103,17 @@
         column(x - 3, z - 1, z + 1, [z]); column(x + 3, z - 1, z + 1, [z]);
         break;
     }
+    // Theme-specific architecture, preserving a connected walkable grid.
+    const connected=()=>{const cells=[];for(let j=1;j<depth-1;j++)for(let i=1;i<width-1;i++)if(!grid[j][i])cells.push([i,j]);if(!cells.length)return false;const seen=new Set(),queue=[cells[0]];for(let n=0;n<queue.length;n++){const [i,j]=queue[n],key=j*width+i;if(seen.has(key))continue;seen.add(key);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(grid[j+b]?.[i+a]===0&&!seen.has((j+b)*width+i+a))queue.push([i+a,j+b]);}return seen.size===cells.length;};
+    const cover=(i,j)=>{if(i<2||j<2||i>=width-2||j>=depth-2||grid[j][i])return;put(i,j);if(!connected())put(i,j,0);};
+    switch(map.theme){
+      case 'ward':case 'lab': for(let j=3;j<depth-3;j+=4){cover(2,j);cover(width-3,j);}break;
+      case 'mine':for(let j=3;j<depth-3;j+=3){cover(x+(j%2?2:-2),j);cover(x+(j%2?3:-3),j);}break;
+      case 'manor':case 'house':case 'hotel':for(let i=3;i<width-3;i+=3){cover(i,z-2);cover(i,z+2);}break;
+      case 'plant':case 'rail':case 'yard':for(let i=3;i<width-3;i+=4)for(let j=3;j<depth-3;j+=4)cover(i,j);break;
+      case 'garden':case 'farm':case 'snow':for(let j=3;j<depth-3;j+=4)cover(3+(j*3+map.id)%(width-6),j);break;
+      default:for(let i=3;i<width-3;i+=4)cover(i,3+(i+map.id)%(depth-6));
+    }
     const sectors = [[2,2],[width-3,2],[2,depth-3],[width-3,depth-3],[x,z]];
     const landmarks = [];
     for (const [i, [a, b]] of sectors.entries()) {
