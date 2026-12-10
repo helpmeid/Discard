@@ -3082,17 +3082,8 @@ async function enterApp() {
   await openChatView();
   if (serverMode) void startServerRealtime();
   try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
-  if (!serverMode && !state.me.official) {
-    const migrationPanel = document.querySelector(".server-migration");
-    if (migrationPanel) {
-      settingsPanel.classList.remove("hidden");
-      migrationPanel.open = true;
-      document.querySelector("#supabaseMigrationStatus").textContent = "Server update: sign in or create your server login to automatically migrate this profile. Your local data is preserved.";
-      migrationPanel.scrollIntoView({block:"nearest"});
-    }
-  } else {
-    showUpdateLogIfNew();
-  }
+  // Server migration is optional and remains available in Settings.
+  showUpdateLogIfNew();
 }
 
 function showUpdateLogIfNew() {
