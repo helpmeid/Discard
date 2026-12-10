@@ -1766,6 +1766,8 @@ function handleData(from, data) {
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
+  if(data.t==="net-ping"){sendTo(from,{t:"net-pong",stamp:data.stamp});return;}
+  if(data.t==="net-pong"){if(entry&&data.stamp===entry.probeStamp)entry.rtt=Date.now()-entry.probeStamp;return;}
   if (data.t.startsWith("call-")) { discardCalls.receive(from,data); return; }
   if (data.t === "typing") { if (!serverMode) receiveTyping(from, data); return; }
   if (data.t.startsWith("dz-")) { if(state?.friends?.[from]||publicDeadZonePeers.has(from)||data.t==='dz-join')window.deadZoneHandle?.(from,data); return; }
@@ -5775,3 +5777,7 @@ function loadVersion() {
     document.querySelector("#versionNote").textContent = `Discard v${APP_VERSION}`;
   }).catch(() => {});
 }
+
+
+(()=>{const label=document.getElementById("netText");if(!label)return;const panel=document.createElement("details");panel.style.cssText="font-size:12px;padding:6px;overflow-wrap:anywhere";const title=document.createElement("summary");title.textContent="Connection diagnostics";const info=document.createElement("div");info.style.whiteSpace="pre-line";const retry=document.createElement("button");retry.type="button";retry.textContent="Reconnect P2P";retry.className="profile-btn";retry.onclick=()=>{if(!currentUser||peerBlocked)return;lastAttempt.clear();if(!peer||peer.destroyed)startPeer();else if(peer.disconnected){try{peer.reconnect()}catch{}}else connectAll();checkNetworkConnection();};panel.append(title,info,retry);label.closest(".storage-note")?.after(panel);
+function tick(){if(!currentUser)return;const rows=[];for(const [id,e] of conns){if(!e.conn.open)continue;e.probeStamp=Date.now();sendTo(id,{t:"net-ping",stamp:e.probeStamp});rows.push((state?.friends?.[id]?.displayName||id)+": "+(Date.now()-e.lastSeen>onlineWindow?"stale":Number.isFinite(e.rtt)?e.rtt+" ms":"connected"));}info.textContent=["Device network: "+(navigator.onLine?"online":"offline"),"Web probe: "+(networkProbeOk?"reachable":"unverified"),"Peer signaling: "+(peer?.open&&!peer.disconnected?"connected":"reconnecting"),"Account: "+(serverMode?"server mode (health unverified)":"local"),"Peer links: "+rows.length,...rows].join("\n");}setInterval(tick,5000);})();
