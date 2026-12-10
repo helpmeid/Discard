@@ -171,7 +171,7 @@
       if(grid[j][i]!==1||closets.length>=4||outside(i,j))continue;
       const exits=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>grid[j+b]?.[i+a]===0);
       if(exits.length!==1)continue;
-      const [a,b]=exits[0];closets.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal:b!==0,open:false,closet:true});grid[j][i]=0;
+      const [a,b]=exits[0];closets.push({i,j,x:(i+.5)*TILE,z:(j+.5)*TILE,horizontal:b!==0,exitX:a,exitZ:b,open:false,closet:true});grid[j][i]=0;
     }
     doors.push(...closets);
     const open = grid.flatMap((line, j) => line.flatMap((value, i) => value ? [] : [{x:(i+.5)*TILE,z:(j+.5)*TILE,i,j}]));
