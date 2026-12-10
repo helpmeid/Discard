@@ -25,7 +25,7 @@
     yaw:clamp(raw?.yaw,-Math.PI,Math.PI), pitch:clamp(raw?.pitch,-.55,.45),
     moveYaw:Number.isFinite(raw?.moveYaw) ? clamp(raw.moveYaw,-Math.PI,Math.PI) : undefined,
     strafe:raw?.strafe === true,
-    attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
+    interact:raw?.interact===true, attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
   });
   const deltaAngle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -170,6 +170,7 @@
       const count = id => [...this.votes.values()].filter(option => option === id).length;
       const [winner] = this.shuffled(this.choices).sort((a,b) => count(b)-count(a));
       this.map = arena(maps[winner]);
+      for(const d of this.map.doors) this.map.grid[d.j][d.i]=1;
       this.round++;
       this.phase = 'play';
       this.deadline = this.time+this.playSeconds;
@@ -228,6 +229,12 @@
       if(p.role===ROLE.murderer && p.armed && command.ability && !p.input.ability){
         if(command.ability==="rush" && this.time >= (p.rushCooldown||0)){p.rushUntil=this.time+3;p.rushCooldown=this.time+18;}
         if(command.ability==="sense" && this.time >= (p.senseCooldown||0)){p.senseUntil=this.time+4;p.senseCooldown=this.time+25;}
+      }
+      if(command.interact&&!p.input.interact){
+        const d=this.map.doors.filter(d=>distance(p,d)<3.2).sort((a,b)=>distance(p,a)-distance(p,b))[0];
+        if(d && (d.closet || !d.open || !this.players.some(q=>q.alive&&distance(q,d)<1.6))){
+          d.open=!d.open;this.map.grid[d.j][d.i]=d.open||d.closet?0:1;
+        }
       }
       p.jumpPending ||= command.jump;
       p.input = command;
@@ -332,6 +339,7 @@
         const dx = sin*a.z-cos*a.x, dz = cos*a.z+sin*a.x;
         const len = Math.max(1,Math.hypot(dx,dz));
         const speed = (p.bot ? (p.role === ROLE.murderer ? 4.5 : 4.3) : 6.4)*(p.rushUntil>this.time?1.45:1);
+        if(p.bot)for(const d of this.map.doors)if(!d.closet&&!d.open&&distance(p,d)<2.8){d.open=true;this.map.grid[d.j][d.i]=0;}
         const oldX = p.x, oldZ = p.z;
         if (a.moveYaw === undefined || a.strafe || p.attackPending) p.yaw = p.attackPending?.yaw ?? a.yaw;
         else if (Math.hypot(dx,dz)>.05) {
@@ -385,7 +393,7 @@
           weapon:p.drawn && p.alive ? (p.role === ROLE.murderer?'knife':'gun') : '',
           swinging:p.swing > this.time, role:this.phase === 'result' ? p.role : undefined,
         })),
-        coins:this.coins, gun:this.gun, events:this.events,
+        doors:this.map?.doors||[], coins:this.coins, gun:this.gun, events:this.events,
       };
     }
   }
