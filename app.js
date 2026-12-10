@@ -20,12 +20,15 @@ const discardCalls = (() => {
  #discard-call-stage .call-name{position:absolute;bottom:10px;left:10px;background:#0009;padding:5px 9px;border-radius:6px;z-index:1;font-size:13px}
  #discard-call-stage .call-avatar{display:grid;place-items:center;background:#5865f2;width:64px;height:64px;border-radius:50%;font-size:28px;font-weight:bold}
  #discard-call-stage{background:linear-gradient(145deg,#20222b,#101116);border-color:#414451} #discard-call-stage .call-status{background:#282b35;border-radius:12px;padding:14px;letter-spacing:.02em} #discard-call-stage .call-controls{background:#22242d;border-radius:16px} #discard-call-stage button[aria-pressed="true"]{background:#5865f2} #discard-call-stage .call-tile{border:1px solid #414451;background:radial-gradient(ellipse at center,#383d51,#20222b)} #discard-call-stage .call-avatar{box-shadow:0 0 0 8px #5865f222} #discard-call-stage button:focus-visible{outline:2px solid #aab3ff;outline-offset:3px}
+ #discard-call-stage .call-share-expand{position:absolute;top:12px;right:12px;z-index:3;background:#20222bee;color:white;border:1px solid #777;border-radius:8px;padding:9px 14px;cursor:pointer}
+ #discard-call-stage .call-tile.call-share-full{position:fixed;inset:0;z-index:2147483647;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;background:#000}
+ #discard-call-stage .call-share-full video{object-fit:contain}
  #discard-call-stage.call-mini{inset:auto 12px 12px auto;width:min(440px,calc(100vw - 24px));padding:8px}
  #discard-call-stage.call-mini .call-videos{display:none!important}
  @media(max-width:600px){#discard-call-stage{inset:48px 6px 6px;padding:8px}#discard-call-stage button{padding:10px 12px}}
  `;document.head.append(style);panel.id="discard-call-stage";status.className="call-status";videos.className="call-videos";controls.className="call-controls";panel.append(status,videos,controls);document.body.append(panel);
  function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;if(/hang up|cancel|decline/i.test(label))b.className="call-end";controls.append(b);return b;}
- function tile(label,stream,muted){const box=document.createElement("div"),name=document.createElement("div"),v=document.createElement("video"),avatar=document.createElement("div");box.className="call-tile";name.className="call-name";name.textContent=label;avatar.className="call-avatar";avatar.textContent=label.charAt(0).toUpperCase();v.autoplay=true;v.playsInline=true;v.muted=muted;v.srcObject=stream;if(!stream.getVideoTracks().length)v.style.opacity="0";box.append(avatar,v,name);videos.append(box);v.play().catch(()=>{});return box;}
+ function tile(label,stream,muted){const box=document.createElement("div"),name=document.createElement("div"),v=document.createElement("video"),avatar=document.createElement("div");box.className="call-tile";name.className="call-name";name.textContent=label;avatar.className="call-avatar";avatar.textContent=label.charAt(0).toUpperCase();v.autoplay=true;v.playsInline=true;v.muted=muted;v.srcObject=stream;if(!stream.getVideoTracks().length)v.style.opacity="0";box.append(avatar,v,name);if(!muted&&label.endsWith(" · screen")&&stream.getVideoTracks().length){const expand=document.createElement("button");expand.type="button";expand.className="call-share-expand";expand.textContent="Fullscreen";expand.setAttribute("aria-label","Fullscreen shared screen");const toggle=()=>{const on=box.classList.toggle("call-share-full");expand.textContent=on?"Exit fullscreen":"Fullscreen";expand.setAttribute("aria-pressed",String(on));};expand.onclick=toggle;v.ondblclick=toggle;box.addEventListener("keydown",e=>{if(e.key==="Escape"&&box.classList.contains("call-share-full")){e.stopPropagation();toggle();}});expand.addEventListener("click",()=>expand.focus());box.append(expand);}videos.append(box);v.play().catch(()=>{});return box;}
  function chat(id){return state?.chats.find(c=>c.id===id);}
  function allowed(id,cid){const c=chat(cid);return !!(currentUser&&ownsAccountSession()&&c?.members.includes(currentUser.id)&&c.members.includes(id)&&id!==currentUser.id&&officialTrusted(id)&&(c.members.length>2||state.friends[id]));}
  function send(id,type,extra={}){if(a&&allowed(id,a.cid))return sendTo(id,{t:"call-"+type,cid:a.cid,room:a.room,...extra});}
@@ -281,7 +284,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.26";
+const APP_VERSION = "6.7.27";
 const UPDATE_LOG = [
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
