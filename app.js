@@ -284,8 +284,25 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.0.11";
+const APP_VERSION = "7.0.12";
 const UPDATE_LOG = [
+  { version: "7.0.12", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
+  { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
+  { version: "7.0.10", notes: ["Fixed wall gaps and overlapping decorative doors."] },
+  { version: "7.0.9", notes: ["Automatic map rotation replaces voting; more varied room layouts."] },
+  { version: "7.0.8", notes: ["Fixed a round-start rendering crash and updated version numbering."] },
+  { version: "6.7.37", notes: ["Added interactive doors and initial closet spaces."] },
+  { version: "6.7.36", notes: ["Added killer rush and sense abilities."] },
+  { version: "6.7.35", notes: ["Added stylized hit effects."] },
+  { version: "6.7.34", notes: ["Introduced irregular map footprints."] },
+  { version: "6.7.33", notes: ["Expanded map variety and horror lighting."] },
+  { version: "6.7.32", notes: ["Changed knife throw control to E."] },
+  { version: "6.7.31", notes: ["Locked first-person spectating to the selected player."] },
+  { version: "6.7.30", notes: ["First-person horror gameplay and throwable knives."] },
+  { version: "6.7.29", notes: ["Screen sharing performance improvements."] },
+  { version: "6.7.28", notes: ["Fixed mixed-account unread notifications."] },
+  { version: "6.7.27", notes: ["Restored Ctrl+F fullscreen and added screen-share fullscreen."] },
+  { version: "6.7.26", notes: ["Improved screen sharing frame-rate settings."] },
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
   { version: "6.7.20", notes: ["Install verified updates directly in local HTML loaders instead of reloading the old file."] },
