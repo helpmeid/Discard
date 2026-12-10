@@ -25,7 +25,7 @@
     yaw:clamp(raw?.yaw,-Math.PI,Math.PI), pitch:clamp(raw?.pitch,-.55,.45),
     moveYaw:Number.isFinite(raw?.moveYaw) ? clamp(raw.moveYaw,-Math.PI,Math.PI) : undefined,
     strafe:raw?.strafe === true,
-    attack:raw?.attack === true, jump:raw?.jump === true, equip:raw?.equip === true,
+    attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, jump:raw?.jump === true, equip:raw?.equip === true,
   });
   const deltaAngle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -224,7 +224,7 @@
       if (!p) return;
       const command = cleanInput(raw);
       if (command.equip && !p.input.equip) p.drawn = p.armed && !p.drawn;
-      if(command.attack && !p.attackPending) p.attackPending = command;
+      if((command.attack || command.throwKnife) && !p.attackPending) p.attackPending = command;
       p.jumpPending ||= command.jump;
       p.input = command;
       p.inputAt = this.time;
@@ -259,12 +259,13 @@
       return {x:0,z:goal && !(direct && !hunt) ? 1 : 0,yaw:attack ? angle+(this.random()-.5)*(hunt ? 2.4 : .85) : angle,pitch:attack && !hunt ? (this.random()-.5)*.18 : 0,attack};
     }
 
-    attack(p) {
+    attack(p, throwing=false) {
       if (!p.armed || this.time < p.cooldown || this.time < this.armedAt) return;
       p.drawn = true;
       const knife = p.role === ROLE.murderer;
-      const reach = knife ? 2.35 : 19;
-      p.cooldown = this.time+(p.bot ? (knife ? 1.5 : 2.8) : (knife ? .85 : 1.6));
+      const thrown = knife && throwing && !p.bot;
+      const reach = thrown ? 13 : knife ? 2.35 : 19;
+      p.cooldown = this.time+(p.bot ? (knife ? 1.5 : 2.8) : (thrown ? 2.8 : knife ? .85 : 1.6));
       p.swing = this.time+.38;
       const dx = Math.sin(p.yaw), dz = Math.cos(p.yaw);
       const targets = this.players.filter(q => {
@@ -272,14 +273,14 @@
         const ox = q.x-p.x, oz = q.z-p.z;
         const forward = ox*dx+oz*dz;
         if (forward < 0 || forward > reach) return false;
-        if (knife) return distance(p,q) <= reach && Math.abs(deltaAngle(p.yaw,Math.atan2(ox,oz))) <= .67 && Math.abs(p.y-q.y)<1.3;
+        if (knife && !thrown) return distance(p,q) <= reach && Math.abs(deltaAngle(p.yaw,Math.atan2(ox,oz))) <= .67 && Math.abs(p.y-q.y)<1.3;
         return Math.abs(ox*dz-oz*dx) <= .56 && Math.abs(p.y-q.y+Math.tan(p.pitch)*forward) <= .92;
       }).sort((a,b) => distance(p,a)-distance(p,b));
       const target = targets[0];
       if (knife && (target || this.players.some(q => q !== p && q.alive && distance(p,q)<12 && clearLine(this.map,p,q)))) this.witnessed = true;
       this.events.push({
         id:++this.sequence, at:this.time, source:p.id, x:p.x, z:p.z, y:p.y+1.25,
-        yaw:p.yaw, pitch:p.pitch, kind:knife?'knife':'gun', effect:p.look.effect,
+        yaw:p.yaw, pitch:p.pitch, kind:thrown?'throw':knife?'knife':'gun', effect:p.look.effect,
         range:target ? distance(p,target) : reach,
       });
       if (!target) return;
@@ -344,7 +345,7 @@
           p.armed = true;
           this.gun = null;
         }
-        if ((p.bot ? a.attack : p.attackPending) && ready) this.attack(p);
+        if ((p.bot ? a.attack : p.attackPending) && ready) this.attack(p,p.attackPending?.throwKnife===true);
         p.attackPending = false;
         const coin = this.coins.findIndex(c => distance(p,c)<.65);
         if (p.alive && coin !== -1) {
