@@ -79,6 +79,29 @@
     return true;
   }
 
+  // Compact only the uploaded copy. Never mutate IndexedDB or the local export.
+  function compactBackup(source) {
+    const size = value => new Blob([JSON.stringify(value)]).size;
+    const limit = 8 * 1024 * 1024;
+    const copy = { ...source, meta: { ...source.meta }, chats: source.chats.map(chat => ({ ...chat, messages: [...(chat.messages || [])] })) };
+    if (size(copy) <= limit) return copy;
+    // Saved GIFs are device-local and can dominate the backup.
+    delete copy.meta.gifs;
+    const entries = copy.chats.flatMap(chat => chat.messages.map((message, index) => ({ chat, index, message, bytes: size(message) + 1 })));
+    entries.sort((a, b) => Number(a.message.createdAt || 0) - Number(b.message.createdAt || 0));
+    let bytes = size(copy);
+    const removed = new Map();
+    for (const entry of entries) {
+      if (bytes <= limit) break;
+      if (!removed.has(entry.chat)) removed.set(entry.chat, new Set());
+      removed.get(entry.chat).add(entry.index);
+      bytes -= entry.bytes;
+    }
+    for (const [chat, indexes] of removed) chat.messages = chat.messages.filter((_, index) => !indexes.has(index));
+    if (size(copy) > limit) throw new Error("Account metadata exceeds the compact migration limit. Your local data is unchanged.");
+    return copy;
+  }
+
   async function migrate(backup) {
     const supabase = getClient();
     const user = await requireUser(supabase);
@@ -86,6 +109,7 @@
       throw new Error("The local account data is not a valid Discard backup.");
     }
 
+    backup = compactBackup(backup);
     const file = new Blob([JSON.stringify(backup)], { type: "application/json" });
     const filePath = `${user.id}/${backup.meta.me.id}/account-v1.json`;
     const { error: uploadError } = await supabase.storage.from(bucket).upload(filePath, file, {
