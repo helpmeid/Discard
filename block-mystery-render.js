@@ -188,6 +188,7 @@
         }
         for (let j=0;j<map.depth;j++) for (let i=0;i<map.width;i++) {
           const x=(i+.5)*TILE, z=(j+.5)*TILE, v=map.grid[j][i];
+          if(v===3)continue;
           const edge = !i || !j || i===map.width-1 || j===map.depth-1;
           const tint = color.setHex(flooring).multiplyScalar((i+j)%2 ? .90 : 1.07).getHex();
           add(x,-.11,z,TILE-.018,.2,TILE-.018,tint);
