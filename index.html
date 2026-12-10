@@ -3,7 +3,7 @@
 <head>
   <meta name="iron-build" content="1.7.1"> <!-- Legacy updater compatibility; game removed. -->
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#101e35" media="(max-width: 760px), (max-height: 500px) and (pointer: coarse)">
   <meta name="theme-color" content="#f2f3ed">
   <title>Discard</title>
@@ -1501,6 +1501,14 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
 @keyframes chessBanner{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#discard-arcade-chess .chess-cinematic-banner{animation:none}#discard-arcade-chess .chess-spark{display:none}}
 </style>
+<style>
+@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+ html, body { background:#101e35; overscroll-behavior:none; touch-action:pan-x pan-y; }
+ body::after { content:""; position:fixed; inset:auto 0 0; height:env(safe-area-inset-bottom,0px); background:#101e35; pointer-events:none; z-index:2147482999; }
+ input, textarea, select, [contenteditable="true"] { font-size:16px !important; }
+ button, a { touch-action:manipulation; }
+}
+</style>
 </head>
 <body>
   <div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
@@ -1774,7 +1782,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.7.20"></script>
+  <script src="app.js?v=6.7.21"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
