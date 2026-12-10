@@ -39,7 +39,7 @@ const discardCalls = (() => {
  function connect(s,id){if(a!==s||!allowed(id,s.cid))return;s.members.add(id);s.pending.delete(id);setTimeout(()=>{if(a!==s)return;if(currentUser.id<id)dial(s,id,"voice");dial(s,id,"camera");dial(s,id,"screen");},700);update();}
  async function toggle(s,kind,b){if(a!==s||s.busy.has(kind))return;s.busy.add(kind);b.disabled=true;let fresh;try{if(s.media[kind]){const old=s.media[kind];s.media[kind]=null;for(const [key,l] of s.links)if(key.endsWith(":"+kind+":out"))closeLink(key);old.getTracks().forEach(t=>t.stop());s[kind+"Tile"]?.remove();b.textContent=kind==="camera"?"Camera":"Share screen";return;}
  fresh=kind==="camera"?await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:360},frameRate:{ideal:15,max:24}},audio:false}):await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:24}},audio:false});
- if(a!==s)return;s.media[kind]=fresh;s[kind+"Tile"]=tile("You · "+kind,fresh,true);const track=fresh.getVideoTracks()[0];const captured=fresh;track.onended=()=>{if(a===s&&s.media[kind]===captured)toggle(s,kind,b);};b.textContent=kind==="camera"?"Camera off":"Stop share";for(const id of s.members)dial(s,id,kind);fresh=null;
+ if(a!==s)return;s.media[kind]=fresh;s[kind+"Tile"]=tile("You · "+kind,fresh,true);if(kind==="camera")s[kind+"Tile"].querySelector("video").style.transform="scaleX(-1)";const track=fresh.getVideoTracks()[0];const captured=fresh;track.onended=()=>{if(a===s&&s.media[kind]===captured)toggle(s,kind,b);};b.textContent=kind==="camera"?"Camera off":"Stop share";for(const id of s.members)dial(s,id,kind);fresh=null;
  }catch(e){if(a===s)status.textContent=e.message||"Media unavailable";}finally{fresh?.getTracks().forEach(t=>t.stop());s.busy.delete(kind);b.disabled=false;b.setAttribute("aria-pressed",String(Boolean(s.media[kind])));}}
  async function join(s){const mic=await navigator.mediaDevices.getUserMedia({audio:true,video:false});if(a!==s){mic.getTracks().forEach(t=>t.stop());return false;}s.media.voice=mic;s.joined=true;tile("You",mic,true);clearTimeout(s.timer);controls.replaceChildren();button("Mute",function(){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;this.textContent=t.enabled?"Mute":"Unmute";this.setAttribute("aria-pressed",String(!t.enabled));});const cam=button("Camera",()=>toggle(s,"camera",cam)),screen=button("Share screen",()=>toggle(s,"screen",screen));screen.disabled=!navigator.mediaDevices?.getDisplayMedia;button("Minimize",function(){const mini=panel.classList.toggle("call-mini");this.textContent=mini?"Expand":"Minimize";});button("Hang up",end);update();return true;}
  async function start(cid){if(a){status.textContent="Already in a call";return;}const c=chat(cid);if(!c||!peer?.open)return window.alert("Calling unavailable");const ids=c.members.filter(id=>allowed(id,cid)&&conns.get(id)?.conn.open).slice(0,5);if(!ids.length)return window.alert("No connected members");const s=create(cid,randomId(24),currentUser.id);button("Cancel",end);try{if(!await join(s))return;for(const id of ids){s.pending.add(id);send(id,"invite");}status.textContent="Ringing · waiting for participants…";s.timer=setTimeout(()=>{if(a===s){s.pending.clear();if(!s.members.size){end();window.alert("No one answered the call.");}}},45000);}catch(e){end();window.alert(e.message);}}
@@ -280,8 +280,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.17";
+const APP_VERSION = "6.7.18";
 const UPDATE_LOG = [
+  { version: "6.7.18", notes: ["Mirrored your own camera preview, combined peer and server online indicators, and removed a redundant snapshot download after sending messages."] },
   { version: "6.7.17", notes: ["Restored private friend nicknames in server-backed chats and friend lists."] },
   { version: "6.7.16", notes: ["Redesigned release notes with a featured latest release and clearer history.", "Improved call controls, responsive participant layout, media feedback and ringing timeout cleanup."] },
   { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
@@ -1311,7 +1312,7 @@ function notify() {
 }
 
 function isOnline(id) {
-  if (serverMode) return serverPresence.get(id) === true;
+  if (serverMode && serverPresence.get(id) === true) return true;
   const entry = conns.get(id);
   return Boolean(entry?.conn.open && officialTrusted(id) && Date.now() - entry.lastSeen < onlineWindow);
 }
@@ -2312,8 +2313,8 @@ async function serverBackedApi(route, method, body) {
   if (method === "GET" && route === "/api/snapshot") {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
-    const named = person => { const nickname = state.nicknames?.[person?.id]; return nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; };
-    return { ...snapshot, friends: snapshot.friends.map(named), chats: snapshot.chats.map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, members, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
+    const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
+    return { ...snapshot, friends: snapshot.friends.map(named), chats: snapshot.chats.map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
   }
 
   let action, payload = {};
@@ -2422,6 +2423,7 @@ async function serverBackedApi(route, method, body) {
   }
   if (!action) fail("That server action is not available.");
   const result = await live.liveAction(state.me.id, action, payload);
+  if (action === "message.send") { notify(); return result ?? { ok: true }; }
   const snapshot = await live.liveSnapshot(state.me.id);
   applyServerSnapshot(snapshot);
   if (route === "/api/chats" || route === "/api/chats/direct") {
