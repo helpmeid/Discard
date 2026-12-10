@@ -272,8 +272,10 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.8";
+const APP_VERSION = "6.7.9";
 const UPDATE_LOG = [
+  { version: "6.7.9", notes: ["Added optional Supabase account backup migration without removing local data."] },
+  { version: "6.7.8", notes: ["Prepared cloud profile registration and migration without deleting local profiles."] },
   { version: "6.7.7", notes: ["Experimental cloud messaging, persistent profiles, friend requests and group chats; refresh and profile validation fixes."] },
   { version: "6.7.6", notes: ["Discord-style calling layout, prominent red Hang up button, participant tiles, and persistent minimized calls."] },
   { version: "6.7.3", notes: ["Press R in solo Block Blast and confirm with Enter to restart."] },
@@ -2740,8 +2742,7 @@ function storageSummary() {
 }
 
 function exportBackup() {
-  const { chats, ...meta } = state;
-  const blob = new Blob([JSON.stringify({ format: "discard-backup", version: 1, meta, chats })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(createBackupPayload())], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = `discard-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -2749,6 +2750,11 @@ function exportBackup() {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function createBackupPayload() {
+  const { chats, ...meta } = state;
+  return { format: "discard-backup", version: 1, meta, chats };
 }
 
 function cleanImported(raw, official = false) {
@@ -2910,6 +2916,8 @@ function renderProfileChooser() {
     const avatar = document.createElement("span");
     avatar.className = "profile-choice-avatar";
     avatar.textContent = name.charAt(0).toUpperCase();
+    const copy = document.createElement("span");
+    copy.className = "profile-choice-copy";
     const label = document.createElement("span");
     label.className = "profile-choice-name";
     label.textContent = name;
@@ -2972,9 +2980,10 @@ document.addEventListener("keydown", event => {
 async function selectProfile(profile, takeOver = false) {
   if (selectingLocalProfile) return;
   selectingLocalProfile = true;
-  authMessage.textContent = "";
+  authMessage.textContent = takeOver ? "Switching profiles…" : `Opening ${profile.displayName || profile.username}…`;
   unlockAccountButton.classList.add("hidden");
   pendingProfile = null;
+  profileList.setAttribute("aria-busy", "true");
   for (const button of profileList.querySelectorAll("button")) button.disabled = true;
   try {
     if (takeOver) {
@@ -2997,6 +3006,7 @@ async function selectProfile(profile, takeOver = false) {
     for (const button of profileList.querySelectorAll("button")) button.disabled = false;
   } finally {
     selectingLocalProfile = false;
+    profileList.removeAttribute("aria-busy");
   }
 }
 
@@ -3039,7 +3049,6 @@ unlockAccountButton.addEventListener("click", async () => {
   if (!pendingProfile) return;
   const profile = pendingProfile;
   unlockAccountButton.disabled = true;
-  authMessage.textContent = "Switching to this profile…";
   await selectProfile(profile, true);
   if (pendingProfile) {
     unlockAccountButton.disabled = false;
@@ -4588,6 +4597,64 @@ document.querySelector("#copyCode").addEventListener("click", async () => {
 });
 
 document.querySelector("#exportButton").addEventListener("click", exportBackup);
+const supabaseMigrationStatus = document.querySelector("#supabaseMigrationStatus");
+function supabaseMigrationInputs() {
+  const url = document.querySelector("#supabaseUrl").value.trim();
+  const anonKey = document.querySelector("#supabaseAnonKey").value.trim();
+  if (!url || !anonKey) throw new Error("Enter your Supabase project URL and publishable anon key.");
+  localStorage.setItem("discard-supabase-config", JSON.stringify({ url, anonKey }));
+  return {
+    email: document.querySelector("#supabaseEmail").value.trim(),
+    password: document.querySelector("#supabasePassword").value
+  };
+}
+async function runSupabaseMigrationAction(action, successMessage) {
+  supabaseMigrationStatus.textContent = "";
+  try {
+    const credentials = supabaseMigrationInputs();
+    await action(credentials);
+    document.querySelector("#supabasePassword").value = "";
+    supabaseMigrationStatus.textContent = successMessage;
+  } catch (error) {
+    supabaseMigrationStatus.textContent = error.message || "The server migration action failed.";
+  }
+}
+document.querySelector("#supabaseSignUp").addEventListener("click", () => runSupabaseMigrationAction(async ({ email, password }) => {
+  if (!email || password.length < 8) throw new Error("Enter an email and a server password with at least 8 characters.");
+  const result = await window.discardSupabaseMigration.signUp(email, password);
+  if (!result.confirmed) throw new Error("Check your email to confirm the server login, then sign in here.");
+}, "Server login created. Sign in, then upload your local account."));
+document.querySelector("#supabaseSignIn").addEventListener("click", () => runSupabaseMigrationAction(async ({ email, password }) => {
+  if (!email || !password) throw new Error("Enter your email and server password.");
+  await window.discardSupabaseMigration.signIn(email, password);
+}, "Signed in to your server account."));
+document.querySelector("#supabaseMigrate").addEventListener("click", () => runSupabaseMigrationAction(async () => {
+  if (!state) throw new Error("Open a local profile before migrating it.");
+  await flushSave();
+  await window.discardSupabaseMigration.migrate(createBackupPayload());
+}, "Private account backup uploaded. Your local account remains unchanged."));
+document.querySelector("#supabaseDownload").addEventListener("click", () => runSupabaseMigrationAction(async () => {
+  const backup = await window.discardSupabaseMigration.downloadBackup();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(backup);
+  link.download = `discard-server-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}, "Server backup downloaded. Import it from Add profile on the device you want to restore."));
+document.querySelector("#supabaseSignOut").addEventListener("click", () => runSupabaseMigrationAction(async () => {
+  await window.discardSupabaseMigration.signOut();
+}, "Signed out from the server account."));
+try {
+  const savedSupabaseConfig = JSON.parse(localStorage.getItem("discard-supabase-config") || "null");
+  if (savedSupabaseConfig) {
+    document.querySelector("#supabaseUrl").value = savedSupabaseConfig.url || "";
+    document.querySelector("#supabaseAnonKey").value = savedSupabaseConfig.anonKey || "";
+  }
+} catch {
+  supabaseMigrationStatus.textContent = "Saved Supabase settings could not be read; re-enter them.";
+}
 document.querySelector("#settingsToggle").addEventListener("click", () => {
   document.querySelector("#storageInfo").textContent = state ? storageSummary() : "";
 });

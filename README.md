@@ -120,3 +120,15 @@ Built-in GIFs, your uploads and favorites work out of the box. GIF search uses G
 ## Limits
 
 Some strict school/work networks block WebRTC, in which case friends cannot connect.
+
+## Supabase account migration (optional)
+
+The app remains local-first unless you configure Supabase. To create a private server backup without deleting or changing the existing local profile:
+
+1. In Supabase, run [`supabase/migrations/001_local_account_migration.sql`](supabase/migrations/001_local_account_migration.sql) in the SQL editor. Configure email/password authentication and email confirmation in Supabase Auth, and set its Site URL/allowed redirects to the site hosting Discard.
+2. Open Discard with the local profile, open **Customize**, and expand **Connect server and migrate account**. Enter the project URL and publishable anon key, create or sign in to a server login, then choose **Upload local account**.
+3. Keep using **Export backup** as an independent recovery option. To restore on another device, sign in to the same Supabase login, download the private backup, then import it from **Add profile**.
+
+The server stores a private (authenticated, but not end-to-end encrypted) backup of the current profile, friends, requests, groups, messages, and attachments. A migration does not remove local data, claim the old password-free profile for another server user, or silently resolve a duplicate server link. The backup has a 50 MB storage limit. Use a publishable/anon key only; never put a Supabase service-role key in the browser.
+
+This migration does **not** make live messaging or presence server-backed yet. Account state remains on-device during normal use; friend requests, message delivery/history sync, online status, and typing still use the existing PeerJS/local flows. Voice, camera, screen sharing, and live multiplayer remain peer-to-peer; game rendering/physics, single-player games, AI, progress, appearance, navigation, and effects remain on-device. A production transition of those live features needs authenticated server APIs/realtime subscriptions and deployment, and is intentionally not implied by uploading a backup.

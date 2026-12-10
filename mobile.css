@@ -2,6 +2,12 @@
 @media (max-width:760px){
   :root{--discard-mobile-height:100dvh}
   html,body{width:100%;max-width:100%;overflow-x:hidden}
+  #authView.auth-view{height:100dvh;min-height:100dvh}
+  #authView .auth-main{height:100dvh;min-height:100dvh;place-items:start center;align-content:start;padding:26px 18px 78px}
+  #authView .profile-home{margin:0 auto}
+  #authView .console-heading{margin:42px 0 24px}
+  #authView .profile-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))}
+  #authView .console-footer{right:18px;left:18px}
   body.db-ready #chatView:not(.hidden){grid-template-columns:minmax(0,1fr)!important;height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important;max-height:calc(var(--discard-mobile-height) - var(--discard-tabs-height,52px))!important}
   body.db-ready.db-app-fullscreen #chatView:not(.hidden){height:var(--discard-mobile-height)!important;max-height:var(--discard-mobile-height)!important}
   #chatView:not([data-mobile-chat="open"])>.conversation{display:none}

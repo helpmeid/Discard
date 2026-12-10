@@ -51,34 +51,54 @@
     body { margin: 0; min-height: 100vh; }
     button, input { font: inherit; }
     button { cursor: pointer; }
-    .auth-view { min-height: 100vh; display: grid; grid-template-columns: 1fr; background: var(--page-background, var(--paper)); }
+    .auth-view { position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; display: grid; grid-template-columns: 1fr; color: #f3f8f2; background: #10231b; isolation: isolate; }
+    .auth-view::before, .auth-view::after { position: absolute; z-index: -1; inset: -25%; content: ""; pointer-events: none; }
+    .auth-view::before { background: radial-gradient(ellipse at 18% 72%, #24624485, transparent 38%), radial-gradient(ellipse at 80% 18%, #a7d85b42, transparent 34%), radial-gradient(ellipse at 65% 90%, #1b7c5e55, transparent 36%), linear-gradient(125deg, #0d1b16, #10271d 52%, #0a1914); background-size: 130% 130%; animation: console-drift 24s ease-in-out infinite alternate; }
+    .auth-view::after { inset: 0; opacity: .14; background-image: linear-gradient(#d7ed9f12 1px, transparent 1px), linear-gradient(90deg, #d7ed9f12 1px, transparent 1px); background-size: 52px 52px; mask-image: linear-gradient(transparent, #000 30%, #000 75%, transparent); }
     .brand { display: flex; align-items: center; gap: 11px; font: 800 21px Manrope, sans-serif; letter-spacing: 0; }
     .brand-mark { width: 36px; height: 36px; display: block; border-radius: 10px; object-fit: cover; }
-    .auth-main { display: grid; place-items: center; padding: 48px 24px; }
+    .auth-main { height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; overflow-y: auto; display: grid; place-items: center; padding: 42px 32px 74px; }
     .auth-card { width: min(100%, 410px); animation: rise .5s .08s ease both; }
     .mobile-brand { display: flex; margin-bottom: 32px; }
     .auth-card h2 { margin: 0; font: 700 31px Manrope, sans-serif; letter-spacing: 0; }
     .auth-subtitle { margin: 9px 0 29px; color: var(--muted); font-size: 14px; }
-    .profile-home { width: min(100%, 620px); }
-    .profile-home .mobile-brand { margin-bottom: 24px; }
-    .profile-home h2 { font-size: 34px; }
-    .console-eyebrow { margin: 0 0 8px; color: var(--accent); font: 700 10px "Fira Code", monospace; letter-spacing: 1.5px; }
-    .profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; margin: 25px 0 15px; }
-    .profile-choice { min-height: 135px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--white); font: inherit; cursor: pointer; transition: border-color .16s, transform .16s, box-shadow .16s; }
-    .profile-choice:hover, .profile-choice:focus-visible { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 5px 18px #18231e14; }
-    .profile-choice-avatar { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 17px; color: var(--green-dark); background: var(--lime); font: 800 20px Manrope, sans-serif; }
-    .profile-choice-name { max-width: 100%; overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-    .profile-empty { grid-column: 1 / -1; padding: 22px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; text-align: center; }
-    .profile-create { padding: 16px; margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
-    .profile-create h3 { margin: 0; font: 700 16px Manrope, sans-serif; }
+    .profile-home { width: min(100%, 1050px); margin: auto 0; animation: rise .5s .08s ease both; }
+    .profile-home .mobile-brand { margin-bottom: 0; color: #f4f8f2; font-size: 17px; }
+    .profile-home .brand-mark { width: 32px; height: 32px; border: 1px solid #ffffff20; }
+    .console-heading { margin: clamp(40px, 8vh, 78px) 0 28px; }
+    .console-eyebrow { margin: 0 0 10px; color: #c7e989; font: 700 11px "Fira Code", monospace; letter-spacing: 1.6px; }
+    .profile-home h2 { color: #f4f8f2; font-size: clamp(34px, 5vw, 52px); letter-spacing: -.04em; }
+    .profile-home .auth-subtitle { margin: 10px 0 0; color: #b6c7bb; font-size: 15px; }
+    .profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 14px; margin: 30px 0 18px; }
+    .profile-choice { position: relative; min-height: 192px; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px; border: 1px solid #e8f4e025; border-radius: 16px; color: #f4f8f2; background: linear-gradient(145deg, #ffffff12, #ffffff06 58%, #b4e56b0b); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, transform .2s, box-shadow .2s, background .2s; }
+    .profile-choice::after { position: absolute; right: -40px; bottom: -72px; width: 175px; height: 175px; border: 1px solid #d7ed9f1c; border-radius: 50%; box-shadow: 0 0 0 18px #d7ed9f08, 0 0 0 38px #d7ed9f05; content: ""; transition: transform .3s ease; pointer-events: none; }
+    .profile-choice:hover, .profile-choice:focus-visible { transform: translateY(-4px); border-color: #c9ef81b8; outline: none; background: linear-gradient(145deg, #b1db7d2b, #ffffff0b 70%); box-shadow: 0 14px 38px #0005, inset 0 0 0 1px #d7ed9f38; }
+    .profile-choice:hover::after, .profile-choice:focus-visible::after { transform: scale(1.12); }
+    .profile-choice:disabled { cursor: wait; opacity: .62; }
+    .profile-choice-avatar { width: 62px; height: 62px; display: grid; place-items: center; border: 1px solid #d7ed9f40; border-radius: 19px; color: #183421; background: linear-gradient(145deg, #e1f4b4, #a9d969); box-shadow: 0 6px 24px #a9d96924; font: 800 24px Manrope, sans-serif; }
+    .profile-choice-copy { position: relative; z-index: 1; display: grid; gap: 4px; min-width: 0; }
+    .profile-choice-name { max-width: 100%; overflow: hidden; font-size: 16px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .profile-choice-handle { overflow: hidden; color: #aec0b3; font: 11px "Fira Code", monospace; text-overflow: ellipsis; white-space: nowrap; }
+    .profile-empty { grid-column: 1 / -1; padding: 26px 18px; border: 1px dashed #d7ed9f55; border-radius: 14px; color: #c4d2c8; background: #ffffff08; font-size: 13px; text-align: center; }
+    .profile-home > #addProfileButton { width: auto; min-width: 190px; padding: 0 24px; margin-top: 4px; border: 1px solid #d7ed9f; border-radius: 9px; color: #172a1c; background: #d7ed9f; }
+    .profile-home > #addProfileButton:hover { background: #e5f7bc; }
+    .profile-home .auth-message { color: #ffd2be; }
+    .profile-home .auth-unlock { max-width: 280px; border-color: #d7ed9f80; color: #e5f7bc; background: #ffffff0b; }
+    .profile-create { max-width: 540px; padding: 20px; margin-top: 20px; border: 1px solid #ffffff24; border-radius: 14px; background: #12271feF; box-shadow: 0 18px 50px #0005; }
+    .profile-create h3 { margin: 0; color: #f4f8f2; font: 700 18px Manrope, sans-serif; }
     .profile-create .field { margin: 12px 0; }
     .profile-create .field input { width: 100%; }
+    .profile-create .field label { color: #d9e5db; }
+    .profile-create .field input { border-color: #ffffff2a; color: #f4f8f2; background: #091a13; }
     .profile-create-actions { display: flex; gap: 8px; }
     .profile-create-actions button { min-height: 42px; }
     .profile-create-actions .primary-button { flex: 1; width: auto; margin: 0; }
-    .profile-cancel { padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--field); }
-    .profile-local-note { max-width: 560px; margin-top: 22px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-    .profile-local-note strong { color: var(--ink); }
+    .profile-cancel { padding: 0 14px; border: 1px solid #ffffff32; border-radius: 8px; color: #e2ebe4; background: #ffffff0d; }
+    .profile-local-note { max-width: 720px; margin-top: 32px; color: #9db1a3; font-size: 12px; line-height: 1.6; }
+    .profile-local-note strong { color: #d7ed9f; }
+    .console-footer { position: absolute; right: 28px; bottom: 18px; left: 28px; display: flex; justify-content: space-between; color: #91a799; font: 10px "Fira Code", monospace; letter-spacing: .4px; }
+    .console-footer span:first-child::before { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #a5db68; box-shadow: 0 0 12px #a5db68; content: ""; }
+    @keyframes console-drift { from { transform: translate3d(-1.5%, -1%, 0) scale(1); background-position: 0 0; } to { transform: translate3d(1.5%, 1%, 0) scale(1.06); background-position: 100% 100%; } }
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 24px; border-radius: 10px; background: #e8ebe3; }
     .mode-switch button { min-height: 40px; border: 0; border-radius: 7px; color: #66716b; background: transparent; font-size: 13px; font-weight: 600; }
     .mode-switch button[aria-pressed="true"] { color: var(--ink); background: var(--white); box-shadow: 0 1px 3px #16221917; }
@@ -393,6 +413,12 @@
     .code-row input, .tenor-row input { flex: 1; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--field); font-size: 11px; }
     .code-row button { padding: 0 10px; border: 0; border-radius: 7px; color: #fff; background: var(--accent); font-size: 12px; }
     .backup-row { flex-wrap: wrap; margin-top: 10px; }
+    .server-migration { padding: 10px 0; border-top: 1px solid var(--line); font-size: 11px; }
+    .server-migration summary { color: var(--ink); font-weight: 700; cursor: pointer; }
+    .server-migration > p { color: var(--muted); line-height: 1.5; }
+    .server-migration .field { margin: 10px 0; }
+    .server-migration .field input { width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--field); font-size: 11px; }
+    .server-migration-actions { display: flex; flex-wrap: wrap; gap: 5px; }
     .settings-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
     .lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000c; cursor: zoom-out; }
     .lightbox.hidden { display: none; }
@@ -1592,6 +1618,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
         <div class="profile-local-note">Profiles and chat data are stored on this device and <strong>aren’t protected by a password</strong>. To move a profile, export a backup in Settings and restore it here. Messages remain peer to peer.</div>
       </div>
     </section>
+    <div class="console-footer" aria-hidden="true"><span>DISCARD · READY</span><span>LOCAL CONSOLE</span></div>
   </main>
   <main id="chatView" class="chat-view hidden">
     <aside class="sidebar">
@@ -1673,6 +1700,22 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
         <div class="setting-row"><span>Keybind<br><small id="coverDescription" style="color:var(--muted)">Toggles a full Minga cover over the page</small></span><span class="setting-check"><button type="button" class="profile-btn" id="disguiseKeybind">Not set</button></span></div>
         <div class="setting-row"><span>SmartPass cover</span><button type="button" class="profile-btn" id="smartPassPreview">Show cover</button></div>
         <div class="backup-row"><button class="profile-btn" id="exportButton" type="button">Export backup</button><button class="profile-btn" id="deleteAccount" type="button">Delete account</button></div>
+        <details class="server-migration">
+          <summary>Connect server and migrate account</summary>
+          <p>Creates a Supabase login and uploads a private backup. Your local account is not deleted or changed.</p>
+          <label class="field">Supabase project URL<input id="supabaseUrl" type="url" autocomplete="url" placeholder="https://your-project.supabase.co"></label>
+          <label class="field">Supabase publishable anon key<input id="supabaseAnonKey" type="text" autocomplete="off" placeholder="sb_publishable_…"></label>
+          <label class="field">Email<input id="supabaseEmail" type="email" autocomplete="email"></label>
+          <label class="field">Server password<input id="supabasePassword" type="password" autocomplete="new-password" minlength="8"></label>
+          <div class="server-migration-actions">
+            <button type="button" class="profile-btn" id="supabaseSignUp">Create server login</button>
+            <button type="button" class="profile-btn" id="supabaseSignIn">Sign in</button>
+            <button type="button" class="profile-btn primary" id="supabaseMigrate">Upload local account</button>
+            <button type="button" class="profile-btn" id="supabaseDownload">Download server backup</button>
+            <button type="button" class="profile-btn" id="supabaseSignOut">Sign out</button>
+          </div>
+          <p class="settings-status" id="supabaseMigrationStatus" aria-live="polite"></p>
+        </details>
         <p class="settings-note" id="storageInfo"></p>
         <p class="settings-status" id="settingsStatus" aria-live="polite"></p>
       </section>
@@ -1724,12 +1767,14 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
 
   <div id="mingaCover" aria-hidden="true"><div class="mg-stage"><img src="minga-cover.png" alt=""><div class="mg-pfp"></div></div></div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="supabase-migration.js?v=1"></script>
   <script src="assets.js?v=4.1.2"></script>
   <script src="emoji.js?v=4.1.2"></script>
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.7.8"></script>
+  <script src="app.js?v=6.7.9"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
