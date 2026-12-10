@@ -281,7 +281,7 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.23";
+const APP_VERSION = "6.7.24";
 const UPDATE_LOG = [
   { version: "6.7.22", notes: ["Preserved local conversation pins during server refreshes and forced chat rendering after message sends."] },
   { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
@@ -2198,6 +2198,8 @@ function sendMessageLocal(chat, text, image, file, replyTo) {
   const message = { id: randomId(20), sender: state.me.id, text, ...(image ? { image } : {}), ...(file ? { file } : {}), ...(replyTo ? { replyTo } : {}), createdAt: Date.now(), pending: [...recipients], peerBridge: true };
   chat.messages.push(message);
   touchChat(chat);
+  if(serverMode && currentUser && snapshot?.chats){const view=chatToView(chat);const i=snapshot.chats.findIndex(c=>c.id===chat.id);if(i>=0)snapshot.chats[i]=view;else snapshot.chats.push(view);renderedKeys={};renderChatList();if(activeChatId===chat.id)renderConversation();}
+  notify();
   recipients.forEach(id => {
     connectTo(id);
     sendTo(id, { t: "msg", chatId: chat.id, msg: { id: message.id, text, image, file, replyTo, createdAt: message.createdAt } });
@@ -2295,7 +2297,11 @@ function applyServerSnapshot(remote) {
     if(!other)continue;
     const target=next.chats.find(c=>c.id===old.id);
     if(!target && previous.friends[other]){next.friends[other]=previous.friends[other];next.chats.push(old);}
-    else if(target){const ids=new Set(target.messages.map(m=>m.id));for(const m of old.messages)if(m.peerBridge&&!ids.has(m.id))target.messages.push(m);}
+    else if(target){
+      const ids=new Set(target.messages.map(m=>m.id));
+      const localPeer=conns.get(other)?.serverAccount===false || !old.serverId;
+      for(const m of old.messages)if((m.peerBridge || localPeer)&&!ids.has(m.id)&&!target.deletedMessageIds?.includes(m.id)){target.messages.push({...m,peerBridge:true});ids.add(m.id);}
+    }
   }
   next.chats.forEach(chat => chat.messages.sort((a, b) => a.createdAt - b.createdAt));
   state = next;
@@ -3202,6 +3208,7 @@ function cleanImported(raw, official = false) {
           ...(safeIdPattern.test(message.replyTo || "") ? { replyTo: message.replyTo } : {}),
           createdAt: Number(message.createdAt) || Date.now(),
           pending: Array.isArray(message.pending) ? message.pending.filter(id => idPattern.test(id)) : [],
+          ...(message.peerBridge ? { peerBridge: true } : {}),
           ...(Array.isArray(message.readBy) ? { readBy: message.readBy.filter(id => idPattern.test(id)) } : {}),
           ...(Object.keys(sanitizeReactions(message.reactions)).length ? { reactions: sanitizeReactions(message.reactions) } : {})
         };
