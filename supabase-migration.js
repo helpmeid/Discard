@@ -83,7 +83,7 @@
   function compactBackup(source) {
     const size = value => new Blob([JSON.stringify(value)]).size;
     const limit = 8 * 1024 * 1024;
-    const copy = { ...source, meta: { ...source.meta }, chats: source.chats.map(chat => ({ ...chat, messages: (chat.messages || []).map(message => message.file && Number(message.createdAt) < Date.now() - 3600000 ? { ...message, file: null, text: message.text || "[File expired]" } : message) })) };
+    const copy = { ...source, meta: { ...source.meta }, chats: source.chats.map(chat => ({ ...chat, messages: (chat.messages || []).filter(message => !(Number(message.createdAt) < Date.now() - 14 * 86400000)).map(message => message.file && Number(message.createdAt) < Date.now() - 3600000 ? { ...message, file: null, text: message.text || "[File expired]" } : message) })) };
     if (size(copy) <= limit) return copy;
     // Saved GIFs are device-local and can dominate the backup.
     delete copy.meta.gifs;
