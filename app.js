@@ -272,8 +272,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.6";
+const APP_VERSION = "6.7.7";
 const UPDATE_LOG = [
+  { version: "6.7.7", notes: ["Experimental cloud messaging, persistent profiles, friend requests and group chats; refresh and profile validation fixes."] },
   { version: "6.7.6", notes: ["Discord-style calling layout, prominent red Hang up button, participant tiles, and persistent minimized calls."] },
   { version: "6.7.3", notes: ["Press R in solo Block Blast and confirm with Enter to restart."] },
   { version: "6.7.2", notes: ["Rebalanced Block Blast scoring for higher runs and improved simultaneous placement in Shared Board co-op."] },
