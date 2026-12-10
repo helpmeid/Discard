@@ -458,7 +458,7 @@
     .profile-card h3 { margin: 4px 0 0; font-size: 18px; }
     .profile-card .profile-sub { color: var(--muted, inherit); font-size: 13px; opacity: .8; word-break: break-all; }
     .profile-card .profile-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
-    .update-card { width: min(420px, 94vw); text-align: left; justify-items: stretch; }
+    .update-card { width: min(580px, 94vw); text-align: left; justify-items: stretch; padding:24px; box-sizing:border-box; } .release-entry { padding:16px; border:1px solid var(--border, #8884); border-radius:14px; } .release-current { background:linear-gradient(135deg,#5865f222,transparent); border-color:#5865f2; } .release-current h4 { color:var(--text); font-size:17px; } .release-entry li { line-height:1.55; }
     .update-card h3 { text-align: center; }
     .update-list { max-height: 60vh; overflow-y: auto; display: grid; gap: 12px; }
     .update-list h4 { margin: 0 0 4px; font-size: 14px; }
@@ -1583,7 +1583,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   </div></section></template>
   <div class="profile-modal game-modal hidden" id="gameModal"><div class="profile-card game-card" role="dialog" aria-label="Garlic Fone" id="gameCard"></div></div>
   <div class="profile-modal game-modal hidden" id="partyGameModal"><div class="profile-card game-card" role="dialog" aria-label="Party game" id="partyGameCard"></div></div>
-  <div class="profile-modal hidden" id="updateLogModal"><div class="profile-card update-card" role="dialog" aria-label="Update log"><h3>Update log</h3><div class="update-list" id="updateLogList"></div><button type="button" class="profile-btn primary" id="updateLogClose">Close</button></div></div>
+  <div class="profile-modal hidden" id="updateLogModal"><div class="profile-card update-card" role="dialog" aria-label="Update log"><h3>What’s new in Discard</h3><div style="text-align:center;color:var(--muted);font-size:13px">Latest improvements and release history</div><div class="update-list" id="updateLogList"></div><button type="button" class="profile-btn primary" id="updateLogClose">Close</button></div></div>
   <div class="profile-modal game-modal hidden" id="unoModal"><div class="profile-card game-card" role="dialog" aria-label="Uno" id="unoCard"></div></div>
   <div class="profile-modal game-modal hidden" id="hangModal"><div class="profile-card game-card" role="dialog" aria-label="Hangman" id="hangCard"></div></div>
   <div class="lightbox hidden" id="lightbox"><img alt="Full size image"></div>
@@ -1774,7 +1774,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.7.15"></script>
+  <script src="app.js?v=6.7.16"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
