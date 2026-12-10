@@ -125,6 +125,18 @@
       else if(signature===3){cover(i,j);cover(i+1,j);cover(i,j+1);}
       else {cover(i,j);}
     }
+    // Carve nonrectangular footprints; mark unused exterior separately.
+    const outside=(i,j)=>{const u=i/(width-1),v=j/(depth-1);switch(map.id%6){
+      case 0:return u>.65&&v<.32;
+      case 1:return (u<.24||u>.76)&&(v<.25||v>.75);
+      case 2:return u<.28&&v>.58||u>.72&&v<.42;
+      case 3:return Math.abs(u-.5)+Math.abs(v-.5)>.72;
+      case 4:return u>.65&&v>.65||u<.25&&v<.25;
+      default:return (u<.23||u>.77)&&v>.34&&v<.66;
+    }};
+    for(let j=1;j<depth-1;j++)for(let i=1;i<width-1;i++)if(outside(i,j)){const old=grid[j][i];put(i,j,1);if(!connected())put(i,j,old);}
+    // Only hide exterior tiles that are fully separated from walkable space.
+    for(let j=0;j<depth;j++)for(let i=0;i<width;i++)if(outside(i,j)&&grid[j][i]===1&&[[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>grid[j+b]?.[i+a]!==0))put(i,j,3);
     const sectors = [[2,2],[width-3,2],[2,depth-3],[width-3,depth-3],[x,z]];
     const landmarks = [];
     for (const [i, [a, b]] of sectors.entries()) {
