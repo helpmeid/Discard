@@ -444,7 +444,8 @@
       });
       const follow = people.find(p=>p.id===(spectating||id)) || people[0];
       if(!follow) return;
-      const back=cameraAt(follow,input,dt);
+      const cameraInput=spectating?{...input,yaw:follow.yaw,pitch:follow.pitch??0,zoom:.25,shiftLock:false}:input;
+      const back=cameraAt(follow,cameraInput,dt);
       torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=32+Math.sin(time*19)*.8;
       let shadowCount=0;
       for(const p of people) {
@@ -452,7 +453,7 @@
         shadows.setMatrixAt(shadowCount++,matrix);
         if(p!==follow || back>1.05) figure(p,time,true);
       }
-      if(input.zoom<.75 && follow.weapon && follow.alive) {
+      if(cameraInput.zoom<.75 && follow.weapon && follow.alive) {
         camera.updateMatrixWorld();
         function hand(x,y,z,w,h,d,shade,rx=0,ry=0,rz=0) {
           part(camera.matrixWorld,x,y,z,w,h,d,shade,rx,ry,rz);
