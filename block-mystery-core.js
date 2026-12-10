@@ -25,7 +25,7 @@
     yaw:clamp(raw?.yaw,-Math.PI,Math.PI), pitch:clamp(raw?.pitch,-.55,.45),
     moveYaw:Number.isFinite(raw?.moveYaw) ? clamp(raw.moveYaw,-Math.PI,Math.PI) : undefined,
     strafe:raw?.strafe === true,
-    attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, jump:raw?.jump === true, equip:raw?.equip === true,
+    attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
   });
   const deltaAngle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -225,6 +225,10 @@
       const command = cleanInput(raw);
       if (command.equip && !p.input.equip) p.drawn = p.armed && !p.drawn;
       if((command.attack || command.throwKnife) && !p.attackPending) p.attackPending = command;
+      if(p.role===ROLE.murderer && p.armed && command.ability && !p.input.ability){
+        if(command.ability==="rush" && this.time >= (p.rushCooldown||0)){p.rushUntil=this.time+3;p.rushCooldown=this.time+18;}
+        if(command.ability==="sense" && this.time >= (p.senseCooldown||0)){p.senseUntil=this.time+4;p.senseCooldown=this.time+25;}
+      }
       p.jumpPending ||= command.jump;
       p.input = command;
       p.inputAt = this.time;
@@ -327,7 +331,7 @@
         const sin = Math.sin(heading), cos = Math.cos(heading);
         const dx = sin*a.z-cos*a.x, dz = cos*a.z+sin*a.x;
         const len = Math.max(1,Math.hypot(dx,dz));
-        const speed = p.bot ? (p.role === ROLE.murderer ? 4.5 : 4.3) : 6.4;
+        const speed = (p.bot ? (p.role === ROLE.murderer ? 4.5 : 4.3) : 6.4)*(p.rushUntil>this.time?1.45:1);
         const oldX = p.x, oldZ = p.z;
         if (a.moveYaw === undefined || a.strafe || p.attackPending) p.yaw = p.attackPending?.yaw ?? a.yaw;
         else if (Math.hypot(dx,dz)>.05) {
@@ -372,6 +376,7 @@
         people:[...this.people.values()].map(({id,name}) => ({id,name})),
         choices:this.phase === 'vote' ? this.choices.map(map => ({map,count:[...this.votes.values()].filter(choice => choice === map).length})) : [],
         vote:this.votes.get(id), map:this.map?.id, result:this.result, fill:this.fill,
+        abilities:self?.role===ROLE.murderer?{rush:Math.max(0,Math.ceil((self.rushCooldown||0)-this.time)),sense:Math.max(0,Math.ceil((self.senseCooldown||0)-this.time)),sensing:self.senseUntil>this.time}:null,
         role:self?.role, armed:!!self?.armed, coinsEarned:this.people.get(id)?.coins ?? 0,
         players:this.players.map(p => ({
           id:p.id,name:p.name,bot:p.bot,look:((p.drawn && p.alive)||p.id===id||this.phase==='result')
