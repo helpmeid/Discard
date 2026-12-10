@@ -11,7 +11,7 @@
     Innocent:'Survive, collect coins, and recover the Sheriff’s dropped gun.',
   };
   const lowDevice = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8)<=4 || matchMedia('(any-pointer: coarse)').matches;
-  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO','KeyG']);
+  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO','KeyE']);
   const keys = new Set();
   let nodes, renderer, loadPromise, loading = false, rendererError = '';
   let active=false, profile, look, bank=0, low=lowDevice;
@@ -234,7 +234,7 @@
     keys.add(e.code);
     if(e.repeat) return;
     if(e.code==='KeyF') fire();
-    if(e.code==='KeyG') fire(undefined,true);
+    if(e.code==='KeyE') fire(undefined,true);
     if(e.code==='KeyQ' || e.code==='Digit1') equip=true;
     if(e.code==='ShiftLeft' || e.code==='ShiftRight') toggleLock();
     if(e.code==='KeyI') changeZoom(-1);
@@ -667,7 +667,7 @@
       nodes.result.replaceChildren(element('h2',{},state.result),p(murderer ? 'Murderer · '+murderer.name : ''));
     }
     const touch=touchControls();
-    const desktop='WASD move · Mouse look · Space jump'+(state.armed?' · 1 equip · Click attack · G throw knife':'');
+    const desktop='WASD move · Mouse look · Space jump'+(state.armed?' · 1 equip · Click attack · E throw knife':'');
     const mobile='Joystick move · Swipe orbit · Pinch zoom'+(state.armed?' · Tap slot to equip':'');
     const instruction=alive ? (state.armed && state.role==='Innocent'?'You recovered the gun. Stop the Murderer.':roleText[state.role]) : '';
     nodes.hint.textContent=alive ? instruction+' '+(touch?mobile:desktop) : playing ? 'Spectating · You’ll join the next round.' : 'Next vote in '+state.seconds+'s';
