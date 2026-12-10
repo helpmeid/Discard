@@ -114,6 +114,17 @@
       case 'garden':case 'farm':case 'snow':for(let j=3;j<depth-3;j+=4)cover(3+(j*3+map.id)%(width-6),j);break;
       default:for(let i=3;i<width-3;i+=4)cover(i,3+(i+map.id)%(depth-6));
     }
+    // Individual map signatures: deterministic, connected and different for every arena.
+    const seed=(n)=>{let v=Math.imul(n+map.id*7919,2654435761);return (v>>>0)/4294967296;};
+    const signature=map.id%5;
+    for(let n=0;n<5+map.id%4;n++){
+      const i=2+Math.floor(seed(n*2+1)*(width-4)),j=2+Math.floor(seed(n*2+2)*(depth-4));
+      if(signature===0){cover(i,j);cover(i+1,j);}
+      else if(signature===1){cover(i,j);cover(i,j+1);}
+      else if(signature===2){cover(i,j);cover(i+1,j+1);}
+      else if(signature===3){cover(i,j);cover(i+1,j);cover(i,j+1);}
+      else {cover(i,j);}
+    }
     const sectors = [[2,2],[width-3,2],[2,depth-3],[width-3,depth-3],[x,z]];
     const landmarks = [];
     for (const [i, [a, b]] of sectors.entries()) {
