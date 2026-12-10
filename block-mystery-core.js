@@ -33,6 +33,8 @@
   const range = (number) => Array.from({length:number},(_,i)=>i);
 
   function clearLine(map, a, b) {
+    const hidden=p=>(map.doors||[]).find(d=>d.closet&&!d.open&&Math.floor(p.x/TILE)===d.i&&Math.floor(p.z/TILE)===d.j);
+    const ha=hidden(a),hb=hidden(b);if(ha!==hb&&(ha||hb))return false;
     // Intersect the segment with the full tile footprint, including corner grazes.
     const dx = b.x-a.x, dz = b.z-a.z;
     for (let j = Math.floor(Math.min(a.z,b.z)/TILE); j <= Math.floor(Math.max(a.z,b.z)/TILE); j++) {
@@ -52,7 +54,9 @@
 
   function move(map,p,dx,dz) {
     const r = .33;
-    const fits = (x,z) => !cell(map,x-r,z-r) && !cell(map,x+r,z-r) && !cell(map,x-r,z+r) && !cell(map,x+r,z+r);
+    const locked=(x,z)=>(map.doors||[]).some(d=>d.closet&&!d.open&&Math.floor(x/TILE)===d.i&&Math.floor(z/TILE)===d.j);
+    if(locked(p.x,p.z))return;
+    const fits = (x,z) => !locked(x,z) && !cell(map,x-r,z-r) && !cell(map,x+r,z-r) && !cell(map,x-r,z+r) && !cell(map,x+r,z+r);
     if (fits(p.x+dx,p.z)) p.x += dx;
     if (fits(p.x,p.z+dz)) p.z += dz;
   }
@@ -170,7 +174,7 @@
       const count = id => [...this.votes.values()].filter(option => option === id).length;
       const [winner] = this.shuffled(this.choices).sort((a,b) => count(b)-count(a));
       this.map = arena(maps[winner]);
-      for(const d of this.map.doors) this.map.grid[d.j][d.i]=1;
+      for(const d of this.map.doors) this.map.grid[d.j][d.i]=d.closet?0:1;
       this.round++;
       this.phase = 'play';
       this.deadline = this.time+this.playSeconds;
