@@ -188,27 +188,16 @@
         }
         for (let j=0;j<map.depth;j++) for (let i=0;i<map.width;i++) {
           const x=(i+.5)*TILE, z=(j+.5)*TILE, v=map.grid[j][i];
-          if(v===3)continue;
+          if(v===3){add(x,2.2,z,TILE,4.4,TILE,wall);continue;}
           const edge = !i || !j || i===map.width-1 || j===map.depth-1;
           const tint = color.setHex(flooring).multiplyScalar((i+j)%2 ? .90 : 1.07).getHex();
           add(x,-.11,z,TILE-.018,.2,TILE-.018,tint);
-          if(v===0 && indoor && (i*13+j*7+map.id)%9===0){
-            const across=map.grid[j]?.[i-1]===1&&map.grid[j]?.[i+1]===1;
-            const along=map.grid[j-1]?.[i]===1&&map.grid[j+1]?.[i]===1;
-            if(across||along){
-              const c=map.theme==='ward'?0x526969:0x594536;
-              for(const side of [-1,1])add(x+(across?side*1.18:0),1.45,z+(across?0:side*1.18),across?.18:.28,2.9,across?.28:.18,c);
-              add(x,2.85,z,across?2.6:.28,.24,across?.28:2.6,c);
-              // Open door leaf tucked into the wall edge, clear of the travel lane.
-              add(x+(across?1.16:0),1.25,z+(across?0:1.16),across?.12:1.35,2.5,across?1.35:.12,c);
-            }
-          }
           if (indoor && v===0 && (i%3===1 && j%3===1)) {
             add(x,4.41,z,1.3,.14,.53,plinth);
             add(x,4.32,z,1.16,.061,.41,0xf7f7ff);
           }
           if (v===1) {
-            const h = edge ? (outdoor ? 3.4 : 4.4) : 3.15;
+            const h = outdoor ? 3.4 : 4.4;
             add(x,h/2,z,TILE,h,TILE,wall);
             add(x,.16,z,TILE+.022,.29,TILE+.022,plinth);
             add(x,h-.1,z,TILE+.09,.2,TILE+.09,cap);
@@ -490,8 +479,11 @@
       for(const d of view.doors||[]){
         map.grid[d.j][d.i]=d.open||d.closet?0:1;
         const angle=(d.horizontal?0:Math.PI/2)+(d.open?Math.PI/2:0);
-        const offset=d.open?1.12:0;
-        box(d.x+(d.horizontal?offset:0),1.3,d.z+(d.horizontal?0:offset),2.35,2.6,.14,d.closet?0x392820:0x594436,0,angle);
+        const offset=d.open?1.23:0;
+        const depthOffset=d.open?1.23:0;
+        box(d.x,3.5,d.z,d.horizontal?TILE:.22,1.8,d.horizontal?.22:TILE, map.wall);
+        for(const side of [-1,1])box(d.x+(d.horizontal?side*1.24:0),1.3,d.z+(d.horizontal?0:side*1.24),.14,2.6,.14,map.wall);
+        box(d.x+(d.horizontal?offset:depthOffset),1.3,d.z+(d.horizontal?depthOffset:offset),2.48,2.6,.14,d.closet?0x392820:0x594436,0,angle);
         box(d.x+(d.horizontal?.85:0),1.2,d.z+(d.horizontal?0:.85),.12,.12,.12,0xa58b50);
       }
       let shadowCount=0;
