@@ -1729,7 +1729,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=6.7.6"></script>
+  <script src="app.js?v=6.7.7"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -1846,5 +1846,25 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
     setInterval(check, 6000);
   })();
   </script>
+<script>
+(()=>{const base='https://kqzwteibugwepfvbwfyk.supabase.co',key='sb_publishable_z0zQWb2exHQIdvIm-J_hew_tWBzmwrr',storage='discard-cloud-session-v1';let session,chat, timer;
+const el=(tag,parent,label)=>{const n=document.createElement(tag);if(label)n.textContent=label;parent.append(n);return n};
+const button=el('button',document.body,'Cloud chat • experimental');button.style.cssText='position:fixed;bottom:12px;right:12px;z-index:1000;padding:10px;background:#334e80;color:white;border:0;border-radius:8px';
+const panel=el('section',document.body);panel.style.cssText='display:none;position:fixed;inset:5%;z-index:2000;background:#172235;color:white;padding:16px;overflow:auto;border-radius:12px';
+const status=el('p',panel),close=el('button',panel,'Close'),name=el('input',panel),login=el('button',panel,'Create cloud profile'),friend=el('input',panel),send=el('button',panel,'Add friend'),list=el('div',panel),history=el('div',panel),message=el('input',panel),post=el('button',panel,'Send');name.placeholder='Unique username';friend.placeholder='Friend username';message.placeholder='Message';
+let busy=false;const run=fn=>async()=>{if(busy)return;busy=true;try{await fn();status.textContent=session?'Cloud connected':'Create a cloud profile to start'}catch(e){status.textContent=e.message}finally{busy=false}};
+async function req(path,method='GET',body,auth=true){const res=await fetch(base+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(auth&&session?{Authorization:'Bearer '+session.access_token}:{}),Prefer:'return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await res.json().catch(()=>null);if(!res.ok)throw Error(data?.message||data?.msg||'Server error '+res.status);return data}
+function save(s){session=s;localStorage.setItem(storage,JSON.stringify(s))}
+async function restore(){session=JSON.parse(localStorage.getItem(storage)||'null');if(session&&session.expires_at<Date.now()/1000+60)save(await req('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token},false))}
+const rest=(p,m,b)=>req('/rest/v1/'+p,m,b);
+async function refresh(){await restore();if(!session)return;const me=session.user.id;const profiles=await rest('profiles?select=id,username');const names=Object.fromEntries(profiles.map(p=>[p.id,p.username]));const requests=await rest('friend_requests?select=*');const chats=await rest('conversations?select=id,name');list.replaceChildren();for(const f of requests){const other=f.sender_id===me?f.recipient_id:f.sender_id;const row=el('div',list,(names[other]||'Friend')+' — '+f.status+' ');if(f.status==='pending'&&f.recipient_id===me)el('button',row,'Accept').onclick=run(async()=>{await rest('friend_requests?sender_id=eq.'+f.sender_id+'&recipient_id=eq.'+me,'PATCH',{status:'accepted'});await refresh()});if(f.status==='accepted')el('button',row,'New chat').onclick=run(async()=>{chat=await rest('rpc/create_discard_chat','POST',{chat_name:names[other],members:[other]});await refresh()})}
+const accepted=[...new Set(requests.filter(f=>f.status==='accepted').map(f=>f.sender_id===me?f.recipient_id:f.sender_id))];if(accepted.length>1){const group=el('div',list,'Group: ');const choices=accepted.map(id=>{const l=el('label',group);const c=el('input',l);c.type='checkbox';el('span',l,names[id]||'Friend');return [id,c]});el('button',group,'Create group').onclick=run(async()=>{const members=choices.filter(x=>x[1].checked).map(x=>x[0]);if(members.length<2)throw Error('Choose at least two friends');chat=await rest('rpc/create_discard_chat','POST',{chat_name:'Group chat',members});await refresh()})}
+for(const c of chats)el('button',list,c.name||'Chat').onclick=run(async()=>{chat=c.id;await refresh()});if(chat){const selected=chat;const msgs=await rest('messages?conversation_id=eq.'+selected+'&select=*&order=created_at.desc&limit=100');if(chat!==selected)return;history.replaceChildren();for(const m of msgs.reverse())el('p',history,(names[m.sender_id]||'User')+': '+m.content);await rest('conversation_members?conversation_id=eq.'+selected+'&user_id=eq.'+me,'PATCH',{last_read_at:new Date().toISOString()})}}
+login.onclick=run(async()=>{await restore();if(!name.value.trim())throw Error('Enter a username');if(!session)save(await req('/auth/v1/signup','POST',{},false));const existing=await rest('profiles?select=id&id=eq.'+session.user.id);if(existing.length)throw Error('Cloud profile already exists on this device');await rest('profiles','POST',{id:session.user.id,username:name.value.trim()});await refresh()});
+send.onclick=run(async()=>{await restore();if(!session)throw Error('Create a cloud profile first');const p=await rest('profiles?select=id&username=ilike.'+encodeURIComponent(friend.value.trim().replace(/[%_*]/g,'')));if(p.length!==1)throw Error('Friend not found');await rest('friend_requests','POST',{sender_id:session.user.id,recipient_id:p[0].id});await refresh()});
+post.onclick=run(async()=>{await restore();if(!chat||!session)throw Error('Select a chat');await rest('messages','POST',{conversation_id:chat,sender_id:session.user.id,content:message.value});message.value='';await refresh()});
+button.onclick=run(async()=>{panel.style.display='block';await refresh();clearInterval(timer);timer=setInterval(run(refresh),15000)});close.onclick=()=>{panel.style.display='none';clearInterval(timer)};
+})();
+</script>
 </body>
 </html>
