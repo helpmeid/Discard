@@ -281,8 +281,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.20";
+const APP_VERSION = "6.7.21";
 const UPDATE_LOG = [
+  { version: "6.7.21", notes: ["Improved phone safe-area colors and prevented accidental page zoom."] },
   { version: "6.7.20", notes: ["Install verified updates directly in local HTML loaders instead of reloading the old file."] },
   { version: "6.7.19", notes: ["Fixed stale conversation rendering and queued overlapping refreshes; server messages no longer imply delivery without recipient confirmation."] },
   { version: "6.7.18", notes: ["Mirrored your own camera preview, combined peer and server online indicators, and removed a redundant snapshot download after sending messages."] },
