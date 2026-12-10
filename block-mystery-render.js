@@ -491,6 +491,9 @@
         matrix.makeTranslation(p.x,.021,p.z);
         shadows.setMatrixAt(shadowCount++,matrix);
         if(p!==follow || back>1.05) figure(p,time,true);
+        if(!p.alive){
+          for(let i=0;i<6;i++){const a=i*2.399;const d=.12+i*.105;part(null,p.x+Math.cos(a)*d,.014+i*.001,p.z+Math.sin(a)*d,.23+i*.045,.012,.18+i*.035, i%2?0x64151c:0x400e16,0,a);}
+        }
       }
       if(cameraInput.zoom<.75 && follow.weapon && follow.alive) {
         camera.updateMatrixWorld();
@@ -535,6 +538,9 @@
             const angle=e.yaw+i*.24+age*2;
             box(e.x+Math.sin(angle)*1.2,e.y,e.z+Math.cos(angle)*1.2,.1,.045,.27,ivory,0,angle+Math.PI/2,-age);
           }
+        }
+        if(e.hit && age<.38){
+          for(let i=0;i<9;i++){const a=i*2.399+e.yaw,spread=age*(.8+i*.16);box(e.hit.x+Math.sin(a)*spread,Math.max(.04,e.hit.y+.9+age*(1.8-i*.19)-age*age*5),e.hit.z+Math.cos(a)*spread,.065,.065,.065,0x9b2632,age*8,a);}
         }
         if(!e.effect) continue;
         const tint = cosmetics.effect[e.effect][1];
