@@ -653,7 +653,7 @@
     const weapon=state.role==='Murderer'?'Knife':'Revolver';
     nodes.tool.setAttribute('aria-label',(self?.weapon?'Holster ':'Equip ')+weapon.toLowerCase());
     nodes.toolIcon.textContent=weapon;
-    nodes.cameraToggle.hidden=!playing;
+    nodes.cameraToggle.hidden=!alive;
     nodes.cameraToggle.setAttribute('aria-pressed',String(shiftLock));
     nodes.touch.hidden=!alive;
     nodes.strike.disabled=!self?.weapon;
@@ -668,7 +668,7 @@
     }
     const touch=touchControls();
     const desktop='WASD move · Mouse look · Space jump'+(state.armed?' · 1 equip · Click attack · E throw knife':'');
-    const mobile='Joystick move · Swipe orbit · Pinch zoom'+(state.armed?' · Tap slot to equip':'');
+    const mobile='Joystick move · Swipe to look'+(state.armed?' · Tap slot to equip':'');
     const instruction=alive ? (state.armed && state.role==='Innocent'?'You recovered the gun. Stop the Murderer.':roleText[state.role]) : '';
     nodes.hint.textContent=alive ? instruction+' '+(touch?mobile:desktop) : playing ? 'Spectating · You’ll join the next round.' : 'Next vote in '+state.seconds+'s';
   }
@@ -676,7 +676,7 @@
   function drawNames(frame) {
     const show=new Set();
     if(frame) for(const p of frame.people) {
-      if(p===frame.follow || !p.alive || Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>18 ||
+      if(p===frame.follow || !p.alive || Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>4 ||
         !clearLine(frame.map,frame.follow,p)) continue;
       const projected=renderer.project(p.x,2.33+p.y,p.z);
       if(!projected.visible || projected.x<3 || projected.x>97 || projected.y<8 || projected.y>95) continue;
