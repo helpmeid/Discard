@@ -192,6 +192,17 @@
           const edge = !i || !j || i===map.width-1 || j===map.depth-1;
           const tint = color.setHex(flooring).multiplyScalar((i+j)%2 ? .90 : 1.07).getHex();
           add(x,-.11,z,TILE-.018,.2,TILE-.018,tint);
+          if(v===0 && indoor && (i*13+j*7+map.id)%9===0){
+            const across=map.grid[j]?.[i-1]===1&&map.grid[j]?.[i+1]===1;
+            const along=map.grid[j-1]?.[i]===1&&map.grid[j+1]?.[i]===1;
+            if(across||along){
+              const c=map.theme==='ward'?0x526969:0x594536;
+              for(const side of [-1,1])add(x+(across?side*1.18:0),1.45,z+(across?0:side*1.18),across?.18:.28,2.9,across?.28:.18,c);
+              add(x,2.85,z,across?2.6:.28,.24,across?.28:2.6,c);
+              // Open door leaf tucked into the wall edge, clear of the travel lane.
+              add(x+(across?1.16:0),1.25,z+(across?0:1.16),across?.12:1.35,2.5,across?1.35:.12,c);
+            }
+          }
           if (indoor && v===0 && (i%3===1 && j%3===1)) {
             add(x,4.41,z,1.3,.14,.53,plinth);
             add(x,4.32,z,1.16,.061,.41,0xf7f7ff);
