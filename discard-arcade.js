@@ -377,6 +377,16 @@
       let lastMove = null;
       let board = null;
       let animateMove = false;
+      let premove = null, preselect = null, tactic = "";
+      const myColor = () => match ? (match.role === 0 ? "w" : "b") : computer ? "w" : null;
+      function forkTargets(square) {
+        const p = game.get(square); if (!p) return [];
+        const pos = game.board(), x = square.charCodeAt(0)-97, y = 8-Number(square[1]);
+        const diagonal=[[1,1],[1,-1],[-1,1],[-1,-1]], straight=[[1,0],[-1,0],[0,1],[0,-1]];
+        const dirs = {n:[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],b:diagonal,r:straight,q:[...diagonal,...straight],k:[...diagonal,...straight],p:[[1,p.color==="w"?-1:1],[-1,p.color==="w"?-1:1]]};
+        const hits=[]; for(const [dx,dy] of dirs[p.type]||[]) for(let n=1;n<=(["b","r","q"].includes(p.type)?7:1);n++){const a=x+dx*n,b=y+dy*n;if(a<0||a>7||b<0||b>7)break;const t=pos[b][a];if(t){if(t.color!==p.color && t.type!=="p")hits.push(t.type);break;}}
+        return hits;
+      }
 
       function move(option) {
         if (!option || typeof option.from !== "string" || typeof option.to !== "string" ||
@@ -390,7 +400,13 @@
         selected = promotion = null;
         actions.replaceChildren();
         animateMove = true;
+        const hits = forkTargets(lastMove.to);
+        tactic = hits.length >= 2 ? "Fork threat · " + hits.map(t=>names[t]).join(" + ") : "";
         draw();
+        if(premove && game.turn()===myColor()){
+          const queued=premove; premove=preselect=null;
+          setTimeout(()=>{if(ruleset.apply!==move || !canAct() || game.game_over())return; const legal=game.moves({square:queued.from,verbose:true}).find(m=>m.to===queued.to && (!m.promotion||m.promotion==="q")); if(legal)choose(legal);else draw();},100);
+        }
         return true;
       }
       ruleset = { apply: move, turn: () => game.turn() === "w" ? 0 : 1,
@@ -406,6 +422,8 @@
           : game.in_draw() ? "Draw."
           : promotion ? moving + ": choose a promotion."
           : turnLabel(moving, ruleset.turn()) + (game.in_check() ? " · Check" : "");
+        if(tactic) status.textContent += " · "+tactic;
+        if(premove) status.textContent += " · Premove "+premove.from+" → "+premove.to;
         const flipped = match?.role === 1;
         if (!board) board = grid(8, "arcade-chess", "Chessboard, " + (flipped ? "black" : "white") + " at the bottom");
         const scroll = dialog.scrollTop;
@@ -422,7 +440,14 @@
             const options = legal.filter(item => item.to === square);
             const label = square + (piece ? ", " + side(piece.color) + " " + names[piece.type] : ", empty");
             const node = cell(fragment, label, () => {
-              if (!canAct() || game.game_over() || promotion) return;
+              if (game.game_over() || promotion) return;
+              if(!canAct()){
+                if(!myColor() || game.turn()===myColor())return;
+                if(piece?.color===myColor()){preselect=preselect===square?null:square;premove=null;}
+                else if(preselect){premove={from:preselect,to:square};preselect=null;}
+                else premove=null;
+                draw(square);return;
+              }
               if (options.length > 1) {
                 promotion = options;
                 draw(square);
@@ -435,7 +460,7 @@
                 draw(square);
               }
             }, ((r + c) % 2 ? "arcade-dark " : "arcade-light ") +
-              (options.length ? "arcade-target " : "") +
+              (options.length ? "arcade-target " : "") + (premove?.from===square||premove?.to===square||preselect===square?"chess-premove ":"") +
               (lastMove?.from === square || lastMove?.to === square ? "arcade-last-move " : "") +
               (piece?.type === "k" && piece.color === game.turn() && game.in_check() ? "arcade-in-check " : "") +
               (piece?.color === "w" ? "arcade-white" : "arcade-black"),
@@ -475,10 +500,10 @@
               }
             }
           }
-          if(game.in_check() || game.in_checkmate() || lastMove.captured || lastMove.promotion){
+          if(game.in_check() || game.in_checkmate() || lastMove.captured || lastMove.promotion || tactic){
             const banner=document.createElement("div");
             banner.className="chess-cinematic-banner"+(game.in_checkmate()?" chess-finale":"");
-            banner.textContent=game.in_checkmate()?"CHECKMATE · "+side(game.turn()==="w"?"b":"w")+" wins":game.in_check()?"CHECK":lastMove.promotion?"PROMOTION":"CAPTURE · "+names[lastMove.captured];
+            banner.textContent=game.in_checkmate()?"CHECKMATE · "+side(game.turn()==="w"?"b":"w")+" wins":game.in_check()?"CHECK":lastMove.promotion?"PROMOTION":tactic?tactic:"CAPTURE · "+names[lastMove.captured];
             banner.setAttribute("aria-hidden","true");
             board.append(banner);setTimeout(()=>banner.remove(),game.in_checkmate()?2600:1100);
           }
