@@ -280,8 +280,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "6.7.16";
+const APP_VERSION = "6.7.17";
 const UPDATE_LOG = [
+  { version: "6.7.17", notes: ["Restored private friend nicknames in server-backed chats and friend lists."] },
   { version: "6.7.16", notes: ["Redesigned release notes with a featured latest release and clearer history.", "Improved call controls, responsive participant layout, media feedback and ringing timeout cleanup."] },
   { version: "6.7.11", notes: ["Automatically opens server migration for each local profile; signing in completes migration without a separate upload step."] },
   { version: "6.7.10", notes: ["Migrated accounts now use Supabase for friends, chats, messages, presence, typing, notifications, attachments, and game invitations; calls and live gameplay remain peer-to-peer. Existing local data stays intact during migration."] },
@@ -2311,7 +2312,8 @@ async function serverBackedApi(route, method, body) {
   if (method === "GET" && route === "/api/snapshot") {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
-    return snapshot;
+    const named = person => { const nickname = state.nicknames?.[person?.id]; return nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; };
+    return { ...snapshot, friends: snapshot.friends.map(named), chats: snapshot.chats.map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, members, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
   }
 
   let action, payload = {};
