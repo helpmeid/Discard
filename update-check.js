@@ -78,7 +78,7 @@
       try{sessionStorage.removeItem("discard-update-snooze");sessionStorage.setItem("discard-loader-release-ref",ref);}catch{}
       try{localStorage.setItem("discard-loader-cache",page);sessionStorage.setItem("discard-prepared-release",JSON.stringify({version,ref}));}catch{}
       desc.textContent="Installing Discard "+version+"…";
-      if(localLoader){const url=new URL(location.href);url.searchParams.set("ref",ref);url.searchParams.set("_discard_update",version);location.replace(url.href);return;}
+      if(localLoader){ document.open(); document.write(page); document.close(); return; }
       const url=new URL("discard-loader.html",location.href);url.searchParams.set("release",version);url.searchParams.set("ref",ref);location.replace(url.href);
     }catch(e){desc.textContent="Update "+available+" could not download: "+(e.message||"network error")+". Retry installation.";status.textContent=desc.textContent;refreshing=false;refresh.disabled=later.disabled=false;}
   });
