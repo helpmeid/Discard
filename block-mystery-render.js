@@ -479,6 +479,15 @@
       torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=29+Math.sin(time*19)*.8;const pulse=Math.sin(time*1.7+view.map*2.1);if(pulse>.985)torch.intensity*=.68;
       for(const d of view.doors||[]){
         map.grid[d.j][d.i]=d.open||d.closet?0:1;
+        if(d.closet){
+          const a=d.exitX||0,b=d.exitZ||0, x=d.x+a*(TILE/2-.08),z=d.z+b*(TILE/2-.08);
+          const angle=b?0:Math.PI/2;
+          box(x,3.5,z,b?TILE:.22,1.8,b?.22:TILE,0x392820);
+          for(const side of [-1,1])box(x+b*side*(TILE/2-.1),1.3,z+a*side*(TILE/2-.1),.18,2.6,.18,0x392820);
+          if(!d.open){box(x,1.3,z,TILE-.24,2.6,.16,0x49352a,0,angle);box(x+b*.55,1.25,z+a*.55,.13,.13,.13,0xb59a61);}
+          else box(x-b*(TILE/2-.18)-a*.65,1.3,z-a*(TILE/2-.18)-b*.65,1.3,2.6,.14,0x49352a,0,angle+Math.PI/2);
+          continue;
+        }
         const angle=(d.horizontal?0:Math.PI/2)+(d.open?Math.PI/2:0);
         const offset=d.open?1.23:0;
         const depthOffset=d.open?1.23:0;
@@ -491,7 +500,7 @@
       for(const p of people) {
         matrix.makeTranslation(p.x,.021,p.z);
         shadows.setMatrixAt(shadowCount++,matrix);
-        if(p!==follow || back>1.05) figure(p,time,true);
+        if((p!==follow || back>1.05)&&!(view.doors||[]).some(d=>d.closet&&!d.open&&Math.floor(p.x/TILE)===d.i&&Math.floor(p.z/TILE)===d.j&&!(Math.floor(follow.x/TILE)===d.i&&Math.floor(follow.z/TILE)===d.j))) figure(p,time,true);
         if(!p.alive){
           for(let i=0;i<6;i++){const a=i*2.399;const d=.12+i*.105;part(null,p.x+Math.cos(a)*d,.014+i*.001,p.z+Math.sin(a)*d,.23+i*.045,.012,.18+i*.035, i%2?0x64151c:0x400e16,0,a);}
         }
