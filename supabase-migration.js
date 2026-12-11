@@ -154,12 +154,32 @@
     return true;
   }
 
+  const snapshotCache = new Map();
   async function liveSnapshot(legacyId) {
     const supabase = getClient();
     if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server-backed chat.");
-    const { data, error } = await supabase.rpc("discard_server_snapshot", { p_legacy_id: legacyId });
-    if (error) throw new Error(`Could not load server data: ${error.message}`);
-    return data;
+    const {data: sessionData} = await supabase.auth.getSession();
+    const key = sessionData.session.user.id + ":" + legacyId;
+    let entry = snapshotCache.get(key);
+    if (!entry) { entry = {data:null, next:0, failures:0, pending:null}; snapshotCache.set(key,entry); }
+    if (entry.pending) return entry.pending;
+    if (Date.now() < entry.next) {
+      if (entry.data) return entry.data;
+      throw new Error("Server synchronization is temporarily backing off after a failed request.");
+    }
+    entry.pending = (async () => {
+      try {
+        const {data,error} = await supabase.rpc("discard_server_snapshot", {p_legacy_id:legacyId});
+        if (error) throw new Error(error.message);
+        entry.data=data; entry.failures=0; entry.next=Date.now()+1500;
+        return data;
+      } catch(error) {
+        entry.failures++; entry.next=Date.now()+Math.min(60000,5000*2**Math.min(entry.failures-1,4));
+        if(entry.data) return entry.data;
+        throw error;
+      } finally { entry.pending=null; }
+    })();
+    return entry.pending;
   }
 
   async function liveAction(legacyId, action, payload = {}) {
