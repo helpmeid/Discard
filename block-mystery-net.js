@@ -16,8 +16,6 @@
       this.connections = new Map();
       this.ready = false;
       this.closed = false;
-      this.attempts=0;
-      this.retryTimer=null;
       this.peer = host ? new Peer(ROOM_PREFIX+code,{config}) : new Peer({config});
       this.timer = setTimeout(()=>this.fail('The lobby could not be reached. Check the code and your connection.'),45000);
       this.peer.on('open',()=>{
@@ -26,7 +24,7 @@
           clearTimeout(this.timer);
           this.ready = true;
           this.onState();
-        } else this.joinHost();
+        } else this.attach(this.peer.connect(ROOM_PREFIX+code,{reliable:true, serialization:'json',metadata:{game:'block-mystery',version:1}}));
       });
       this.peer.on('connection',connection=>{
         if (!this.host || connection.metadata?.game !== 'block-mystery' || connection.metadata?.version !== 1 || this.connections.size >= 16) {
@@ -42,23 +40,11 @@
       });
       this.peer.on('error',error=>{
         if (this.closed) return;
-        if (error.type==='peer-unavailable' && !this.host && !this.ready) this.retryJoin();
-        else if (error.type==='peer-unavailable') return;
+        if (error.type==='peer-unavailable') this.fail('No Block Mystery lobby has that code.');
         else if (error.type==='unavailable-id') this.fail('That code is already in use.',true);
         else if (!this.ready) this.fail('Could not connect to the multiplayer service.');
         else if (this.peer.destroyed) this.fail('Multiplayer connection ended.');
       });
-    }
-
-    joinHost() {
-      if(this.closed||this.host||this.ready||!this.peer.open)return;
-      if([...this.connections.values()].some(e=>e.connection.open))return;
-      this.attempts++;
-      try{this.attach(this.peer.connect(ROOM_PREFIX+this.code,{reliable:true,serialization:'json',metadata:{game:'block-mystery',version:1}}));}catch{this.retryJoin();}
-    }
-    retryJoin(){
-      if(this.closed||this.host||this.ready||this.retryTimer)return;
-      this.retryTimer=setTimeout(()=>{this.retryTimer=null;if(this.closed||this.ready)return;for(const [id,e] of this.connections){if(!e.connection.open){this.connections.delete(id);try{e.connection.close()}catch{}}}this.joinHost();},Math.min(5000,1000*this.attempts+500));
     }
 
     attach(connection) {
@@ -87,12 +73,10 @@
         this.connections.delete(id);
         if(this.closed) return;
         if(this.host) this.onLeave(id);
-        else if(!this.ready)this.retryJoin();
         else this.fail('The connection to the host ended.');
       };
       connection.on('close',gone);
       connection.on('error',gone);
-      setTimeout(()=>{if(!this.closed&&this.connections.get(id)===entry&&!connection.open){gone();try{connection.close()}catch{}}},10000);
     }
 
     accept() {
@@ -126,7 +110,6 @@
     close() {
       if (this.closed) return;
       this.closed=true;
-      clearTimeout(this.retryTimer);
       clearTimeout(this.timer);
       for(const entry of this.connections.values()) clearInterval(entry.joinRetry);
       this.peer.destroy();
