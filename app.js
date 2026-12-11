@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.26";
+const APP_VERSION = "7.1.27";
 const UPDATE_LOG = [
+  { version: "7.1.27", notes: ["Infinite Backrooms chunks and optional manual server migration."] },
   { version: "7.1.26", notes: ["Fix Backrooms Escape game tab registration and opening."] },
   { version: "7.1.25", notes: ["Backrooms Escape pregame lobby with player roster and host-controlled start."] },
   { version: "7.1.24", notes: ["Backrooms Escape with procedural mazes, cooperative exploration, flashlight batteries and shared lighting."] },
@@ -3216,10 +3217,9 @@ async function enterApp() {
   if (!serverMode && !state.me.official && !localStorage.getItem(`discard-server-account:${currentUser.id}`)) {
     const migrationPanel = document.querySelector(".server-migration");
     if (migrationPanel) {
-      settingsPanel.classList.remove("hidden");
-      migrationPanel.open = true;
+      migrationPanel.open = false;
       document.querySelector("#supabaseMigrationStatus").textContent = "Server update: sign in or create your server login to automatically migrate this profile. Your local data is preserved.";
-      migrationPanel.scrollIntoView({block:"nearest"});
+
     }
   } else {
     showUpdateLogIfNew();
