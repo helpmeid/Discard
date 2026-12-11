@@ -1807,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.9"></script>
+  <script src="app.js?v=7.1.10"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -2245,5 +2245,8 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 #discardDashboard .neo-library{grid-row:5}
 @media(max-width:900px){#discardDashboard .dash-panel,#discardDashboard .neo-feature,#discardDashboard .dash-actions,#discardDashboard .neo-library{grid-row:auto}}
 </style>
+<script>
+(()=>{const page=document.getElementById("discardFriendsChats");if(!page)return;const panel=document.createElement("section");panel.style.cssText="flex:none;min-width:0;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:10px";page.append(panel);function render(peers){panel.replaceChildren();const title=document.createElement("strong");title.textContent="P2P connections ("+peers.length+")";panel.append(title);for(const peer of peers){const row=document.createElement("p");row.textContent="● "+peer.name+" — "+(peer.friend?"Friend · Connected":"Connected peer");panel.append(row)}if(!peers.length){const row=document.createElement("p");row.textContent="No active peer connections";panel.append(row)}}render([]);window.addEventListener("discard-connected-peers",event=>render(event.detail||[]));})();
+</script>
 </body>
 </html>
