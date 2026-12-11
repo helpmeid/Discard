@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.2";
+const APP_VERSION = "7.1.3";
 const UPDATE_LOG = [
+  { version: "7.1.3", notes: ["Republish migrated-account friendship synchronization fix."] },
   { version: "7.1.2", notes: ["Preserve local friends and group chats during migrated-account synchronization."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
   { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
