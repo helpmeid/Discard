@@ -519,7 +519,7 @@
     }
 
     function checkers() {
-      rules.textContent = "Red goes first. Jumps are required. Reach the far edge to crown a king.";
+      rules.textContent = "Red goes first. Captures are optional. Reach the far edge to crown a king.";
       const position = Array.from({ length: 64 }, (_, i) => {
         const row = Math.floor(i / 8);
         if ((row + i % 8) % 2 === 0) return 0;
@@ -562,7 +562,7 @@
       function legalMoves(position, turn, forced) {
         const moves = forced < 0 ? position.flatMap((_, i) => movesFrom(i, position, turn)) : movesFrom(forced, position, turn);
         const captures = moves.filter(move => move.jumped >= 0);
-        return captures.length ? captures : moves;
+        return forced >= 0 ? captures : moves;
       }
 
       function isDraw() {
@@ -607,7 +607,7 @@
         const moves = legalMoves(position, turn, forced);
         const over = !moves.length || isDraw();
         status.textContent = !moves.length ? team(-turn) + " wins!"
-          : over ? "Draw." : turnLabel(team(turn), ruleset.turn()) + (moves[0].jumped >= 0 ? " · Jump required" : "");
+          : over ? "Draw." : turnLabel(team(turn), ruleset.turn()) + (forced >= 0 ? " · Continue jump" : moves.some(m => m.jumped >= 0) ? " · Capture available" : "");
         const flipped = match?.role === 1;
         const board = grid(8, "arcade-checkers", "Checkers board, " + (flipped ? "black" : "red") + " at the bottom");
         for (let display = 0; display < position.length; display++) {
@@ -625,12 +625,12 @@
                 draw(i);
               }
             }, (dark ? "arcade-dark" : "arcade-light") + (option ? " arcade-target" : "") +
-              (lastJump?.from === i || lastJump?.to === i ? " arcade-last-move" : "") +
+              (lastJump?.from === i || lastJump?.to === i ? " arcade-last-move" : "") + (lastJump?.to === i ? " checker-arrive" : "") + (lastJump?.jumped === i ? " checker-capture" : "") +
               (!over && canAct() && moves.some(move => move.from === i) ? " arcade-movable" : ""), "", selected === i);
           if (piece) {
             const disc = document.createElement("span");
             disc.className = piece > 0 ? "arcade-red-disc" : "arcade-black-disc";
-            disc.textContent = Math.abs(piece) === 2 ? "★" : "";
+            disc.textContent = Math.abs(piece) === 2 ? "♛" : "";
             disc.setAttribute("aria-hidden", "true");
             node.append(disc);
           }
@@ -888,3 +888,18 @@
   }
   window.closeDiscardArcadeTab = tab => panels.get(tab.slice("arcade-".length))?.close();
 })();
+
+;(()=>{const s=document.createElement("style");s.textContent=`
+.arcade-checkers{border:5px solid #b58b56;border-radius:12px;box-shadow:0 15px 35px #0008;overflow:hidden}
+.arcade-checkers .arcade-light{background:linear-gradient(145deg,#f3dfbd,#c9ae86)!important}
+.arcade-checkers .arcade-dark{background:linear-gradient(145deg,#52646c,#26343e)!important}
+.arcade-checkers .arcade-red-disc,.arcade-checkers .arcade-black-disc{width:76%;aspect-ratio:1;height:auto;border-radius:50%;display:grid;place-items:center;font-size:clamp(12px,4vw,30px);color:#ffe2a1;border:3px solid #ffffff40;box-shadow:inset 0 0 0 4px #0003,inset 0 3px 5px #fff5,0 5px 0 #0008,0 8px 10px #0006}
+.arcade-checkers .arcade-red-disc{background:radial-gradient(circle at 35% 25%,#ff8880,#b52238 70%,#721328)}
+.arcade-checkers .arcade-black-disc{background:radial-gradient(circle at 35% 25%,#75818d,#252c35 70%,#111820)}
+.arcade-checkers .arcade-target{box-shadow:inset 0 0 0 3px #72e6ac,inset 0 0 20px #72e6ac88}
+.arcade-checkers .checker-arrive>span{animation:checkerLand .24s ease-out}
+.arcade-checkers .checker-capture{animation:checkerFlash .4s ease-out}
+@keyframes checkerLand{from{transform:scale(.7) translateY(-8px)}to{transform:scale(1) translateY(0)}}
+@keyframes checkerFlash{from{background:#f9c66a}to{}}
+@media(prefers-reduced-motion:reduce){.arcade-checkers .checker-arrive>span,.arcade-checkers .checker-capture{animation:none}}
+`;document.head.append(s)})();
