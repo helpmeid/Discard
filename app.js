@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.11";
+const APP_VERSION = "7.1.12";
 const UPDATE_LOG = [
+  { version: "7.1.12", notes: ["Restore the original persistent chat sidebar and conversation workspace when opening Friends."] },
   { version: "7.1.11", notes: ["Calculate dashboard progression directly from saved game timers instead of lazily populated game labels."] },
   { version: "7.1.10", notes: ["Keep existing local group chats and local-only friends during server synchronization.", "Display all active P2P connections on the Friends page."] },
   { version: "7.1.9", notes: ["Restored the full Friends messaging page and top dashboard panels.", "Refresh playtime counters without opening Games.", "Preserve known local-only friendships during server synchronization."] },
@@ -5533,7 +5534,7 @@ const updateDeadZoneHubPlaytime = () => {
   const totalMinutes = Math.floor(seconds / 60);
   el.textContent = Math.floor(totalMinutes / 60) + "h " + (totalMinutes % 60) + "m played";
 };
-window.discardShowFriends = () => { activeChatId = null; renderedKeys.conversation = ""; renderConversation(); document.getElementById("chatView").setAttribute("data-mobile-chat","open"); };
+window.discardShowFriends = () => { activeChatId = null; renderedKeys.conversation = ""; renderConversation(); document.getElementById("chatView").removeAttribute("data-mobile-chat"); };
 const setGamesHub = open => {
   if (open) { updateDeadZoneHubPlaytime(); window.updateFreeDrawHubPlaytime?.(); window.updateMemeTDPlaytime?.(); }
   gamesHub.classList.toggle("hidden", !open);
