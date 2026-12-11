@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.7";
+const APP_VERSION = "7.1.8";
 const UPDATE_LOG = [
+  { version: "7.1.8", notes: ["Show loading immediately on profile selection and render cached chats before server synchronization."] },
   { version: "7.1.7", notes: ["Animated account loading screen, parallel friendship loading and reversible P2P-only connection mode."] },
   { version: "7.1.6", notes: ["Show friend loading and retry states during server synchronization."] },
   { version: "7.1.5", notes: ["Load migrated friends independently of chat history."] },
@@ -3165,9 +3166,11 @@ function showUpdateLogIfNew() {
 }
 
 async function openLocalProfile(account) {
+  showFriendLoading();
   const db = account.db;
   if (!await lockAccount(db)) {
     const error = new Error("This profile is already open in another tab.");
+    hideFriendLoading();
     error.code = "ACCOUNT_LOCKED";
     throw error;
   }
@@ -3177,6 +3180,7 @@ async function openLocalProfile(account) {
     if (!state) throw new Error("This profile's saved data was not found on this device.");
     await enterApp();
   } catch (error) {
+    hideFriendLoading();
     releaseLocalAccountLock();
     throw error;
   }
@@ -3546,10 +3550,11 @@ window.setInterval(() => {
   }
 }, 3000);
 
-function renderFriendsFromLocal(local) { snapshot={...snapshot, friends:local.friends, requests:local.requests, user:local.user}; renderFriends(); }
+function renderFriendsFromLocal(local) { snapshot={...snapshot, friends:local.friends, requests:local.requests, chats:local.chats, user:local.user}; friendsLoadStatus="ready"; renderFriends(); renderChatList(); }
 function showFriendLoading() {
   const el = document.getElementById("friendLoadingScreen");
-  if (!el || !serverMode || Object.keys(state?.friends || {}).length) return;
+  if (!el) return;
+  document.getElementById("friendLoadingText").textContent = "Opening your account…";
   el.hidden = false;
   setTimeout(() => { if (!el.hidden) { document.getElementById("friendLoadingText").textContent = "Still connecting to your account…"; } }, 3000);
 }
@@ -3574,7 +3579,13 @@ async function openChatView() {
   displayNameInput.value = currentUser.displayName || currentUser.username;
   applyPreferences(currentUser.preferences);
   showFriendLoading();
-  await refreshSnapshot();
+  snapshot = snapshotLocal();
+  renderChatList();
+  renderFriends();
+  renderConversation();
+  if (!serverMode || snapshot.friends.length) hideFriendLoading();
+  void refreshSnapshot();
+  setTimeout(()=>{ if(currentUser) hideFriendLoading(); },8000);
 }
 
 async function refreshSnapshot() {
