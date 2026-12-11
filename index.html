@@ -27,7 +27,7 @@
       --field: #fff;
       color-scheme: light;
       --ink: #202b28;
-      --muted: #74807a;
+      --muted: #5c6962;
       --paper: #f2f3ed;
       --white: #fffefa;
       --line: #cfd5c6;
@@ -41,11 +41,17 @@
       font-synthesis: none;
       text-rendering: optimizeLegibility;
     }
-    html[data-theme="dark"], html[data-theme="midnight"] { --hover: #2a2a2a; --bubble: #2b2b2b; --bubble-ink: #e8eaed; --field: #262626; }
+    html[data-theme="dark"] { --hover: #2a2a2a; --bubble: #2b2b2b; --bubble-ink: #e8eaed; --field: #262626; }
+    html[data-theme="midnight"], html[data-theme="rose"], html[data-theme="ocean"], html[data-theme="contrast"] {
+      --field: color-mix(in srgb, var(--white) 75%, var(--paper));
+      --hover: color-mix(in srgb, var(--white) 90%, var(--ink));
+      --bubble: color-mix(in srgb, var(--white) 93%, var(--ink));
+      --bubble-ink: var(--ink);
+    }
     html[data-theme="dark"] { color-scheme: dark; --ink: #e8eaed; --muted: #9aa0a6; --paper: #121212; --white: #1e1e1e; --line: #4a4a4a; --green: #4f9d7f; --green-dark: #7fc4a8; --lime: #2d3a2a; --accent: #4f9d7f; }
     html[data-theme="midnight"] { color-scheme: dark; --ink: #eef4ed; --muted: #a4b0a7; --paper: #141c1a; --white: #1d2824; --line: #51655a; --green: #83c9a3; --green-dark: #6bb88e; --lime: #d7ed9f; --accent: #83c9a3; }
-    html[data-theme="rose"] { --ink: #36272f; --muted: #89737d; --paper: #f7eef2; --white: #fffafd; --line: #d8bfca; --green: #9c506f; --green-dark: #783950; --lime: #f4cfde; --accent: #9c506f; }
-    html[data-theme="ocean"] { --ink: #203239; --muted: #6d858b; --paper: #eaf3f3; --white: #faffff; --line: #b5cfd1; --green: #277985; --green-dark: #1d6069; --lime: #c4e8d9; --accent: #277985; }
+    html[data-theme="rose"] { --ink: #36272f; --muted: #715a65; --paper: #f7eef2; --white: #fffafd; --line: #d8bfca; --green: #9c506f; --green-dark: #783950; --lime: #f4cfde; --accent: #9c506f; }
+    html[data-theme="ocean"] { --ink: #203239; --muted: #4c666d; --paper: #eaf3f3; --white: #faffff; --line: #b5cfd1; --green: #277985; --green-dark: #1d6069; --lime: #c4e8d9; --accent: #277985; }
     html[data-theme="contrast"] { color-scheme: light; --ink: #101010; --muted: #373737; --paper: #ffffff; --white: #ffffff; --line: #555555; --green: #111111; --green-dark: #333333; --lime: #f4e849; --accent: #111111; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; }
@@ -675,7 +681,6 @@
     .game-number { width: 100%; padding: 7px 8px; border: 2px solid var(--line); border-radius: 8px; background: var(--white, #fff); color: var(--ink); font-size: 14px; box-sizing: border-box; }
     .game-kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; font-size: 10px; }
     .lightbox img { max-width: 94vw; max-height: 94vh; border-radius: 8px; }
-    html[data-theme="custom"][data-custom-tone="dark"] { --ink: #f5f7f5; --muted: #d3dad5; --paper: #17201c; --white: #202a25; --field: #1b2420; --bubble: #2b3530; --bubble-ink: #e8eee9; --line: #ffffff66; --hover: #ffffff18; --green: #b7e5cb; --green-dark: #d1f1df; --lime: #263d32; --accent: #b7e5cb; }
     html[data-theme="custom"] .sidebar { border-color: var(--line); }
     .chat-view { box-shadow: inset 0 0 0 1px #00000006; }
     .sidebar { padding-top: 22px; }
@@ -720,7 +725,8 @@
     html[data-theme="custom"] .conversation { background: transparent; }
     html[data-theme="custom"] .welcome-empty { background: color-mix(in srgb, var(--tone-base) var(--panel-alpha, 80%), transparent); backdrop-filter: blur(var(--panel-blur, 12px)); -webkit-backdrop-filter: blur(var(--panel-blur, 12px)); }
     html[data-theme="custom"] .composer, html[data-theme="custom"] .welcome-icon { background: var(--field); }
-    html[data-theme="custom"] .message.mine .message-bubble, html[data-theme="custom"] .send-button, html[data-theme="custom"] .primary-button { color: var(--accent-ink, #fff); }
+    .message.mine .message-bubble, .send-button, .primary-button, .profile-btn.primary, .gif-tab[aria-pressed="true"] { color: var(--accent-ink, #fff); }
+    .send-button:hover, .primary-button:hover { background: var(--accent); box-shadow: inset 0 0 0 2px currentColor; }
     .welcome-empty { width: 100%; max-width: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
     .sidebar { z-index: 3; }
     .conversation { position: relative; z-index: 1; }
@@ -1391,10 +1397,6 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   #chatView .composer { border-radius:16px;box-shadow:0 3px 12px #101b2010; }
   #chatView .composer:focus-within { border-color:var(--accent,#609179); }
   #chatView .settings-panel,#chatView .chat-tools { border-radius:14px; }
-  #gamesHub .games-hub { background:radial-gradient(ellipse at 85% 0,#293d66,#142340 53%,#0f192c 100%); }
-  #gamesHub .hub-game { background:linear-gradient(155deg,#243958,#172744); }
-  #gamesHub .hub-game .profile-btn { background:linear-gradient(120deg,#365d94,#2e477c); }
-  #gamesHub .cover-art { border-bottom-color:#b2cbf355; }
   body #discardBrowser .db-tab[aria-selected="true"] { box-shadow:inset 0 -2px #5598e5,0 1px 3px #18345818; }
   body #discardBrowser .db-tab-select:focus-visible { outline-offset:-3px;border-radius:8px; }
 
@@ -1750,7 +1752,23 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
       <form class="new-chat-form hidden" id="newChatForm"><input id="newChatName" maxlength="40" aria-label="Group name" placeholder="Group name"><label class="profile-btn" id="newGroupAvatarLabel">Group picture (optional)<input id="newGroupAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><div class="member-choices" id="memberChoices"></div><button class="create-group-button" type="submit">Create group</button></form>
       <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="chatSearch" type="search" placeholder="Find a chat" aria-label="Find a chat"></label>
       <div class="chat-list" id="chatList" aria-label="Your chats"></div>
-      <div class="sidebar-bottom"><div class="storage-note"><span class="storage-dot" id="netDot"></span><span id="netText">Starting...</span></div><div class="version-note" id="versionNote">Version …</div><button class="logout-button" id="signOutButton" type="button" aria-label="Switch profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Switch profile</span></button></div>
+      <div class="sidebar-bottom">
+        <section class="connection-status" aria-label="Connection status">
+          <div class="storage-note" role="status"><span class="storage-dot" id="netDot" aria-hidden="true"></span><span id="netText">Starting…</span></div>
+          <dl class="connection-checks">
+            <div><dt>Device network:</dt><dd id="networkDevice">checking</dd></div>
+            <div><dt>Web probe:</dt><dd id="networkWeb">unverified</dd></div>
+            <div><dt>Peer signaling:</dt><dd id="networkSignaling">starting</dd></div>
+            <div><dt>Account:</dt><dd id="networkAccount">checking</dd></div>
+          </dl>
+          <details class="connection-details">
+            <summary>Connection diagnostics</summary>
+            <div id="networkPeerLinks">Peer links: 0</div>
+            <button class="profile-btn" id="networkRetry" type="button">Reset P2P (no refresh)</button>
+          </details>
+        </section>
+        <div class="version-note" id="versionNote">Version …</div><button class="logout-button" id="signOutButton" type="button" aria-label="Switch profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Switch profile</span></button>
+      </div>
     </aside>
     <section class="conversation" aria-label="Conversation">
       <header class="conversation-header hidden" id="conversationHeader"><button type="button" id="mobileChatBack" aria-label="Back to chats" title="Back to chats" >‹</button><div class="avatar" id="conversationAvatar">C</div><div class="conversation-heading"><div class="conversation-title" id="conversationTitle"></div><div class="conversation-status" id="conversationStatus">Saved on this device</div></div><div class="conversation-actions" id="conversationActions"></div></header>
@@ -1789,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.3"></script>
+  <script src="app.js?v=7.1.4"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -1907,11 +1925,11 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   })();
   </script>
 <style>
-#reimaginedHome{padding:22px;border-radius:20px;background:linear-gradient(125deg,#342365,#17243e);color:#fff;display:grid;gap:12px}
+#reimaginedHome{padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--ink);display:grid;gap:12px}
 #reimaginedHome h2{margin:0;font-size:clamp(22px,4vw,36px);letter-spacing:-.04em}
-#reimaginedHome input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #aaa6;background:#101827;color:white;font-size:16px}
-#reimaginedHome button,#reimaginedDetail button{padding:10px 16px;border:1px solid #a99bdc;border-radius:12px;background:#54418b;color:white;cursor:pointer}
-#reimaginedDetail{position:fixed;inset:0;margin:auto;width:min(480px,90vw);max-height:85dvh;overflow:auto;border:1px solid #8b78c4;border-radius:22px;background:#191d30;color:white;padding:24px;z-index:2147483005}
+#reimaginedHome input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-size:16px}
+#reimaginedHome button,#reimaginedDetail button{padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);cursor:pointer}
+#reimaginedDetail{position:fixed;inset:0;margin:auto;width:min(480px,90vw);max-height:85dvh;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--ink);padding:24px;z-index:2147483005}
 #reimaginedDetail::backdrop{background:#080b16bb}
 #gamesHub .hub-game[hidden]{display:none!important}
 html.discard-lite :is(#chatView,#gamesHub,#discardBrowser,#discardMobileNav) *,html.discard-lite :is(#chatView,#gamesHub,#discardBrowser,#discardMobileNav) *::before,html.discard-lite :is(#chatView,#gamesHub,#discardBrowser,#discardMobileNav) *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;box-shadow:none!important}
@@ -1931,13 +1949,8 @@ for(const [key,label,cls] of [['lite','Performance mode','discard-lite'],['oled'
 })();
 </script>
 <style>
-#discardDashboard{width:min(640px,92%);margin:auto;text-align:left;display:grid;gap:14px;padding:18px;color:var(--ink)}
-#discardDashboard .dash-hero{background:linear-gradient(120deg,#49337f,#203453);color:white;padding:24px;border-radius:22px}
-#discardDashboard h2,#discardDashboard h3{margin:0 0 10px}
-#discardDashboard button,#discardProgress button{border:1px solid #8885;border-radius:12px;padding:10px 14px;background:var(--field);color:var(--ink);cursor:pointer}
-#discardDashboard .dash-actions{display:flex;gap:8px;flex-wrap:wrap}
 #discardProgress{padding:12px;border-radius:14px;background:var(--field);color:var(--ink)}
-#discardProgress progress{width:100%;accent-color:#a78bfa}
+#discardProgress progress{width:100%;accent-color:var(--accent)}
 #discard-call-stage .call-videos{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
 #discard-call-stage .call-tile{border-radius:18px;overflow:hidden;border:1px solid #9c8de04d;background:#171b2c}
 #discard-call-stage .call-controls{gap:8px;flex-wrap:wrap;justify-content:center}
@@ -1953,35 +1966,231 @@ const observer=new MutationObserver(refresh);observer.observe(friends,{childList
 })();
 </script>
 <style>
-#chatView:has(#welcomeEmpty:not(.hidden)){--ink:#f5f0ff;--field:#17152b;--muted:#aaa3c5;color:#f5f0ff;background:#090817}
-#chatView:has(#welcomeEmpty:not(.hidden)) :is(.sidebar,.conversation){background:#0e0c20;color:#f5f0ff;border-color:#40305d}
-#chatView:has(#welcomeEmpty:not(.hidden)) .sidebar{padding:14px;gap:10px}
-#chatView #welcomeEmpty:not(.hidden){display:block!important;flex:1;min-height:0;width:100%;overflow:auto;padding:0;text-align:left;background:radial-gradient(ellipse at top right,#281345,#090817 65%)}
-#discardDashboard{box-sizing:border-box;width:100%;max-width:none;margin:0;padding:clamp(14px,2vw,30px);display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,28%);gap:16px;align-content:start;color:#f5f0ff}
-#discardDashboard .dash-hero{grid-column:1/-1;padding:0;background:none;border-radius:0}
-#discardDashboard .dash-hero h2{font-size:clamp(24px,3vw,38px);letter-spacing:-1px}
-#discardDashboard .dash-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
-#discardDashboard button,#discardHomeNav button{background:linear-gradient(135deg,#261747,#15152e);color:#f5f0ff;border:1px solid #7652ac;border-radius:10px;padding:12px;cursor:pointer;text-align:left}
-#discardDashboard button:hover,#discardHomeNav button:hover{background:#48217c;border-color:#cf78ff}
-#discardDashboard .neo-feature{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#discardDashboard .neo-card{min-height:180px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:linear-gradient(145deg,#451c79,#10152e);position:relative;padding:14px;border:1px solid #a15bea;border-radius:14px;box-shadow:0 0 14px #a34bff30}
-#discardDashboard .neo-card .hub-art{height:100px;min-height:0;width:100%;border-radius:8px;overflow:hidden;margin-bottom:10px;background-size:cover;background-position:center}
-#discardDashboard .neo-card img{width:100%;height:100%;object-fit:cover}
-#discardDashboard .neo-card strong{font-size:19px}
-#discardDashboard .neo-card button{margin-top:10px;text-align:center;background:linear-gradient(90deg,#7d28df,#4933bd)}
-#discardDashboard .neo-library{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px}
-#discardDashboard .neo-library h3{grid-column:1/-1}
-#discardDashboard .neo-library .neo-card{min-height:90px;padding:8px;cursor:pointer}
-#discardDashboard .neo-library .neo-card .hub-art{height:65px}
-#discardDashboard .neo-library .neo-card strong{font-size:13px}
-#discardDashboard #dashProgress,#discardDashboard>div:last-child{padding:16px;border:1px solid #60418d;border-radius:14px;background:linear-gradient(135deg,#211633,#111326);min-width:0}
-#discardDashboard progress{width:100%;accent-color:#b34bff}
-#discardHomeNav{display:grid;gap:5px;margin:8px 0}
-#discardHomeNav button{border-color:transparent;background:transparent;padding:9px 12px}
-#discardHomeNav button:first-child{background:linear-gradient(90deg,#6726ad,#271847);border-color:#b76cff}
-@media(max-width:760px){#discardDashboard{grid-template-columns:1fr;padding:12px}#discardDashboard .neo-feature{grid-template-columns:1fr 1fr}#discardDashboard .neo-feature .neo-card:first-child{grid-column:1/-1}#discardHomeNav{display:none}#discardDashboard .dash-actions{grid-template-columns:1fr 1fr 1fr}}
+#chatView, #gamesHub { font-family: "DM Sans", system-ui, sans-serif; }
+html.discard-oled #chatView {
+  color-scheme: dark; --paper: #000; --white: #141414; --field: #1c1c1c;
+  --ink: #f0f0f0; --muted: #b8b8b8; --line: #454545; --hover: #242424;
+  --bubble: #242424; --bubble-ink: var(--ink);
+}
+#gamesHub .games-hub, #gamesHub .hub-game, #gamesHub .hub-transfer {
+  background: var(--white); border-color: var(--line); color: var(--ink);
+}
+#gamesHub .hub-game { box-shadow: none; }
+#gamesHub .hub-heading, #gamesHub .hub-art { border-color: var(--line); }
+#gamesHub :is(.hub-text b, .hub-modes span) { color: var(--ink); }
+#gamesHub :is(.hub-description, .hub-playtime, .hub-transfer .hub-label, .profile-sub) { color: var(--muted); }
+#gamesHub :is(.profile-btn, .hub-game .profile-btn, .hub-modes span) {
+  background: var(--field); border-color: var(--line); color: var(--ink);
+}
+#gamesHub .hub-game .profile-btn:hover { background: var(--hover); }
+#gamesHub .hub-game .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+#gamesHub .hub-game .primary:hover { background: var(--accent); box-shadow: inset 0 0 0 2px currentColor; }
+#gamesHub .profile-btn:focus-visible { outline-color: var(--ink); }
+#chatView #welcomeEmpty:not(.hidden) {
+  display: block; flex: 1; min-height: 0; margin: 0; padding: 0;
+  overflow: auto; text-align: left; background: var(--paper);
+}
+html[data-theme="custom"] #chatView #welcomeEmpty:not(.hidden) {
+  background: color-mix(in srgb, var(--white) max(72%, var(--panel-alpha)), transparent);
+}
+html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent; }
+#discardDashboard {
+  width: 100%; margin: 0 auto; padding: clamp(16px, 2.5vw, 36px);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 28%);
+  gap: 18px; align-content: start;
+}
+#discardDashboard :is(.dash-hero, .neo-feature, .dash-actions, .neo-library, .neo-library h3) { grid-column: 1 / -1; }
+#discardDashboard h2, #discardDashboard h3 { margin: 0; }
+#discardDashboard .dash-hero h2 { font-size: clamp(1.75rem, 3.2vw, 2.6rem); line-height: 1.15; letter-spacing: -.04em; overflow-wrap: anywhere; }
+#discardDashboard .dash-hero p { max-width: none; font-size: .9375rem; }
+#discardDashboard h3 { font-size: 1rem; letter-spacing: -.015em; }
+#discardDashboard :is(.neo-feature, .dash-actions, .neo-library) { display: grid; gap: 12px; }
+#discardDashboard :is(.neo-feature, .dash-actions) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#discardDashboard .neo-library { grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
+#discardDashboard .neo-card, #discardDashboard .dash-panel, #discardDashboard .dash-actions button {
+  min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--white); color: var(--ink); text-align: left;
+}
+#discardDashboard .neo-card { display: flex; flex-direction: column; gap: 10px; }
+#discardDashboard .neo-card .hub-art {
+  display: block; position: relative; width: 100%; height: auto; aspect-ratio: 2.5 / 1;
+  min-height: 76px; border-radius: 7px; overflow: hidden;
+}
+#discardDashboard .neo-card img { width: 100%; height: 100%; object-fit: cover; }
+#discardDashboard .neo-card strong { font-size: 1.0625rem; line-height: 1.25; overflow-wrap: anywhere; }
+#discardDashboard .neo-library .neo-card { padding: 8px; gap: 8px; }
+#discardDashboard .neo-library .hub-art { aspect-ratio: 1.65 / 1; min-height: 56px; }
+#discardDashboard .neo-library strong { font-size: .8125rem; }
+#discardDashboard .neo-library .hub-art-label { display: none; }
+#discardDashboard .neo-card .cover-art { display: grid; place-items: center; background: var(--cover-base, #283951); }
+#discardDashboard .cover-glyph { color: var(--cover-accent, #e9edf9); font: 700 clamp(1.55rem, 3vw, 2.75rem)/1 system-ui; }
+#discardDashboard .neo-library .cover-glyph { font-size: 1.9rem; }
+#discardDashboard .cover-four .cover-glyph {
+  color: #ffd576; text-shadow: -.52em .24em #ff888e, .52em .24em #ff888e;
+}
+#discardDashboard .neo-card .neo-play {
+  margin-top: auto; padding: 10px 12px; min-height: 42px; border: 1px solid transparent;
+  border-radius: 8px; background: var(--accent); color: var(--accent-ink, #fff); font-weight: 700;
+}
+#discardDashboard .neo-play:hover { box-shadow: inset 0 0 0 2px currentColor; }
+#discardDashboard :is(.dash-actions, .neo-library) button:hover,
+#discardHomeNav button:hover { background: var(--hover); border-color: var(--line); }
+#discardDashboard button:focus-visible, #discardHomeNav button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#discardDashboard .dash-actions button { font-weight: 650; }
+#discardDashboard .dash-panel { padding: 16px; }
+#discardDashboard .dash-panel p { max-width: none; }
+#discardDashboard #dashFriends { margin-top: 8px; color: var(--muted); font-size: .875rem; }
+#discardDashboard progress { display: block; width: 100%; height: 8px; margin: 9px 0; accent-color: var(--accent); }
+#discardDashboard summary { font-size: .875rem; cursor: pointer; }
+
+#chatView .sidebar-top { padding-bottom: 6px; }
+#chatView .account-row { margin: 8px 0; padding: 9px 10px; border-radius: 10px; }
+#chatView .account-row .avatar:not(.has-img) {
+  background: color-mix(in srgb, var(--accent) 18%, var(--white)); color: var(--ink);
+}
+#chatView .account-copy { min-width: 0; }
+#chatView .account-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chatView .section-label { color: var(--muted); }
+#chatView .sidebar .icon-button { color: var(--ink); }
+#chatView .chat-item { color: var(--ink); border-radius: 9px; }
+#chatView .chat-item:hover { transform: none; }
+#discardHomeNav { display: grid; gap: 3px; margin: 0 0 10px; }
+#discardHomeNav button {
+  display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 6px 9px;
+  color: var(--ink); background: transparent; border: 1px solid transparent;
+  border-radius: 8px; text-align: left; font-size: .875rem; font-weight: 650;
+}
+#discardHomeNav svg { width: 16px; height: 16px; flex: none; }
+#chatView:has(#welcomeEmpty:not(.hidden)) #discardHomeNav button:first-child {
+  background: color-mix(in srgb, var(--accent) 12%, var(--white));
+  box-shadow: inset 3px 0 var(--accent);
+}
+#chatView .sidebar-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#chatView .connection-status { flex-basis: 100%; min-width: 0; }
+#chatView .connection-status .storage-note {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 6px;
+  color: var(--ink); font-size: .8125rem; font-weight: 700;
+}
+#chatView .connection-status .storage-dot { flex: none; width: 9px; height: 9px; background: var(--muted); }
+#chatView .connection-status .storage-dot.online { background: #62a77b; }
+.connection-checks { display: grid; gap: 3px; margin: 0; color: var(--muted); font-size: .75rem; }
+.connection-checks div { display: flex; flex-wrap: wrap; gap: 0 5px; }
+.connection-checks dd { margin: 0; color: var(--ink); }
+.connection-details { margin: 6px 0; font-size: .75rem; overflow-wrap: anywhere; }
+.connection-details summary { cursor: pointer; }
+#networkPeerLinks { white-space: pre-line; margin: 4px 0; }
+@media (max-width: 900px) {
+  #discardDashboard { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  #discardDashboard .neo-feature { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #discardDashboard .neo-feature .neo-card:first-child { grid-column: 1 / -1; }
+  #discardHomeNav { display: none; }
+}
 </style><script>
-(()=>{const d=document.getElementById('discardDashboard'),sidebar=document.querySelector('#chatView .sidebar');if(!d||!sidebar)return;const cards=[...document.querySelectorAll('#gamesHub .hub-game')];const name=c=>c.querySelector('.hub-text b')?.textContent||'Game';const launch=c=>c.querySelector('.primary')?.click();function card(c,big){const el=document.createElement('article');el.className='neo-card';const art=c.querySelector('.hub-art')?.cloneNode(true);if(art){art.removeAttribute('id');el.append(art)}const title=document.createElement('strong');title.textContent=name(c);el.append(title);if(big){const b=document.createElement('button');b.textContent='▶ Play now';b.onclick=()=>launch(c);el.append(b)}else{el.tabIndex=0;el.setAttribute('role','button');el.onclick=()=>launch(c);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();launch(c)}}}return el}const feature=document.createElement('section');feature.className='neo-feature';const selected=['Verity Card Games','Block Mystery','Apex Collision'].map(n=>cards.find(c=>name(c)===n)).filter(Boolean);for(const c of selected)feature.append(card(c,true));d.querySelector('.dash-hero').after(feature);const lib=document.createElement('section');lib.className='neo-library';const h=document.createElement('h3');h.textContent='Your game library';lib.append(h);cards.slice(0,12).forEach(c=>lib.append(card(c,false)));d.querySelector('.dash-actions').after(lib);const nav=document.createElement('nav');nav.id='discardHomeNav';for(const [label,id] of [['⌂  Home',''],['▦  Games','gamesToggle'],['♧  Friends','friendsToggle'],['＋  New group','newChatButton'],['⚙  Settings','settingsToggle']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(id)document.getElementById(id)?.click();else if(document.getElementById('welcomeEmpty').classList.contains('hidden'))document.querySelector('#mobileChatBack')?.click()};nav.append(b)}sidebar.querySelector('.search-box')?.before(nav);})();
+(() => {
+  const dashboard = document.getElementById("discardDashboard");
+  const sidebar = document.querySelector("#chatView .sidebar");
+  if (!dashboard || !sidebar) return;
+  const games = [...document.querySelectorAll("#gamesHub .hub-game")];
+  const gameName = game => game.querySelector(".hub-text b").textContent;
+
+  function gameTile(game, featured) {
+    const tile = document.createElement(featured ? "article" : "button");
+    tile.className = "neo-card";
+    for (const property of ["--cover-accent", "--cover-base"]) {
+      const value = game.style.getPropertyValue(property);
+      if (value) tile.style.setProperty(property, value);
+    }
+    const sourceArt = game.querySelector(".hub-art");
+    if (sourceArt) {
+      const art = document.createElement("span");
+      art.className = sourceArt.className;
+      art.style.cssText = sourceArt.style.cssText;
+      art.setAttribute("aria-hidden", "true");
+      art.append(...[...sourceArt.childNodes].map(node => node.cloneNode(true)));
+      if (gameName(game) === "Verity Card Games") {
+        art.removeAttribute("style");
+        art.style.setProperty("--cover-base", "#493871");
+        art.classList.add("cover-glyph");
+      }
+      tile.append(art);
+    }
+    const title = document.createElement("strong");
+    title.textContent = gameName(game);
+    tile.append(title);
+
+    const play = featured ? document.createElement("button") : tile;
+    play.type = "button";
+    play.setAttribute("aria-label", "Play " + gameName(game));
+    play.addEventListener("click", () => game.querySelector(".primary")?.click());
+    if (featured) {
+      play.className = "neo-play";
+      play.textContent = "Play now";
+      tile.append(play);
+    }
+    return tile;
+  }
+
+  const feature = document.createElement("section");
+  feature.className = "neo-feature";
+  feature.setAttribute("aria-label", "Featured games");
+  for (const name of ["Verity Card Games", "Block Mystery", "Apex Collision"]) {
+    const game = games.find(item => gameName(item) === name);
+    if (game) feature.append(gameTile(game, true));
+  }
+  dashboard.querySelector(".dash-hero small")?.remove();
+  dashboard.querySelector(".dash-hero").after(feature);
+
+  const library = document.createElement("section");
+  library.className = "neo-library";
+  const heading = document.createElement("h3");
+  heading.textContent = "Your game library";
+  library.append(heading, ...games.slice(0, 12).map(game => gameTile(game, false)));
+  dashboard.querySelector(".dash-actions").after(library);
+  dashboard.querySelector("#dashProgress").classList.add("dash-panel");
+  dashboard.querySelector("#dashFriends").parentElement.classList.add("dash-panel");
+
+  const nav = document.createElement("nav");
+  nav.id = "discardHomeNav";
+  nav.setAttribute("aria-label", "Dashboard navigation");
+  const items = [
+    ["Home", "mobileChatBack", '<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>'],
+    ["Games", "gamesToggle", '<rect x="3" y="6" width="18" height="12" rx="5"/><path d="M7 12h6m-3-3v6m6-4h.01m2 3h.01"/>'],
+    ["Friends", "friendsToggle"],
+    ["New group", "newChatButton"],
+    ["Settings", "settingsToggle"]
+  ];
+  for (const [label, id, iconPath] of items) {
+    const target = document.getElementById(id);
+    const button = document.createElement("button");
+    button.type = "button";
+    const icon = iconPath ? document.createElementNS("http://www.w3.org/2000/svg", "svg")
+      : target?.querySelector("svg")?.cloneNode(true);
+    if (iconPath) {
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("fill", "none");
+      icon.setAttribute("stroke", "currentColor");
+      icon.setAttribute("stroke-width", "1.8");
+      icon.innerHTML = iconPath;
+    }
+    if (icon) {
+      icon.setAttribute("aria-hidden", "true");
+      button.append(icon);
+    }
+    button.append(label);
+    button.addEventListener("click", () => target?.click());
+    nav.append(button);
+  }
+  const welcome = document.getElementById("welcomeEmpty");
+  const markHome = () => {
+    if (welcome.classList.contains("hidden")) nav.firstElementChild.removeAttribute("aria-current");
+    else nav.firstElementChild.setAttribute("aria-current", "page");
+  };
+  new MutationObserver(markHome).observe(welcome, { attributes: true, attributeFilter: ["class"] });
+  markHome();
+  sidebar.querySelector(".search-box")?.before(nav);
+})();
 </script>
 </body>
 </html>

@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.3";
+const APP_VERSION = "7.1.4";
 const UPDATE_LOG = [
+  { version: "7.1.4", notes: ["Refreshed the dashboard, game tiles, and sidebar.", "Fixed theme colors and added live connection status to the sidebar."] },
   { version: "7.1.3", notes: ["Full-width neon home dashboard, featured games and navigation."] },
   { version: "7.1.2", notes: ["Mobile and game dashboard improvements.", "Playtime achievements and performance settings.", "Peer diagnostics, automatic networking recovery and Block Mystery join retries."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
@@ -1298,10 +1299,25 @@ function setNet(text, good) {
   const connected = navigator.onLine !== false && Boolean(peer?.open && !peer.disconnected);
   const label = document.querySelector("#netText");
   const dot = document.querySelector("#netDot");
-  if (label) label.textContent = navigator.onLine === false
+  const status = navigator.onLine === false
     ? "Disconnected — device offline"
     : connected ? "P2P connected" + (!networkProbeOk ? " · web probe unavailable" : "") : networkStatusText;
+  if (label && label.textContent !== status) label.textContent = status;
   if (dot) dot.classList.toggle("online", connected);
+  renderConnectionStatus();
+}
+
+function renderConnectionStatus() {
+  const values = {
+    networkDevice: navigator.onLine ? "online" : "offline",
+    networkWeb: networkProbeOk && navigator.onLine ? "reachable" : "unverified",
+    networkSignaling: !navigator.onLine ? "offline" : peer?.open && !peer.disconnected ? "connected" : "reconnecting",
+    networkAccount: currentUser ? (serverMode ? "server" : "local") : "signed out"
+  };
+  for (const [id, value] of Object.entries(values)) {
+    const field = document.getElementById(id);
+    if (field && field.textContent !== value) field.textContent = value;
+  }
 }
 async function checkNetworkConnection() {
   if (networkProbeRunning) return;
@@ -4446,7 +4462,6 @@ function formatTime(timestamp) {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(timestamp));
 }
 
-const themeAccents = { meadow: "#245c48", dark: "#4f9d7f", midnight: "#83c9a3", rose: "#9c506f", ocean: "#277985", contrast: "#111111" };
 function cursorSvg(style, color, size, finish = "clean") {
   const rgb = color.match(/[0-9a-f]{2}/gi)?.slice(0,3).map(x => parseInt(x,16)) || [135,185,240];
   const tone = (f) => "#" + rgb.map(x => Math.min(255, Math.max(0, Math.round(x*f))).toString(16).padStart(2,"0")).join("");
@@ -4540,25 +4555,30 @@ function applyPreferences(input) {
   rootElement.style.setProperty("--panel-alpha-n", String(preferences.panelOpacity));
   rootElement.style.setProperty("--panel-blur", `${preferences.panelBlur}px`);
   rootElement.dataset.bgAnim = animated ? "on" : "off";
-  // Clear the override first so the theme's own --line is read, then blend it toward the text color.
-  rootElement.style.removeProperty("--line");
-  const themeLine = getComputedStyle(rootElement).getPropertyValue("--line").trim();
-  if (preferences.borderStrength > 0 && themeLine) {
-    rootElement.style.setProperty("--line", `color-mix(in srgb, ${themeLine}, var(--ink) ${preferences.borderStrength}%)`);
-  }
-  document.querySelector("#borderStrengthOut").textContent = `${preferences.borderStrength}%`;
   const usedColors = [preferences.backgroundColor];
   if (preferences.backgroundStyle !== "solid") usedColors.push(preferences.backgroundEndColor);
   if (preferences.backgroundStyle === "mesh" || (preferences.backgroundMidEnabled && preferences.backgroundStyle !== "solid")) usedColors.push(preferences.backgroundMidColor);
   const tone = usedColors.reduce((sum, color) => sum + backgroundLuminance(color), 0) / usedColors.length;
   rootElement.dataset.customTone = preferences.backgroundTone === "auto" ? (tone < 0.32 ? "dark" : "light") : (preferences.backgroundTone === "dark" ? "dark" : "light");
+  // Read the border and accent after applying the new theme and custom tone.
+  rootElement.style.removeProperty("--line");
+  rootElement.style.removeProperty("--accent");
+  const themeStyle = getComputedStyle(rootElement);
+  const themeLine = themeStyle.getPropertyValue("--line").trim();
+  const accent = customBackground || preferences.accent !== defaultPreferences.accent
+    ? preferences.accent
+    : themeStyle.getPropertyValue("--accent").trim() || defaultPreferences.accent;
+  if (preferences.borderStrength > 0 && themeLine) {
+    rootElement.style.setProperty("--line", `color-mix(in srgb, ${themeLine}, var(--ink) ${preferences.borderStrength}%)`);
+  }
+  document.querySelector("#borderStrengthOut").textContent = `${preferences.borderStrength}%`;
   rootElement.dataset.cursor = preferences.cursorEnabled ? "on" : "off";
   rootElement.dataset.compact = preferences.compact ? "on" : "off";
   rootElement.dataset.fontSize = preferences.fontSize;
   rootElement.dataset.bubbles = preferences.bubbleShape;
-  rootElement.style.setProperty("--accent", preferences.accent);
-  rootElement.style.setProperty("--accent-ink", backgroundLuminance(preferences.accent) > 0.35 ? "#111513" : "#ffffff");
-  const cursorColor = preferences.cursorColorMode === "custom" ? preferences.cursorColor : preferences.accent;
+  rootElement.style.setProperty("--accent", accent);
+  rootElement.style.setProperty("--accent-ink", backgroundLuminance(accent) > 0.179 ? "#000000" : "#ffffff");
+  const cursorColor = preferences.cursorColorMode === "custom" ? preferences.cursorColor : accent;
   const cursorValue = cursorCssUrl(preferences.cursorStyle,cursorColor,preferences.cursorSize,preferences.cursorFinish);
   rootElement.style.setProperty("--custom-cursor",cursorValue);
   rootElement.style.setProperty("--custom-cursor-link",preferences.cursorStyle === "system" ? "pointer" : cursorCssUrl(["classic","arrow","pixel"].includes(preferences.cursorStyle) ? "hand" : preferences.cursorStyle,cursorColor,preferences.cursorSize,preferences.cursorFinish));
@@ -4577,6 +4597,7 @@ function applyPreferences(input) {
   document.querySelector("#particleCountOut").textContent = String(preferences.particleCount);
   document.querySelector("#particleSizeOut").textContent = `${preferences.particleSize}px`;
   for (const [key, control] of Object.entries(settingControls)) control.value = typeof preferences[key] === "boolean" ? "on" : preferences[key];
+  settingControls.accent.value = accent;
   settingControls.cursorEnabled.checked = preferences.cursorEnabled;
   settingControls.particlesEnabled.checked = preferences.particlesEnabled;
   settingControls.particleTrail.checked = preferences.particleTrail;
@@ -4746,7 +4767,7 @@ document.querySelector("#themeSwap").addEventListener("click", () => {
   pushThemeChange({ backgroundColor: now.backgroundEndColor, backgroundEndColor: now.backgroundColor }, "Colors swapped.");
 });
 document.querySelector("#themeReset").addEventListener("click", () => {
-  pushThemeChange({ ...Object.fromEntries(Object.entries(defaultPreferences).filter(([key]) => key.startsWith("background") || key.startsWith("panel"))), accent: themeAccents.meadow }, "Custom theme reset.");
+  pushThemeChange({ ...Object.fromEntries(Object.entries(defaultPreferences).filter(([key]) => key.startsWith("background") || key.startsWith("panel"))), accent: defaultPreferences.accent }, "Custom theme reset.");
 });
 document.querySelector("#themeCopy").addEventListener("click", async () => {
   const now = currentPreferences();
@@ -4808,7 +4829,7 @@ settingControls.notifications.addEventListener("change", () => {
 });
 Object.values(settingControls).forEach(control => control.addEventListener("change", event => {
   if (event.currentTarget === settingControls.theme) {
-    settingControls.accent.value = themeAccents[settingControls.theme.value] || themeAccents.meadow;
+    settingControls.accent.value = defaultPreferences.accent;
   }
   savePreferences();
 }));
@@ -5798,5 +5819,25 @@ function loadVersion() {
 }
 
 
-(()=>{const label=document.getElementById("netText");if(!label)return;const panel=document.createElement("details");panel.style.cssText="font-size:12px;padding:6px;overflow-wrap:anywhere";const title=document.createElement("summary");title.textContent="Connection diagnostics";const info=document.createElement("div");info.style.whiteSpace="pre-line";const retry=document.createElement("button");retry.type="button";retry.textContent="Reset P2P (no refresh)";retry.className="profile-btn";retry.onclick=()=>{resetPeerNetwork(true);checkNetworkConnection();};panel.append(title,info,retry);label.closest(".storage-note")?.after(panel);
-function tick(){if(!currentUser)return;const rows=[];for(const [id,e] of conns){if(!e.conn.open)continue;e.probeStamp=Date.now();sendTo(id,{t:"net-ping",stamp:e.probeStamp});rows.push((state?.friends?.[id]?.displayName||id)+": "+(Date.now()-e.lastSeen>onlineWindow?"stale":Number.isFinite(e.rtt)?e.rtt+" ms":"connected"));}info.textContent=["Device network: "+(navigator.onLine?"online":"offline"),"Web probe: "+(networkProbeOk?"reachable":"unverified"),"Peer signaling: "+(peer?.open&&!peer.disconnected?"connected":"reconnecting"),"Account: "+(serverMode?"server mode (health unverified)":"local"),"Peer links: "+rows.length,...rows].join("\n");}setInterval(tick,5000);})();
+const networkPeerLinks = document.getElementById("networkPeerLinks");
+if (networkPeerLinks) {
+  document.getElementById("networkRetry").addEventListener("click", () => {
+    resetPeerNetwork(true);
+    checkNetworkConnection();
+  });
+  setInterval(() => {
+    renderConnectionStatus();
+    if (!currentUser) return;
+    const rows = [];
+    for (const [id, entry] of conns) {
+      if (!entry.conn.open) continue;
+      entry.probeStamp = Date.now();
+      sendTo(id, { t: "net-ping", stamp: entry.probeStamp });
+      const name = state?.friends?.[id]?.displayName || id;
+      const status = Date.now() - entry.lastSeen > onlineWindow ? "stale"
+        : Number.isFinite(entry.rtt) ? entry.rtt + " ms" : "connected";
+      rows.push(name + ": " + status);
+    }
+    networkPeerLinks.textContent = ["Peer links: " + rows.length, ...rows].join("\n");
+  }, 5000);
+}
