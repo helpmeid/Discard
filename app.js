@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.8";
+const APP_VERSION = "7.1.9";
 const UPDATE_LOG = [
+  { version: "7.1.9", notes: ["Retry pending peer messages on active connections and refresh delivery status immediately after acknowledgment."] },
   { version: "7.1.8", notes: ["Show loading immediately on profile selection and render cached chats before server synchronization."] },
   { version: "7.1.7", notes: ["Animated account loading screen, parallel friendship loading and reversible P2P-only connection mode."] },
   { version: "7.1.6", notes: ["Show friend loading and retry states during server synchronization."] },
