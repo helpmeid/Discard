@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.14";
+const APP_VERSION = "7.1.15";
 const UPDATE_LOG = [
+  { version: "7.1.15", notes: ["Recover friendship confirmations for existing direct chats after migration, without automatically adding unknown peers."] },
   { version: "7.1.14", notes: ["Show the original friends list directly in the messaging workspace, alongside group chats and live connections."] },
   { version: "7.1.13", notes: ["Prevent the chat list from collapsing and refresh the existing friend and group list when opening Friends."] },
   { version: "7.1.12", notes: ["Restore the original persistent chat sidebar and conversation workspace when opening Friends."] },
@@ -1896,7 +1897,7 @@ function handleData(from, data) {
       break;
     }
     case "friend-accept":
-      if (profile && state.requests.some(request => request.id === from && request.direction === "outgoing")) addFriend(from, profile);
+      if (profile && (state.requests.some(request => request.id === from && request.direction === "outgoing") || (serverMode && state.chats.some(chat => !chat.isGroup && chat.members.includes(from)) && !state.pendingFriendRemovals?.some(removal => removal.id === from)))) { addFriend(from, profile); notify(); }
       break;
     case "friend-decline":
       state.requests = state.requests.filter(request => !(request.id === from && request.direction === "outgoing"));
@@ -2374,7 +2375,7 @@ function applyServerSnapshot(remote) {
     });
   });
   for (const [id, profile] of Object.entries(previous.friends)) {
-    if (!next.friends[id] && (conns.get(id)?.serverAccount === false || previous.chats.some(chat => !chat.serverId && !chat.isGroup && chat.members.includes(id)))) { next.friends[id] = profile; next.people[id] = profile; }
+    if (!next.friends[id] && !previous.pendingFriendRemovals?.some(removal => removal.id === id) && (conns.get(id)?.serverAccount === false || previous.chats.some(chat => !chat.serverId && !chat.isGroup && chat.members.includes(id)))) { next.friends[id] = profile; next.people[id] = profile; }
   }
   for (const old of previous.chats) {
     if(old.isGroup) { if(!old.serverId && !next.chats.some(chat=>chat.id===old.id)) next.chats.push(old); continue; }
