@@ -1807,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.13"></script>
+  <script src="app.js?v=7.1.14"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -2198,7 +2198,7 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
   const chatSection = document.createElement("section"); chatSection.id="discardFriendsChats";
   const headingRow = document.createElement("div"); headingRow.className="friends-chat-heading"; headingRow.textContent="Your chats";
   const manage = document.createElement("button"); manage.type="button"; manage.textContent="Add / manage friends"; manage.onclick=()=>document.getElementById("friendsToggle").click();
-  chatSection.append(headingRow,manage); search.before(chatSection); chatSection.append(search,chatList);
+  chatSection.append(headingRow,manage); search.before(chatSection); chatSection.append(document.getElementById("friendsList"),chatList,search);
   sidebar.querySelector(".sidebar-bottom").before(chatSection);
 })();
 </script>
@@ -2261,6 +2261,14 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 #chatView.friends-open .sidebar{overflow-y:auto!important}
 #chatView.friends-open .chat-summary{display:flex!important}
 #chatView.friends-open #discardFriendsChats>section{max-height:100px;flex-shrink:0}
+</style>
+<style>
+#chatView.friends-open #discardFriendsChats{display:flex!important;flex-direction:column!important;flex:1 0 auto!important;height:auto!important;min-height:260px!important}
+#chatView.friends-open #discardFriendsChats #friendsList{display:block!important;flex:none!important;max-height:none!important}
+#chatView.friends-open #discardFriendsChats #chatList{display:block!important;flex:none!important;min-height:40px!important;max-height:none!important}
+#chatView.friends-open #discardFriendsChats .search-box{order:9;display:none!important}
+#chatView.friends-open #discardFriendsChats>section{max-height:none!important;overflow:visible!important}
+#chatView.friends-open #discardFriendsChats .social-item{display:flex!important;flex-wrap:wrap}
 </style>
 </body>
 </html>
