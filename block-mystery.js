@@ -1,8 +1,9 @@
 (function (root) {
   'use strict';
 
-  const {Match, MAX_PLAYERS, cosmetics, cleanLook, cleanInput, clearLine} = root.BlockMysteryCore;
-  const {maps} = root.BlockMysteryMaps;
+  const {Match, MAX_PLAYERS, cosmetics, cleanLook, cleanInput, clearLine, move} = root.BlockMysteryCore;
+  const {maps,arena} = root.BlockMysteryMaps;
+  let prediction=null,predictionMap=null,predictionRound=-1;
   const {Room, codePattern} = root.BlockMysteryNet;
   const labels = {skin:'Skin tone',shirt:'Top',pants:'Bottoms',hair:'Hair',face:'Face',accessory:'Accessory',knife:'Knife skin',gun:'Gun skin',effect:'Weapon effect'};
   const roleText = {
@@ -449,13 +450,13 @@
       match.step(dt);
       update(match.view(me));
       if(mode==='host' && now>=nextSend) {
-        nextSend=now+(state.phase==='play'?65:200);
+        nextSend=now+(state.phase==='play'?40:200);
         for(const id of match.people.keys()) if(id!==me) room?.send(id,{type:'snapshot',view:match.view(id)},true);
       }
     } else if(mode==='guest' && room?.ready && now>=nextSend) {
       const self=state?.players.find(a=>a.id===me);
       const playing=state?.phase==='play' && self?.alive;
-      nextSend=now+(playing?40:750);
+      nextSend=now+(playing?25:750);
       const sent=room.send(hostId,playing ? {type:'input',command:command()} : {type:'ping'},true);
       if(sent) { attack=false; throwKnife=false; ability=""; interact=false; jump=false; equip=false; }
     }
@@ -717,7 +718,19 @@
     const watching=watchId && state?.players.find(p=>p.id===watchId);
     if(watching && focusDefault) yaw=watching.yaw;
     try {
-    const image=renderer.draw(state,me,watchId,{yaw,pitch,zoom,knifeCharge:knifeChargeAt?Math.min(1,(performance.now()-knifeChargeAt)/900):0,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
+    let renderState=state;
+    const self=state?.players.find(p=>p.id===me);
+    if(mode==='guest'&&state?.phase==='play'&&self?.alive){
+      if(!prediction||predictionRound!==state.round||predictionMap?.id!==state.map){prediction={...self};predictionMap=arena(maps[state.map]);predictionRound=state.round;}
+      for(const door of state.doors||[])predictionMap.grid[door.j][door.i]=door.open||door.closet?0:1;
+      predictionMap.doors=state.doors||[];
+      const a=command(),h=a.moveYaw??a.yaw,dx=Math.sin(h)*a.z-Math.cos(h)*a.x,dz=Math.cos(h)*a.z+Math.sin(h)*a.x,len=Math.max(1,Math.hypot(dx,dz));
+      const error=Math.hypot(self.x-prediction.x,self.z-prediction.z);
+      if(error>2){prediction.x=self.x;prediction.z=self.z;}else if(error>.55||len===1&&Math.hypot(dx,dz)<.01){const blend=1-Math.exp(-dt*9);move(predictionMap,prediction,(self.x-prediction.x)*blend,(self.z-prediction.z)*blend);}
+      move(predictionMap,prediction,dx*6.4*dt/len,dz*6.4*dt/len);
+      renderState={...state,players:state.players.map(p=>p.id===me?{...p,x:prediction.x,z:prediction.z}:p)};
+    }else prediction=null;
+    const image=renderer.draw(renderState,me,watchId,{yaw,pitch,zoom,knifeCharge:knifeChargeAt?Math.min(1,(performance.now()-knifeChargeAt)/900):0,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
     drawNames(image);
     } catch(error) { recover(error); }
   }
