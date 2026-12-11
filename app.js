@@ -2072,6 +2072,7 @@ function handleData(from, data) {
         if (message?.pending?.includes(from)) {
           message.pending = message.pending.filter(id => id !== from);
           touchChat(chat);
+          paintLiveChat(chat);
         }
       } else if (chat.invites?.includes(from)) {
         chat.invites = chat.invites.filter(id => id !== from);
@@ -2182,7 +2183,10 @@ async function setMuted(id, muted) {
 
 window.setInterval(() => {
   if (!state) return;
-  conns.forEach((entry, id) => sendTo(id, { t: "ping" }));
+  conns.forEach((entry, id) => {
+    sendTo(id, { t: "ping" });
+    if (entry.conn.open && ownsAccountSession()) flushOutbox(id);
+  });
   connectAll();
 
   enforceStorageLimit();
