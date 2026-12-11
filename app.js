@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.9";
+const APP_VERSION = "7.1.10";
 const UPDATE_LOG = [
+  { version: "7.1.10", notes: ["Keep existing local group chats and local-only friends during server synchronization.", "Display all active P2P connections on the Friends page."] },
   { version: "7.1.9", notes: ["Restored the full Friends messaging page and top dashboard panels.", "Refresh playtime counters without opening Games.", "Preserve known local-only friendships during server synchronization."] },
   { version: "7.1.8", notes: ["Show connected peers separately from confirmed friends.", "Keep friend presence and game activity visible for server accounts."] },
   { version: "7.1.7", notes: ["Fixed playtime breakdown collapsing during automatic updates.", "Reduced unnecessary playtime panel redraws."] },
@@ -2369,10 +2370,10 @@ function applyServerSnapshot(remote) {
     });
   });
   for (const [id, profile] of Object.entries(previous.friends)) {
-    if (!next.friends[id] && conns.get(id)?.serverAccount === false) { next.friends[id] = profile; next.people[id] = profile; }
+    if (!next.friends[id] && (conns.get(id)?.serverAccount === false || previous.chats.some(chat => !chat.serverId && !chat.isGroup && chat.members.includes(id)))) { next.friends[id] = profile; next.people[id] = profile; }
   }
   for (const old of previous.chats) {
-    if(old.isGroup) continue;
+    if(old.isGroup) { if(!old.serverId && !next.chats.some(chat=>chat.id===old.id)) next.chats.push(old); continue; }
     const other=old.members.find(id=>id!==previous.me.id);
     if(!other)continue;
     const target=next.chats.find(c=>c.id===old.id);
@@ -5849,7 +5850,7 @@ if (networkPeerLinks) {
       rows.push(name + ": " + status);
     }
     networkPeerLinks.textContent = ["Peer links: " + rows.length, ...rows].join("\n");
-    const peers = [...conns].filter(([id, entry]) => entry.conn.open && Date.now()-entry.lastSeen < onlineWindow && !state?.friends?.[id]).map(([id]) => ({name:state?.people?.[id]?.displayName || id}));
+    const peers = [...conns].filter(([id, entry]) => entry.conn.open && Date.now()-entry.lastSeen < onlineWindow ).map(([id]) => ({name:state?.friends?.[id]?.displayName || state?.people?.[id]?.displayName || id, friend:!!state?.friends?.[id]}));
     window.dispatchEvent(new CustomEvent("discard-connected-peers",{detail:peers}));
   }, 5000);
 }
