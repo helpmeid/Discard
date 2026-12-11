@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.21";
+const APP_VERSION = "7.1.22";
 const UPDATE_LOG = [
+  { version: "7.1.22", notes: ["Synchronize Home and Messages live friend presence."] },
   { version: "7.1.21", notes: ["Restored gray offline presence indicators."] },
   { version: "7.1.20", notes: ["Fractured joins the main Games library with shared multiplayer survival and a dedicated tab; improved game tab cleanup."] },
   { version: "7.1.19", notes: ["Stronger chess and checkers AI, optional checkers captures, redesigned board and animated pieces."] },
@@ -3967,7 +3968,9 @@ function renderChatList() {
     setAvatar(avatar, chat.name, chat.avatar);
     if (!chat.isGroup) {
       const dot = document.createElement("span");
-      dot.className = `status-dot${chat.online ? " online" : ""}`;
+      const friendId = Object.keys(state?.friends || {}).find(id => directChatId(id) === chat.id);
+      dot.className = `status-dot${(friendId ? isOnline(friendId) : chat.online) ? " online" : ""}`;
+      if(friendId) dot.dataset.presenceFriend = friendId;
       avatar.append(dot);
     }
     const summary = document.createElement("span");
@@ -5977,6 +5980,7 @@ function loadVersion() {
     if(home.hidden)return;
     const friends=Object.keys(state.friends).map(id=>{const person=viewPerson(id),entry=conns.get(id),live=Boolean(entry?.conn?.open&&now-entry.lastSeen<onlineWindow),online=isOnline(id),game=friendGame(id),cid=directChatId(id),chat=snapshot.chats.find(c=>c.id===cid),pinned=Boolean(chat?.pinned||state.me.preferences?.pinnedIds?.includes(cid));return {id,person,live,online,game,pinned,unread:chat?.unread||0,ping:live&&Number.isFinite(entry.pingMs)?entry.pingMs:null};}).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.online)-Number(a.online)||(a.person.displayName||a.person.username).localeCompare(b.person.displayName||b.person.username));
     const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings,friends]);
+    for(const dot of document.querySelectorAll("#chatView .status-dot[data-presence-friend]")) dot.classList.toggle("online",isOnline(dot.dataset.presenceFriend));
     if(sig===lastHomeSignature)return;lastHomeSignature=sig;
     const title=document.createElement("h2");title.textContent="Home";const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);
     const grid=document.createElement("div");grid.className="home-grid";
@@ -5994,5 +5998,5 @@ function loadVersion() {
   chatList.addEventListener("click",e=>{if(e.target.closest("button.chat-item"))select("messages");},true);
   document.querySelector("#hubClose").addEventListener("click",()=>select("messages"));
   select("home");
-  setInterval(draw,2000);
+  setInterval(draw,1000);
 })();
