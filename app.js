@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.13";
+const APP_VERSION = "7.1.14";
 const UPDATE_LOG = [
+  { version: "7.1.14", notes: ["Add nine playtime, exploration and level achievements to account profiles and Home."] },
   { version: "7.1.13", notes: ["Account XP and levels based on combined playtime, with progress bars and most played games on Home and profiles."] },
   { version: "7.1.12", notes: ["Dock Games beside the friend sidebar and reconnect stale peer sessions automatically."] },
   { version: "7.1.11", notes: ["Add Home, Messages and Games navigation, friend connection dashboard and peer ping display."] },
@@ -1205,7 +1206,11 @@ function accountProgressCard(raw){
   const sub=document.createElement("p");sub.textContent=(500-xp%500)+" XP to next level · "+Math.floor(seconds/3600)+"h "+Math.floor(seconds/60)%60+"m played";box.append(sub);
   const heading=document.createElement("strong");heading.textContent="Most played games";box.append(heading);
   for(const [name,time] of ranked.slice(0,5)){const row=document.createElement("p");row.style.margin="8px 0";row.textContent=name+" · "+Math.floor(time/3600)+"h "+Math.floor(time/60)%60+"m";box.append(row);}
-  if(!ranked.length){const p=document.createElement("p");p.textContent="No recorded playtime yet.";box.append(p);}return box;
+  if(!ranked.length){const p=document.createElement("p");p.textContent="No recorded playtime yet.";box.append(p);}
+  const achievements=[["🎮","First Steps",seconds>=60,"Play for 1 minute"],["⏱","Getting Started",seconds>=3600,"Play for 1 hour"],["🔥","Dedicated",seconds>=36000,"Play for 10 hours"],["🏆","Veteran",seconds>=180000,"Play for 50 hours"],["🌟","Level 10",level>=10,"Reach level 10"],["👑","Level 25",level>=25,"Reach level 25"],["🧭","Explorer",ranked.length>=3,"Play 3 different games"],["🕹","Arcade Master",ranked.length>=10,"Play 10 different games"],["💎","Specialist",ranked.some(([,v])=>v>=18000),"Play one game for 5 hours"]];
+  const ah=document.createElement("h3");ah.textContent="Achievements · "+achievements.filter(a=>a[2]).length+"/"+achievements.length;box.append(ah);
+  const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px";
+  for(const [icon,name,earned,description] of achievements){const tile=document.createElement("div");tile.style.cssText="padding:10px;border:1px solid var(--line);border-radius:10px;opacity:"+(earned?1:.55);const title=document.createElement("strong");title.textContent=(earned?icon:"🔒")+" "+name;const desc=document.createElement("small");desc.style.display="block";desc.textContent=description;tile.append(title,desc);grid.append(tile);}box.append(grid);return box;
 }
 let accountPlayClock=Date.now(),accountPlayOwner=null;
 setInterval(()=>{
