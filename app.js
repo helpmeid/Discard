@@ -281,11 +281,13 @@ let activeChatId = null;
 let refreshing = false;
 let refreshQueued = false;
 let renderedKeys = {};
+let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.5";
+const APP_VERSION = "7.1.6";
 const UPDATE_LOG = [
+  { version: "7.1.6", notes: ["Show friend loading and retry states during server synchronization."] },
   { version: "7.1.5", notes: ["Load migrated friends independently of chat history."] },
   { version: "7.1.4", notes: ["Reduce repeated server snapshot requests and preserve the last successful snapshot during timeouts."] },
   { version: "7.1.3", notes: ["Republish migrated-account friendship synchronization fix."] },
@@ -3551,7 +3553,9 @@ async function refreshSnapshot() {
   refreshing = true;
   try {
     const previousSnapshot = snapshot;
+    if (serverMode && !snapshot.friends.length) { friendsLoadStatus = "loading"; renderFriends(); }
     snapshot = await api("/api/snapshot");
+    friendsLoadStatus = "ready";
     receiveServerGameInvites(snapshot.gameInvites);
     if (serverMode && previousSnapshot.user) {
       const previousMessages = new Set(previousSnapshot.chats.flatMap(chat => chat.messages.map(message => message.id)));
@@ -3572,7 +3576,7 @@ async function refreshSnapshot() {
     const next = {
       list: JSON.stringify(snapshot.chats.map(chat => [chat.id, chat.name, chat.avatar, chat.online, chat.rev, chat.messages.length, chat.unread, chat.pinned])),
       conversation: JSON.stringify([activeChatId, activeChat && [activeChat.rev, activeChat.messages.map(m => [m.id,m.text,m.pending,m.readBy,m.reactions,Boolean(m.image),Boolean(m.file)]), activeChat.name, activeChat.avatar, activeChat.online, activeChat.ownerId, activeChat.members.map(member => [member.id, member.displayName, member.username, member.avatar?.length || 0])]]),
-      friends: JSON.stringify([snapshot.friends, snapshot.requests, snapshot.user.id])
+      friends: JSON.stringify([snapshot.friends, snapshot.requests, snapshot.user.id, friendsLoadStatus])
     };
     const viewing = activeChat && !document.hidden && document.hasFocus() && (!window.discardBrowserTabs?.activeTab || window.discardBrowserTabs.activeTab() === "discard");
     if (viewing && activeChat.unread) {
@@ -3602,6 +3606,7 @@ function showAuth() {
   stopTyping(); typingPeers.clear(); paintTyping();
   stopServerRealtime();
   currentUser = null;
+  friendsLoadStatus = "loading";
   serverMode = false;
   updateServerAccountLabel();
   serverPresence.clear();
@@ -4397,7 +4402,14 @@ function renderFriends() {
   if (!snapshot.friends.length) {
     const empty = document.createElement("div");
     empty.className = "empty-list";
-    empty.textContent = "No friends yet. Add someone with their friend code.";
+    empty.textContent = serverMode && friendsLoadStatus !== "ready" ? (friendsLoadStatus === "error" ? "Friends could not load. Tap Retry to reconnect." : "Loading friends from server…") : "No friends yet. Add someone with their friend code.";
+    if (serverMode && friendsLoadStatus !== "ready") {
+      empty.setAttribute("role","status");
+      const retry = document.createElement("button");
+      retry.type = "button"; retry.textContent = "Retry";
+      retry.addEventListener("click", () => { void refreshSnapshot(); });
+      empty.append(document.createElement("br"),retry);
+    }
     friendsList.append(empty);
     return;
   }
