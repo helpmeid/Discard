@@ -1807,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.5"></script>
+  <script src="app.js?v=7.1.6"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -2149,7 +2149,7 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
   library.append(heading, ...games.slice(0, 12).map(game => gameTile(game, false)));
   dashboard.querySelector(".dash-actions").after(library);
   dashboard.querySelector("#dashProgress").classList.add("dash-panel");
-  dashboard.querySelector(".dash-hero").after(dashboard.querySelector("#dashProgress"),dashboard.querySelector("#dashFriends").parentElement);
+
   dashboard.querySelector("#dashFriends").parentElement.classList.add("dash-panel");
 
   const nav = document.createElement("nav");
@@ -2180,7 +2180,8 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
       button.append(icon);
     }
     button.append(label);
-    button.addEventListener("click", () => target?.click());
+    button.addEventListener("click", () => { if (label === "Friends") { document.getElementById("chatView").classList.toggle("friends-open"); const open = document.getElementById("chatView").classList.contains("friends-open"); button.setAttribute("aria-expanded", String(open)); if(open) document.getElementById("chatSearch")?.focus(); } else { document.getElementById("chatView").classList.remove("friends-open"); nav.querySelector("[data-friends-nav]")?.setAttribute("aria-expanded","false"); target?.click(); } });
+    if(label === "Friends"){button.dataset.friendsNav="";button.setAttribute("aria-expanded","false");}
     nav.append(button);
   }
   const welcome = document.getElementById("welcomeEmpty");
@@ -2191,6 +2192,12 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
   new MutationObserver(markHome).observe(welcome, { attributes: true, attributeFilter: ["class"] });
   markHome();
   sidebar.querySelector(".search-box")?.before(nav);
+  const chatList = document.getElementById("chatList");
+  const search = sidebar.querySelector(".search-box");
+  const chatSection = document.createElement("section"); chatSection.id="discardFriendsChats";
+  const headingRow = document.createElement("div"); headingRow.className="friends-chat-heading"; headingRow.textContent="Your chats";
+  const manage = document.createElement("button"); manage.type="button"; manage.textContent="Add / manage friends"; manage.onclick=()=>document.getElementById("friendsToggle").click();
+  chatSection.append(headingRow,manage); search.before(chatSection); chatSection.append(search,chatList);
 })();
 </script>
 <style id="discard-layout-repair">
@@ -2199,12 +2206,9 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 #chatView .sidebar{overflow-y:auto;overflow-x:hidden}
 #chatView .chat-list{flex:1 0 100px}
 #chatView .sidebar-bottom{flex-shrink:0}
-#discardDashboard{box-sizing:border-box;max-width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#discardDashboard{box-sizing:border-box;max-width:100%}
 #discardDashboard>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
-#discardDashboard .dash-panel{grid-row:2;align-self:start}
-#discardDashboard .neo-feature{grid-row:3}
-#discardDashboard .dash-actions{grid-row:4}
-#discardDashboard .neo-library{grid-row:5}
+#discardDashboard .dash-panel{align-self:start}
 #discardDashboard #dashFriends{max-height:240px;overflow:auto}
 #discardDashboard #dashFriends button{display:block;width:100%;text-align:left;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);margin:5px 0}
 #dashProgress p{margin:6px 0;font-size:.85rem}
@@ -2213,6 +2217,16 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 #chatView #friendsPanel:not(.hidden){max-height:min(55dvh,420px);overflow:auto;flex-shrink:0}
 @media(max-width:900px){#discardDashboard{grid-template-columns:minmax(0,1fr)}#discardDashboard .dash-panel,#discardDashboard .neo-feature,#discardDashboard .dash-actions,#discardDashboard .neo-library{grid-row:auto}}
 @media(max-width:760px){#discardDashboard{padding:12px;gap:10px}#discardDashboard .dash-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}#chatView .sidebar-actions{flex-wrap:wrap}#chatView .sidebar-action-buttons{display:flex!important;flex-wrap:wrap}}
+</style>
+<style>
+#discardFriendsChats{display:none;min-width:0;min-height:0;flex:1 0 140px;flex-direction:column;gap:8px;width:100%}
+#chatView.friends-open #discardFriendsChats{display:flex}
+#discardFriendsChats .chat-list{flex:1 1 100px;min-height:100px}
+#discardFriendsChats .search-box{display:flex}
+#discardFriendsChats button{max-width:100%}
+#discardFriendsChats .friends-chat-heading{font-weight:700;color:var(--ink)}
+#discardFriendsChats>button{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+@media(max-width:760px),(max-height:500px) and (pointer:coarse){#discardHomeNav{display:grid}#discardFriendsChats{display:flex}}
 </style>
 </body>
 </html>
