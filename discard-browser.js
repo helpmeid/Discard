@@ -2,6 +2,7 @@
   "use strict";
   const games = [
     ["fractured","Fractured","◇","hubPlayFractured","experimentalRoot"],
+    ["backrooms","Backrooms Escape","▥","hubPlayBackrooms","experimentalRoot"],
     ["gemini","Discard AI","✦","hubPlayGemini","geminiRoot"],
     ["horizon","Event Horizon","🌌","hubPlayHorizon","vfRoot"],
     ["oakhaven","Oakhaven","⚔️","hubPlayOakhaven","oakRoot"],
@@ -445,7 +446,7 @@
     }
   }
   function activate(id) {
-    if(id!=="discard"&&id!=="fractured"&&!tabs.includes("fractured"))window.closeExperimental?.();
+    if(id!=="discard"&&id!=="fractured"&&id!=="backrooms"&&!tabs.includes("fractured")&&!tabs.includes("backrooms"))window.closeExperimental?.();
     if (id!=="discard"&&!tabs.includes(id)) return;
     hidePreview();
     active=id;
@@ -481,7 +482,7 @@
     tabs.splice(i,1);
     saveWorkspace();
     const gameRoot=root(id);
-    const closers={fractured:window.closeExperimental,blockmystery:window.closeBlockMystery,shifting:window.closeShifting,racing:window.closeApexRacing,rumble:window.closeRumble,experimental:window.closeExperimental};
+    const closers={backrooms:window.closeExperimental,fractured:window.closeExperimental,blockmystery:window.closeBlockMystery,shifting:window.closeShifting,racing:window.closeApexRacing,rumble:window.closeRumble,experimental:window.closeExperimental};
     try {
       if(id.startsWith("arcade-"))window.closeDiscardArcadeTab?.(id);
       else if(typeof closers[id]==="function")closers[id](false);
