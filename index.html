@@ -1523,7 +1523,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <div class="profile-modal hidden" id="gamesHub"><div class="profile-card games-hub" role="dialog" aria-label="Games">
     <div class="hub-heading"><h3>Games</h3><button class="profile-btn" id="hubClose" type="button">Close</button></div>
     <div class="hub-toolbar"><button class="profile-btn" id="hubPlayExperimental" type="button">Experimental games</button></div>
-    <div class="hub-library"><article class="hub-game" aria-label="Verity Card Games"><div class="hub-art cover-art" style="background:linear-gradient(135deg,#5635a4,#172d48);font-size:48px;display:grid;place-items:center">♠ ♥</div><div class="hub-text"><b>Verity Card Games</b><p class="hub-description">Verity Craft Classic, Verity Uno, card puzzles and a coin cosmetic shop.</p><div class="hub-modes"><span>Card games</span><span>Multiplayer</span><span>Cosmetics</span></div><button type="button" class="profile-btn primary" onclick="window.open(new URL('verity-craft/index.html',location.href).href,'_blank','noopener')">Open Verity Card Games</button></div></article>
+    <div class="hub-library">
       <article class="hub-game" aria-label="Chess" style="--cover-accent:#88dfbf;--cover-base:#19382f">
         <div class="hub-art cover-art cover-grid cover-chess" aria-hidden="true"><span class="cover-glyph">♞</span></div>
         <div class="hub-text"><b>Chess</b><p class="hub-description">Castle, promote pawns, and play for checkmate.</p>
@@ -1789,7 +1789,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.2"></script>
+  <script src="app.js?v=6.7.25"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -1906,51 +1906,5 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
     setInterval(check, 6000);
   })();
   </script>
-<style>
-#reimaginedHome{padding:22px;border-radius:20px;background:linear-gradient(125deg,#342365,#17243e);color:#fff;display:grid;gap:12px}
-#reimaginedHome h2{margin:0;font-size:clamp(22px,4vw,36px);letter-spacing:-.04em}
-#reimaginedHome input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #aaa6;background:#101827;color:white;font-size:16px}
-#reimaginedHome button,#reimaginedDetail button{padding:10px 16px;border:1px solid #a99bdc;border-radius:12px;background:#54418b;color:white;cursor:pointer}
-#reimaginedDetail{position:fixed;inset:0;margin:auto;width:min(480px,90vw);max-height:85dvh;overflow:auto;border:1px solid #8b78c4;border-radius:22px;background:#191d30;color:white;padding:24px;z-index:2147483005}
-#reimaginedDetail::backdrop{background:#080b16bb}
-#gamesHub .hub-game[hidden]{display:none!important}
-html.discard-lite :is(#chatView,#gamesHub,#discardBrowser,#discardMobileNav) *,html.discard-lite :is(#chatView,#gamesHub,#discardBrowser,#discardMobileNav) *::before,html.discard-lite :is(#chatView,#gamesHub,#discardBrowser,#discardMobileNav) *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;box-shadow:none!important}
-html.discard-oled #chatView :is(.sidebar,.conversation,.message-area,.conversation-header,.composer-wrap){background:#000!important;color:#eee}
-html.discard-oled #gamesHub .games-hub{background:#000}
-</style>
-<script>
-(()=>{const hub=document.getElementById('gamesHub'), library=hub.querySelector('.hub-library'), settings=document.getElementById('settingsPanel');if(!library||!settings)return;
-const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const home=document.createElement('section');home.id='reimaginedHome';home.innerHTML='<small>DISCARD • REIMAGINED</small><h2>Your next adventure</h2><div id="reimaginedRecent"></div><input type="search" placeholder="Search your games" aria-label="Search games">';library.before(home);
-const recent=home.querySelector('#reimaginedRecent'), cards=[...library.querySelectorAll('.hub-game')];const name=c=>c.querySelector('.hub-text b')?.textContent||c.getAttribute('aria-label')||'Game';
-function refresh(){recent.replaceChildren();const last=read('discard.reimagined.recent','');const c=cards.find(c=>name(c)===last);if(c){const b=document.createElement('button');b.textContent='Continue playing · '+last;b.onclick=()=>c.querySelector('.primary')?.click();recent.append(b)}else recent.textContent='Choose a game to start your collection.'}
-home.querySelector('input').addEventListener('input',e=>{const q=e.target.value.toLowerCase().trim();cards.forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(q))});
-const detail=document.createElement('dialog');detail.id='reimaginedDetail';document.body.append(detail);
-cards.forEach(c=>{const play=c.querySelector('.primary');if(!play)return;play.addEventListener('click',()=>{save('discard.reimagined.recent',name(c));refresh()});const b=document.createElement('button');b.type='button';b.className='profile-btn';b.textContent='Game details';play.before(b);b.onclick=()=>{detail.replaceChildren();const h=document.createElement('h2');h.textContent=name(c);const p=document.createElement('p');p.textContent=c.querySelector('.hub-description')?.textContent||'';const modes=document.createElement('p');modes.textContent=[...c.querySelectorAll('.hub-modes span')].map(x=>x.textContent).join(' · ');const time=document.createElement('p');time.textContent=c.querySelector('.hub-playtime')?.textContent||'';const launch=document.createElement('button');launch.textContent='Play';launch.onclick=()=>{detail.close();play.click()};const close=document.createElement('button');close.textContent='Close';close.onclick=()=>detail.close();detail.append(h,p,modes,time,launch,close);detail.showModal()}});
-for(const [key,label,cls] of [['lite','Performance mode','discard-lite'],['oled','OLED black surfaces','discard-oled']]){const row=document.createElement('label');row.className='setting-row';row.textContent=label;const input=document.createElement('input');input.type='checkbox';input.checked=read('discard.reimagined.'+key,false);const apply=()=>{document.documentElement.classList.toggle(cls,input.checked);save('discard.reimagined.'+key,input.checked)};input.onchange=apply;row.append(input);settings.append(row);apply()}refresh();
-})();
-</script>
-<style>
-#discardDashboard{width:min(640px,92%);margin:auto;text-align:left;display:grid;gap:14px;padding:18px;color:var(--ink)}
-#discardDashboard .dash-hero{background:linear-gradient(120deg,#49337f,#203453);color:white;padding:24px;border-radius:22px}
-#discardDashboard h2,#discardDashboard h3{margin:0 0 10px}
-#discardDashboard button,#discardProgress button{border:1px solid #8885;border-radius:12px;padding:10px 14px;background:var(--field);color:var(--ink);cursor:pointer}
-#discardDashboard .dash-actions{display:flex;gap:8px;flex-wrap:wrap}
-#discardProgress{padding:12px;border-radius:14px;background:var(--field);color:var(--ink)}
-#discardProgress progress{width:100%;accent-color:#a78bfa}
-#discard-call-stage .call-videos{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
-#discard-call-stage .call-tile{border-radius:18px;overflow:hidden;border:1px solid #9c8de04d;background:#171b2c}
-#discard-call-stage .call-controls{gap:8px;flex-wrap:wrap;justify-content:center}
-#discard-call-stage .call-controls button{border-radius:24px;min-height:44px;padding-inline:16px}
-#discard-call-stage .call-controls .call-end{background:#c73550;color:white}
-</style>
-<script>
-(()=>{const empty=document.getElementById('welcomeEmpty'),settings=document.getElementById('settingsPanel'),friends=document.getElementById('friendsList'),handle=document.getElementById('userHandle');if(!empty||!settings||!friends||!handle)return;
-const dash=document.createElement('section');dash.id='discardDashboard';dash.innerHTML='<div class="dash-hero"><small>DISCARD HOME</small><h2 id="dashGreeting">Welcome back</h2><p>Play, connect and pick up where you left off.</p></div><div class="dash-actions"><button type="button" data-dash="gamesToggle">Explore games</button><button type="button" data-dash="friendsToggle">Friends</button><button type="button" data-dash="newChatButton">New group</button></div><div id="dashProgress"></div><div><h3>Friends activity</h3><div id="dashFriends"></div></div>';empty.replaceChildren(dash);dash.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.dash)?.click());
-const progress=document.createElement('section');progress.id='discardProgress';settings.append(progress);
-function refresh(){const username=handle.textContent.trim();dash.querySelector('#dashGreeting').textContent='Welcome, '+(document.getElementById('userName')?.textContent||'player');const times=[...document.querySelectorAll('#gamesHub .hub-playtime')].map(e=>{const t=e.textContent;return (Number(t.match(/(\d+)\s*h/i)?.[1])||0)*60+(Number(t.match(/(\d+)\s*m/i)?.[1])||0)});const mins=times.reduce((a,b)=>a+b,0),xp=mins*10,level=1+Math.floor(xp/500);const milestones=[[10,'First steps'],[30,'Getting started'],[60,'One hour club'],[120,'Double digits XP'],[300,'Dedicated player'],[600,'Ten hour club'],[1200,'Veteran'],[3000,'Arcade legend'],[6000,'Century club']];const badges=milestones.filter(([m])=>mins>=m).map(([,n])=>n);if(times.filter(x=>x>=5).length>=3)badges.push('Game explorer');if(times.filter(x=>x>=30).length>=5)badges.push('Variety player');const next=milestones.find(([m])=>m>mins);const rankings=[...document.querySelectorAll('#gamesHub .hub-playtime')].map((e,i)=>({name:e.closest('.hub-game')?.querySelector('.hub-text b')?.textContent||'Game',minutes:times[i]})).filter(x=>x.minutes>0).sort((a,b)=>b.minutes-a.minutes);const render=el=>{el.replaceChildren();const h=document.createElement('strong');h.textContent='Level '+level+' · '+xp+' XP';const bar=document.createElement('progress');bar.max=500;bar.value=xp%500;bar.setAttribute('aria-label','Progress to next level');const p=document.createElement('p');p.textContent=mins+' tracked minutes · '+(500-xp%500)+' XP to next level';const a=document.createElement('p');a.textContent=badges.length?'Achievements: '+badges.join(' · '):'Achievements: play 10 tracked minutes to unlock First steps.';el.append(h,bar,p,a);const summary=document.createElement('p');summary.textContent='Games played: '+rankings.length+' · Favorite: '+(rankings[0]?.name||'None yet');el.append(summary);const goal=document.createElement('p');goal.textContent=next?'Next achievement: '+next[1]+' · '+(next[0]-mins)+' minutes remaining':'All time milestones unlocked';el.append(goal);if(next){const meter=document.createElement('progress');meter.max=next[0];meter.value=mins;meter.setAttribute('aria-label','Next achievement progress');el.append(meter)}const details=document.createElement('details');const title=document.createElement('summary');title.textContent='Playtime breakdown';details.append(title);for(const game of rankings){const line=document.createElement('p');line.textContent=game.name+' · '+Math.floor(game.minutes/60)+'h '+game.minutes%60+'m';const meter=document.createElement('progress');meter.max=Math.max(1,mins);meter.value=game.minutes;meter.setAttribute('aria-label',game.name+' share of tracked playtime');details.append(line,meter)}el.append(details)};if(username.startsWith('@')){render(progress);render(dash.querySelector('#dashProgress'))}else{progress.textContent='Sign in to view progression';dash.querySelector('#dashProgress').textContent=''}const dest=dash.querySelector('#dashFriends');dest.replaceChildren();const rows=[...friends.querySelectorAll('.social-label')].filter(e=>e.querySelector('.status-dot.online')||e.title.startsWith('Playing '));for(const row of rows){const p=document.createElement('p');p.textContent=row.querySelector('.social-name')?.textContent+' — '+row.title;dest.append(p)}if(!rows.length)dest.textContent='No online friend activity available.'}
-const observer=new MutationObserver(refresh);observer.observe(friends,{childList:true,subtree:true});observer.observe(handle,{childList:true,subtree:true});document.querySelectorAll('#gamesHub .hub-playtime').forEach(e=>observer.observe(e,{childList:true,subtree:true,characterData:true}));refresh();
-})();
-</script>
 </body>
 </html>
