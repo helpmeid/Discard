@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.1";
+const APP_VERSION = "7.1.2";
 const UPDATE_LOG = [
+  { version: "7.1.2", notes: ["Preserve local friends and group chats during migrated-account synchronization."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
   { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
   { version: "7.0.10", notes: ["Fixed wall gaps and overlapping decorative doors."] },
@@ -2320,8 +2321,19 @@ function applyServerSnapshot(remote) {
       ...(Array.isArray(item.deletedMessageIds) ? { deletedMessageIds: item.deletedMessageIds.filter(id => safeIdPattern.test(id)).slice(-2000) } : {})
     });
   });
+  // Retain locally established relationships that have not been imported.
+  for (const [id, profile] of Object.entries(previous.friends)) {
+    if (!next.friends[id] && !previous.pendingFriendRemovals?.some(r => r.id === id) &&
+        (conns.get(id)?.serverAccount === false || !previous.chats.some(c => c.serverId && !c.isGroup && c.members.includes(id)))) {
+      next.friends[id] = profile;
+      next.people[id] = profile;
+    }
+  }
   for (const old of previous.chats) {
-    if(old.isGroup) continue;
+    if(old.isGroup) {
+      if (!old.serverId && old.members.includes(previous.me.id) && !next.chats.some(c => c.id === old.id)) next.chats.push(old);
+      continue;
+    }
     const other=old.members.find(id=>id!==previous.me.id);
     if(!other)continue;
     const target=next.chats.find(c=>c.id===old.id);
@@ -2334,6 +2346,7 @@ function applyServerSnapshot(remote) {
   }
   next.chats.forEach(chat => chat.messages.sort((a, b) => a.createdAt - b.createdAt));
   state = next;
+  for (const id of Object.keys(state.friends)) if (!state.chats.some(c => !c.isGroup && c.members.includes(id))) ensureDirectChat(id);
   touchMeta();
   state.chats.forEach(touchChat);
   void flushSave();
