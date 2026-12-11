@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.13";
+const APP_VERSION = "7.1.14";
 const UPDATE_LOG = [
+  { version: "7.1.14", notes: ["Show the original friends list directly in the messaging workspace, alongside group chats and live connections."] },
   { version: "7.1.13", notes: ["Prevent the chat list from collapsing and refresh the existing friend and group list when opening Friends."] },
   { version: "7.1.12", notes: ["Restore the original persistent chat sidebar and conversation workspace when opening Friends."] },
   { version: "7.1.11", notes: ["Calculate dashboard progression directly from saved game timers instead of lazily populated game labels."] },
