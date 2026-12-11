@@ -246,6 +246,9 @@ let serverMode = false;
 function updateServerAccountLabel() {
   const label = document.getElementById("serverAccountLabel");
   if (label) label.hidden = !serverMode;
+  const toggle = document.getElementById("connectionModeToggle");
+  if (toggle) { toggle.disabled = !currentUser || !localStorage.getItem(`discard-server-account:${currentUser.id}`); toggle.textContent = serverMode ? "Switch to P2P only" : "Enable server sync"; }
+  const status = document.getElementById("connectionModeStatus"); if(status) status.textContent = serverMode ? "Server + peer-to-peer" : "Peer-to-peer only";
 }
 let serverRealtimeUnsubscribe = null;
 let serverPresenceTimer = null;
@@ -285,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.6";
+const APP_VERSION = "7.1.7";
 const UPDATE_LOG = [
+  { version: "7.1.7", notes: ["Animated account loading screen, parallel friendship loading and reversible P2P-only connection mode."] },
   { version: "7.1.6", notes: ["Show friend loading and retry states during server synchronization."] },
   { version: "7.1.5", notes: ["Load migrated friends independently of chat history."] },
   { version: "7.1.4", notes: ["Reduce repeated server snapshot requests and preserve the last successful snapshot during timeouts."] },
@@ -2374,27 +2378,31 @@ async function serverBackedApi(route, method, body) {
   if (!live || !await live.isLiveAccount(state.me.id)) return null;
   if (method === "GET" && route === "/api/me") {
     const accountId = state.me.id;
+    const fullSnapshot = live.liveSnapshot(accountId).then(value=>({value}),error=>({error}));
     const friends = await live.liveFriends(accountId).catch(() => null);
-    if (state.me.id !== accountId) throw new Error("Account changed.");
+    if (!serverMode || state.me.id !== accountId) throw new Error("Connection mode changed.");
     if (friends) {
       for (const person of friends) {
         const profile = sanitizeProfile(person, person.id);
         if (profile) { state.friends[profile.id] = profile; state.people[profile.id] = profile; }
       }
       touchMeta();
+      if (route === "/api/snapshot" && currentUser?.id === accountId) { window.setTimeout(()=>{ if(currentUser?.id===accountId && serverMode){ const local=snapshotLocal(); if(local.friends.length){ renderFriendsFromLocal(local); hideFriendLoading(); } } },0); }
     }
     let snapshot;
-    try { snapshot = await live.liveSnapshot(accountId); }
+    try { const result=await fullSnapshot; if(result.error) throw result.error; snapshot=result.value; }
     catch (error) {
       if (!friends) throw error;
       return route === "/api/me" ? {user:accountUser()} : snapshotLocal();
     }
+    if (!serverMode || state.me.id !== accountId) throw new Error("Connection mode changed.");
     if (friends) snapshot = {...snapshot, friends:[...new Map([...friends,...snapshot.friends].map(p=>[p.id,p])).values()]};
     applyServerSnapshot(snapshot);
     return { user: { ...snapshot.user, preferences: state.me.preferences } };
   }
   if (method === "GET" && route === "/api/snapshot") {
     const accountId = state.me.id;
+    const fullSnapshot = live.liveSnapshot(accountId).then(value=>({value}),error=>({error}));
     const friends = await live.liveFriends(accountId).catch(() => null);
     if (state.me.id !== accountId) throw new Error("Account changed.");
     if (friends) {
@@ -2403,13 +2411,15 @@ async function serverBackedApi(route, method, body) {
         if (profile) { state.friends[profile.id] = profile; state.people[profile.id] = profile; }
       }
       touchMeta();
+      if (route === "/api/snapshot" && currentUser?.id === accountId) { window.setTimeout(()=>{ if(currentUser?.id===accountId && serverMode){ const local=snapshotLocal(); if(local.friends.length){ renderFriendsFromLocal(local); hideFriendLoading(); } } },0); }
     }
     let snapshot;
-    try { snapshot = await live.liveSnapshot(accountId); }
+    try { const result=await fullSnapshot; if(result.error) throw result.error; snapshot=result.value; }
     catch (error) {
       if (!friends) throw error;
       return route === "/api/me" ? {user:accountUser()} : snapshotLocal();
     }
+    if (!serverMode || state.me.id !== accountId) throw new Error("Connection mode changed.");
     if (friends) snapshot = {...snapshot, friends:[...new Map([...friends,...snapshot.friends].map(p=>[p.id,p])).values()]};
     applyServerSnapshot(snapshot);
     const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
@@ -2649,7 +2659,7 @@ async function api(path, options = {}) {
   if (route === "/api/version") return { version: APP_VERSION };
   if (!state) fail("Please sign in again.");
 
-  if (isServerBackedRoute(route, method)) {
+  if (serverMode && isServerBackedRoute(route, method)) {
     const result = await serverBackedApi(route, method, body);
     if (result !== null) return result;
   }
@@ -3124,7 +3134,7 @@ async function enterApp() {
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
-  serverMode = Boolean(localStorage.getItem(`discard-server-account:${currentUser.id}`));
+  serverMode = Boolean(localStorage.getItem(`discard-server-account:${currentUser.id}`)) && localStorage.getItem(`discard-p2p-only:${currentUser.id}`) !== "1";
   updateServerAccountLabel();
   refreshStorageLimit();
   startPeer();
@@ -3132,7 +3142,7 @@ async function enterApp() {
   await openChatView();
   if (serverMode) void startServerRealtime();
   try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
-  if (!serverMode && !state.me.official) {
+  if (!serverMode && !state.me.official && !localStorage.getItem(`discard-server-account:${currentUser.id}`)) {
     const migrationPanel = document.querySelector(".server-migration");
     if (migrationPanel) {
       settingsPanel.classList.remove("hidden");
@@ -3536,6 +3546,25 @@ window.setInterval(() => {
   }
 }, 3000);
 
+function renderFriendsFromLocal(local) { snapshot={...snapshot, friends:local.friends, requests:local.requests, user:local.user}; renderFriends(); }
+function showFriendLoading() {
+  const el = document.getElementById("friendLoadingScreen");
+  if (!el || !serverMode || Object.keys(state?.friends || {}).length) return;
+  el.hidden = false;
+  setTimeout(() => { if (!el.hidden) { document.getElementById("friendLoadingText").textContent = "Still connecting to your account…"; } }, 3000);
+}
+function hideFriendLoading() { const el=document.getElementById("friendLoadingScreen"); if(el) el.hidden=true; }
+document.getElementById("connectionModeToggle").addEventListener("click", async () => {
+  if (!currentUser) return;
+  const id=currentUser.id;
+  if (!localStorage.getItem(`discard-server-account:${id}`)) return;
+  if(serverMode) { stopServerRealtime(false); serverMode=false; localStorage.setItem(`discard-p2p-only:${id}`,"1"); serverPresence.clear(); hideFriendLoading(); }
+  else { localStorage.removeItem(`discard-p2p-only:${id}`); serverMode=true; showFriendLoading(); void startServerRealtime(); }
+  updateServerAccountLabel();
+  for(const peerId of conns.keys()) greet(peerId);
+  renderedKeys={}; await refreshSnapshot();
+});
+document.getElementById("friendLoadingContinue").addEventListener("click",hideFriendLoading);
 async function openChatView() {
   authView.classList.add("hidden");
   document.querySelector("#authVersion").classList.add("hidden");
@@ -3544,6 +3573,7 @@ async function openChatView() {
   renderProfile();
   displayNameInput.value = currentUser.displayName || currentUser.username;
   applyPreferences(currentUser.preferences);
+  showFriendLoading();
   await refreshSnapshot();
 }
 
@@ -3556,6 +3586,7 @@ async function refreshSnapshot() {
     if (serverMode && !snapshot.friends.length) { friendsLoadStatus = "loading"; renderFriends(); }
     snapshot = await api("/api/snapshot");
     friendsLoadStatus = "ready";
+    hideFriendLoading();
     receiveServerGameInvites(snapshot.gameInvites);
     if (serverMode && previousSnapshot.user) {
       const previousMessages = new Set(previousSnapshot.chats.flatMap(chat => chat.messages.map(message => message.id)));
@@ -3597,6 +3628,7 @@ async function refreshSnapshot() {
     if (error.message === "Please sign in again.") showAuth();
     else if (serverMode) reportServerError(error);
   } finally {
+    hideFriendLoading();
     refreshing = false;
     if (refreshQueued) { refreshQueued = false; void refreshSnapshot(); }
   }
