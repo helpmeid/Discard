@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.8";
+const APP_VERSION = "7.1.9";
 const UPDATE_LOG = [
+  { version: "7.1.9", notes: ["Restored the full Friends messaging page and top dashboard panels.", "Refresh playtime counters without opening Games.", "Preserve known local-only friendships during server synchronization."] },
   { version: "7.1.8", notes: ["Show connected peers separately from confirmed friends.", "Keep friend presence and game activity visible for server accounts."] },
   { version: "7.1.7", notes: ["Fixed playtime breakdown collapsing during automatic updates.", "Reduced unnecessary playtime panel redraws."] },
   { version: "7.1.6", notes: ["Restored the original dashboard arrangement.", "Friends navigation opens your chat list and friend management."] },
@@ -2367,6 +2368,9 @@ function applyServerSnapshot(remote) {
       ...(Array.isArray(item.deletedMessageIds) ? { deletedMessageIds: item.deletedMessageIds.filter(id => safeIdPattern.test(id)).slice(-2000) } : {})
     });
   });
+  for (const [id, profile] of Object.entries(previous.friends)) {
+    if (!next.friends[id] && conns.get(id)?.serverAccount === false) { next.friends[id] = profile; next.people[id] = profile; }
+  }
   for (const old of previous.chats) {
     if(old.isGroup) continue;
     const other=old.members.find(id=>id!==previous.me.id);
@@ -2381,6 +2385,7 @@ function applyServerSnapshot(remote) {
   }
   next.chats.forEach(chat => chat.messages.sort((a, b) => a.createdAt - b.createdAt));
   state = next;
+  for (const id of Object.keys(state.friends)) if (!state.chats.some(chat => !chat.isGroup && chat.members.includes(id))) ensureDirectChat(id);
   touchMeta();
   state.chats.forEach(touchChat);
   void flushSave();
@@ -5526,6 +5531,7 @@ const updateDeadZoneHubPlaytime = () => {
   const totalMinutes = Math.floor(seconds / 60);
   el.textContent = Math.floor(totalMinutes / 60) + "h " + (totalMinutes % 60) + "m played";
 };
+window.discardShowFriends = () => { activeChatId = null; renderedKeys.conversation = ""; renderConversation(); document.getElementById("chatView").setAttribute("data-mobile-chat","open"); };
 const setGamesHub = open => {
   if (open) { updateDeadZoneHubPlaytime(); window.updateFreeDrawHubPlaytime?.(); window.updateMemeTDPlaytime?.(); }
   gamesHub.classList.toggle("hidden", !open);
