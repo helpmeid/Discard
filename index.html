@@ -1647,7 +1647,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
             <div class="profile-buttons"><label class="profile-btn">Upload picture<input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="profile-btn" id="avatarRemove" type="button">Remove</button><button class="profile-btn primary" id="profileSave" type="button">Save name</button></div>
           </div>
         </div>
-        <label class="setting-row">Theme<select id="themePreference"><option value="meadow">Meadow</option><option value="dark">Dark</option><option value="midnight">Midnight</option><option value="rose">Rose</option><option value="ocean">Ocean</option><option value="contrast">High contrast</option><option value="custom">Custom background</option></select></label>
+        <div class="setting-row"><span>Connection mode <small id="connectionModeStatus" style="display:block;opacity:.7">Peer-to-peer only</small></span><button type="button" id="connectionModeToggle">Enable server sync</button></div><label class="setting-row">Theme<select id="themePreference"><option value="meadow">Meadow</option><option value="dark">Dark</option><option value="midnight">Midnight</option><option value="rose">Rose</option><option value="ocean">Ocean</option><option value="contrast">High contrast</option><option value="custom">Custom background</option></select></label>
         <div class="custom-theme-controls hidden" id="customThemeControls">
           <div class="theme-preview" id="themePreview" aria-hidden="true"><span class="tp-side"></span><span class="tp-main"><i class="tp-bubble"></i><i class="tp-bubble mine"></i></span></div>
           <div class="theme-section-title">Presets</div>
@@ -1789,7 +1789,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.6"></script>
+  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="app.js?v=7.1.7"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
