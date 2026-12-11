@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.25";
+const APP_VERSION = "7.1.26";
 const UPDATE_LOG = [
+  { version: "7.1.26", notes: ["Fix Backrooms Escape game tab registration and opening."] },
   { version: "7.1.25", notes: ["Backrooms Escape pregame lobby with player roster and host-controlled start."] },
   { version: "7.1.24", notes: ["Backrooms Escape with procedural mazes, cooperative exploration, flashlight batteries and shared lighting."] },
   { version: "7.1.23", notes: ["Fractured multiplayer lobbies, host-controlled rounds and smooth movement."] },
