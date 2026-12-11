@@ -74,7 +74,7 @@
   }
 
   function createRenderer(T,canvas) {
-    const gl = new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'low-power'});
+    const gl = new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
     gl.outputColorSpace = T.SRGBColorSpace;
     const scene = new T.Scene();
     scene.background = new T.Color(0x171824);
@@ -98,6 +98,7 @@
     const authored = new T.Object3D();
     const avatar = new T.Object3D();
     const bone = new T.Object3D();
+    const limbMatrix=new T.Matrix4();
     const dynamic = new T.InstancedMesh(geometry,material,1024);
     const shadowPixels=new Uint8Array(64*4);
     for(let i=0;i<64;i++) {
@@ -117,7 +118,7 @@
     dynamic.frustumCulled = false;
     scene.add(dynamic);
     let environment, map, loaded, indoor = false, glLost = false;
-    let lastWidth = 0, lastHeight = 0, resolution = 1;
+    let lastWidth = 0, lastHeight = 0, resolution = 1, adaptive = .85, frameAverage = 16.7, frames = 0;
     const transitions = new Map();
     let count;
     function instance(batch,i,x,y,z,w,h,d,shade,rx=0,ry=0,rz=0,parent=null) {
@@ -277,6 +278,7 @@
 
     const part = (parent,...args) => {
       const [x,y,z,w,h,d,shade,rx,ry,rz] = args;
+      if(count>=dynamic.instanceMatrix.count)return;
       instance(dynamic,count++,x,y,z,w,h,d,shade,rx,ry,rz,parent);
     };
     function figure(p,t,showFace) {
@@ -353,7 +355,7 @@
         bone.position.set(side*.16,.9,0);
         bone.rotation.set(walk*side+(p.y>0?.34:0),0,0);
         bone.updateMatrix();
-        const leg = new T.Matrix4().multiplyMatrices(avatar.matrix,bone.matrix);
+        const leg = limbMatrix.multiplyMatrices(avatar.matrix,bone.matrix);
         part(leg,0,-.33,0,.28,.62,.32,pants);
         part(leg,0,-.455,.169,.17,.16,.035,wallTone(pants));
         part(leg,0,-.77,.045,.29,.22,.44,charcoal);
@@ -362,7 +364,7 @@
         bone.position.set(side*.445,1.45,0);
         bone.rotation.set(held ? (p.swinging ? -1.9 : p.weapon==='gun' ? -1.39 : -.47) : -walk*side,0,held?.11:side*.07);
         bone.updateMatrix();
-        const arm = new T.Matrix4().multiplyMatrices(avatar.matrix,bone.matrix);
+        const arm = limbMatrix.multiplyMatrices(avatar.matrix,bone.matrix);
         part(arm,0,-.18,0,.24,.45,.32,look.shirt===4 ? ivory : look.shirt===2 ? wallTone(shirt) : shirt);
         part(arm,0,-.39,0,.246,.068,.32,wallTone(shirt));
         part(arm,0,-.51,0,.206,.18,.25,skin);
@@ -384,7 +386,7 @@
     function size() {
       const w=canvas.clientWidth, h=canvas.clientHeight;
       if(!w || !h) return false;
-      const scale = Math.min(1, resolution, Math.sqrt(900000/(w*h)));
+      const scale = Math.min(1, resolution, adaptive, Math.sqrt(600000/(w*h)));
       const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale));
       if(width!==lastWidth || height!==lastHeight) {
         lastWidth=width; lastHeight=height;
@@ -498,8 +500,9 @@
       }
       let shadowCount=0;
       for(const p of people) {
-        matrix.makeTranslation(p.x,.021,p.z);
-        shadows.setMatrixAt(shadowCount++,matrix);
+        if(p!==follow && Math.hypot(p.x-follow.x,p.z-follow.z)>32)continue;
+        if(shadowCount<shadows.instanceMatrix.count){matrix.makeTranslation(p.x,.021,p.z);
+        shadows.setMatrixAt(shadowCount++,matrix);}
         if((p!==follow || back>1.05)&&!(view.doors||[]).some(d=>d.closet&&!d.open&&Math.floor(p.x/TILE)===d.i&&Math.floor(p.z/TILE)===d.j&&!(Math.floor(follow.x/TILE)===d.i&&Math.floor(follow.z/TILE)===d.j))) figure(p,time,true);
         if(!p.alive){
           for(let i=0;i<6;i++){const a=i*2.399;const d=.12+i*.105;part(null,p.x+Math.cos(a)*d,.014+i*.001,p.z+Math.sin(a)*d,.23+i*.045,.012,.18+i*.035, i%2?0x64151c:0x400e16,0,a);}
@@ -523,6 +526,7 @@
       shadows.count=shadowCount;
       shadows.instanceMatrix.needsUpdate=true;
       for (const c of view.coins) {
+        if(Math.hypot(c.x-follow.x,c.z-follow.z)>28)continue;
         const y=.51+Math.sin(time*3+c.id)*.12, angle=time*2.7+c.id;
         box(c.x,y,c.z,.38,.49,.11,0xffc661,0,angle,.18);
         box(c.x,y,c.z,.17,.29,.122,0xffefaa,0,angle,.18);
@@ -569,6 +573,7 @@
       return lastWorld;
     }
     function draw(view,id,spectating,input,look,dt) {
+      if(dt>0&&dt<.2){frameAverage=frameAverage*.95+dt*1000*.05;if(++frames%60===0){if(frameAverage>23)adaptive=Math.max(.5,adaptive-.1);else if(frameAverage<17.5)adaptive=Math.min(1,adaptive+.05);}}
       if(glLost || !size()) return null;
       let frame = null;
       if (view?.map !== undefined && (view.phase==='play'||view.phase==='result')) {
