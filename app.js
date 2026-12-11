@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.16";
+const APP_VERSION = "7.1.17";
 const UPDATE_LOG = [
+  { version: "7.1.17", notes: ["Added clear green online and red offline avatar indicators on Home and in direct chats."] },
   { version: "7.1.16", notes: ["Removed duplicate connection details from the chat sidebar; full connection status remains on Home."] },
   { version: "7.1.15", notes: ["Redesigned Home with level, connection and clickable friend panels; added peer counts, retry, nicknames, pins and unread badges."] },
   { version: "7.1.14", notes: ["Add nine playtime, exploration and level achievements to account profiles and Home."] },
@@ -5958,6 +5959,7 @@ function loadVersion() {
   function select(page){view.dataset.discardPage=page;home.hidden=page!=="home";for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));if(page==="home"){view.dataset.mobileChat="closed";draw();}if(page==="games"){view.dataset.mobileChat="closed";setGamesHub(true);}else setGamesHub(false);}
   for(const [page,label] of [["home","⌂ Home"],["messages","✉ Messages"],["games","🎮 Games"]]){const b=document.createElement("button");b.type="button";b.dataset.page=page;b.textContent=label;b.setAttribute("aria-pressed",String(page==="messages"));b.onclick=()=>select(page);nav.append(b);}
   style.textContent += `#discardHomeDashboard .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}#discardHomeDashboard .home-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--white)}#discardHomeDashboard .home-panel h3{margin:0 0 12px}#discardHomeDashboard .home-friend{margin:6px 0;padding:9px;min-width:0}#discardHomeDashboard .home-friend:hover,#discardHomeDashboard .home-friend:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--white))}#discardHomeDashboard .home-friend .avatar{flex:none;width:34px;height:34px}#discardHomeDashboard .friend-copy{flex:1;min-width:0;overflow-wrap:anywhere}#discardHomeDashboard .friend-copy small{display:block;margin:3px 0 0;color:var(--muted)}#discardHomeDashboard .network-row{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid var(--line)}#discardHomeDashboard .network-row strong{margin-left:auto;text-align:right;font-size:12px}#discardHomeDashboard .home-action{width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;cursor:pointer}#discardHomeDashboard .home-panel p{overflow-wrap:anywhere}@media(max-width:1050px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:1/-1}}@media(max-width:700px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:auto}}`;
+  const presenceStyle=document.createElement("style");presenceStyle.textContent="#discardHomeDashboard .home-friend .avatar,#chatView .chat-item .avatar{position:relative;overflow:visible}#discardHomeDashboard .home-friend .avatar .status-dot,#chatView .chat-item .avatar .status-dot{position:absolute;display:block;right:-2px;bottom:-2px;width:10px;height:10px;margin:0;border:2px solid var(--white);box-sizing:content-box;background:#ef4444;z-index:2}#discardHomeDashboard .home-friend .avatar .status-dot.online,#chatView .chat-item .avatar .status-dot.online{background:#22c55e}";document.head.append(presenceStyle);
   let lastHomeSignature="";
   function draw(){
     if(!state||!currentUser)return;
