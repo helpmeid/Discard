@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.4";
+const APP_VERSION = "7.1.5";
 const UPDATE_LOG = [
+  { version: "7.1.5", notes: ["Restored friends navigation and added online and offline friends to the dashboard.", "Simplified playtime totals and moved friends and progression above featured games.", "Improved responsive sizing and scrolling to reduce screen overflow."] },
   { version: "7.1.4", notes: ["Refreshed the dashboard, game tiles, and sidebar.", "Fixed theme colors and added live connection status to the sidebar."] },
   { version: "7.1.3", notes: ["Full-width neon home dashboard, featured games and navigation."] },
   { version: "7.1.2", notes: ["Mobile and game dashboard improvements.", "Playtime achievements and performance settings.", "Peer diagnostics, automatic networking recovery and Block Mystery join retries."] },
