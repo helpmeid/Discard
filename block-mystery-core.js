@@ -287,9 +287,10 @@
         if (q === p || !q.alive || !clearLine(this.map,p,q)) return false;
         const ox = q.x-p.x, oz = q.z-p.z;
         const forward = ox*dx+oz*dz;
-        if (forward < 0 || forward > reach) return false;
-        if (knife && !thrown) return distance(p,q) <= reach && Math.abs(deltaAngle(p.yaw,Math.atan2(ox,oz))) <= .67 && Math.abs(p.y-q.y)<1.3;
-        return Math.abs(ox*dz-oz*dx) <= .56 && Math.abs(p.y-q.y+Math.tan(p.pitch)*forward) <= .92;
+        if (forward < -.15 || forward > reach+.35) return false;
+        if (knife && !thrown) return distance(p,q) <= reach+.35 && Math.abs(deltaAngle(p.yaw,Math.atan2(ox,oz))) <= .82 && Math.abs(p.y-q.y)<1.3;
+        const height=p.y+1.25-Math.tan(p.pitch)*forward;
+        return Math.abs(ox*dz-oz*dx)<=.48 && height>=q.y-.08 && height<=q.y+2.18;
       }).sort((a,b) => distance(p,a)-distance(p,b));
       const target = targets[0];
       if (knife && (target || this.players.some(q => q !== p && q.alive && distance(p,q)<12 && clearLine(this.map,p,q)))) this.witnessed = true;
