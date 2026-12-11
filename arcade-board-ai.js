@@ -105,7 +105,7 @@
     const history = [];
     const board = position.slice();
     return choose({
-      moves: () => movesFor(board, turn, forced),
+      moves: () => movesFor(board, turn, forced).sort((a,b) => (b.jumped >= 0 ? 10 : 0) - (a.jumped >= 0 ? 10 : 0)),
       push(move) {
         history.push({ before: board[move.from], taken: board[move.jumped], move, turn, forced });
         const next = playMove(board, turn, move);
@@ -129,11 +129,11 @@
           const row = i >> 3, col = i % 8;
           const advance = piece < 0 ? row : 7 - row;
           const center = col >= 2 && col <= 5 && row >= 2 && row <= 5;
-          const value = Math.abs(piece) === 2 ? 185 : 100 + advance * 6;
+          const value = Math.abs(piece) === 2 ? 195 : 100 + advance * 8 + (advance === 0 ? 8 : 0);
           return score - Math.sign(piece) * (value + (center ? 12 : 0));
         }, 0);
       }
-    }, 6);
+    }, 9, 450);
   }
 
   window.DiscardBoardAI = { choose, four, checkers };
