@@ -1807,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.7"></script>
+  <script src="app.js?v=7.1.8"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -2228,5 +2228,8 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 #discardFriendsChats>button{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 @media(max-width:760px),(max-height:500px) and (pointer:coarse){#discardHomeNav{display:grid}#discardFriendsChats{display:flex}}
 </style>
+<script>
+(()=>{const dest=document.getElementById("dashFriends");if(!dest)return;const section=document.createElement("div");section.id="dashConnectedPeers";dest.after(section);window.addEventListener("discard-connected-peers",event=>{const peers=event.detail||[];section.replaceChildren();if(!peers.length)return;const heading=document.createElement("h3");heading.textContent="Connected peers";section.append(heading);for(const peer of peers){const row=document.createElement("p");row.textContent="● "+peer.name+" — Connected";section.append(row)}const note=document.createElement("small");note.textContent="Connected peers may not be confirmed friends.";section.append(note)});})();
+</script>
 </body>
 </html>
