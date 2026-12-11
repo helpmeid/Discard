@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.9";
+const APP_VERSION = "7.1.10";
 const UPDATE_LOG = [
+  { version: "7.1.10", notes: ["Restore heartbeat replies across account modes and measure peer latency."] },
   { version: "7.1.9", notes: ["Retry pending peer messages on active connections and refresh delivery status immediately after acknowledgment."] },
   { version: "7.1.8", notes: ["Show loading immediately on profile selection and render cached chats before server synchronization."] },
   { version: "7.1.7", notes: ["Animated account loading screen, parallel friendship loading and reversible P2P-only connection mode."] },
@@ -1798,6 +1799,11 @@ function handleData(from, data) {
     return;
   }
   if (data.t === "hello" && entry) entry.serverAccount = data.serverAccount === true;
+  if (data.t === "ping") { sendTo(from, { t: "pong", sentAt: data.sentAt }); return; }
+  if (data.t === "pong") {
+    if (entry && Number.isFinite(data.sentAt) && data.sentAt === entry.pingSentAt) entry.pingMs = Math.max(0, Date.now() - data.sentAt);
+    return;
+  }
   if (serverMode && !["hello","msg","ack","read","activity"].includes(data.t)) return;
   if(serverMode && entry?.serverAccount===true && ["msg","ack"].includes(data.t))return;
   const profile = data.profile ? sanitizeProfile(data.profile, from) : null;
@@ -2185,7 +2191,8 @@ async function setMuted(id, muted) {
 window.setInterval(() => {
   if (!state) return;
   conns.forEach((entry, id) => {
-    sendTo(id, { t: "ping" });
+    entry.pingSentAt = Date.now();
+    sendTo(id, { t: "ping", sentAt: entry.pingSentAt });
     if (entry.conn.open && ownsAccountSession()) flushOutbox(id);
   });
   connectAll();
