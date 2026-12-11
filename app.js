@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.18";
+const APP_VERSION = "7.1.19";
 const UPDATE_LOG = [
+  { version: "7.1.19", notes: ["Stronger chess and checkers AI, optional checkers captures, redesigned board and animated pieces."] },
   { version: "7.1.18", notes: ["Open Home by default on startup."] },
   { version: "7.1.17", notes: ["Added clear green online and red offline avatar indicators on Home and in direct chats."] },
   { version: "7.1.16", notes: ["Removed duplicate connection details from the chat sidebar; full connection status remains on Home."] },
