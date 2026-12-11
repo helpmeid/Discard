@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.10";
+const APP_VERSION = "7.1.11";
 const UPDATE_LOG = [
+  { version: "7.1.11", notes: ["Calculate dashboard progression directly from saved game timers instead of lazily populated game labels."] },
   { version: "7.1.10", notes: ["Keep existing local group chats and local-only friends during server synchronization.", "Display all active P2P connections on the Friends page."] },
   { version: "7.1.9", notes: ["Restored the full Friends messaging page and top dashboard panels.", "Refresh playtime counters without opening Games.", "Preserve known local-only friendships during server synchronization."] },
   { version: "7.1.8", notes: ["Show connected peers separately from confirmed friends.", "Keep friend presence and game activity visible for server accounts."] },
