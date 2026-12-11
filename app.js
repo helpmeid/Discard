@@ -284,22 +284,8 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.16";
+const APP_VERSION = "7.1.2";
 const UPDATE_LOG = [
-  { version: "7.1.16", notes: ["Restore the pre-redesign 7.1.2 interface and original chat layout."] },
-  { version: "7.1.15", notes: ["Recover friendship confirmations for existing direct chats after migration, without automatically adding unknown peers."] },
-  { version: "7.1.14", notes: ["Show the original friends list directly in the messaging workspace, alongside group chats and live connections."] },
-  { version: "7.1.13", notes: ["Prevent the chat list from collapsing and refresh the existing friend and group list when opening Friends."] },
-  { version: "7.1.12", notes: ["Restore the original persistent chat sidebar and conversation workspace when opening Friends."] },
-  { version: "7.1.11", notes: ["Calculate dashboard progression directly from saved game timers instead of lazily populated game labels."] },
-  { version: "7.1.10", notes: ["Keep existing local group chats and local-only friends during server synchronization.", "Display all active P2P connections on the Friends page."] },
-  { version: "7.1.9", notes: ["Restored the full Friends messaging page and top dashboard panels.", "Refresh playtime counters without opening Games.", "Preserve known local-only friendships during server synchronization."] },
-  { version: "7.1.8", notes: ["Show connected peers separately from confirmed friends.", "Keep friend presence and game activity visible for server accounts."] },
-  { version: "7.1.7", notes: ["Fixed playtime breakdown collapsing during automatic updates.", "Reduced unnecessary playtime panel redraws."] },
-  { version: "7.1.6", notes: ["Restored the original dashboard arrangement.", "Friends navigation opens your chat list and friend management."] },
-  { version: "7.1.5", notes: ["Restored friends navigation and added online and offline friends to the dashboard.", "Simplified playtime totals and moved friends and progression above featured games.", "Improved responsive sizing and scrolling to reduce screen overflow."] },
-  { version: "7.1.4", notes: ["Refreshed the dashboard, game tiles, and sidebar.", "Fixed theme colors and added live connection status to the sidebar."] },
-  { version: "7.1.3", notes: ["Full-width neon home dashboard, featured games and navigation."] },
   { version: "7.1.2", notes: ["Mobile and game dashboard improvements.", "Playtime achievements and performance settings.", "Peer diagnostics, automatic networking recovery and Block Mystery join retries."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
   { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
@@ -1311,25 +1297,10 @@ function setNet(text, good) {
   const connected = navigator.onLine !== false && Boolean(peer?.open && !peer.disconnected);
   const label = document.querySelector("#netText");
   const dot = document.querySelector("#netDot");
-  const status = navigator.onLine === false
+  if (label) label.textContent = navigator.onLine === false
     ? "Disconnected — device offline"
     : connected ? "P2P connected" + (!networkProbeOk ? " · web probe unavailable" : "") : networkStatusText;
-  if (label && label.textContent !== status) label.textContent = status;
   if (dot) dot.classList.toggle("online", connected);
-  renderConnectionStatus();
-}
-
-function renderConnectionStatus() {
-  const values = {
-    networkDevice: navigator.onLine ? "online" : "offline",
-    networkWeb: networkProbeOk && navigator.onLine ? "reachable" : "unverified",
-    networkSignaling: !navigator.onLine ? "offline" : peer?.open && !peer.disconnected ? "connected" : "reconnecting",
-    networkAccount: currentUser ? (serverMode ? "server" : "local") : "signed out"
-  };
-  for (const [id, value] of Object.entries(values)) {
-    const field = document.getElementById(id);
-    if (field && field.textContent !== value) field.textContent = value;
-  }
 }
 async function checkNetworkConnection() {
   if (networkProbeRunning) return;
@@ -1898,7 +1869,7 @@ function handleData(from, data) {
       break;
     }
     case "friend-accept":
-      if (profile && (state.requests.some(request => request.id === from && request.direction === "outgoing") || (serverMode && state.chats.some(chat => !chat.isGroup && chat.members.includes(from)) && !state.pendingFriendRemovals?.some(removal => removal.id === from)))) { addFriend(from, profile); notify(); }
+      if (profile && state.requests.some(request => request.id === from && request.direction === "outgoing")) addFriend(from, profile);
       break;
     case "friend-decline":
       state.requests = state.requests.filter(request => !(request.id === from && request.direction === "outgoing"));
@@ -2375,11 +2346,8 @@ function applyServerSnapshot(remote) {
       ...(Array.isArray(item.deletedMessageIds) ? { deletedMessageIds: item.deletedMessageIds.filter(id => safeIdPattern.test(id)).slice(-2000) } : {})
     });
   });
-  for (const [id, profile] of Object.entries(previous.friends)) {
-    if (!next.friends[id] && !previous.pendingFriendRemovals?.some(removal => removal.id === id) && (conns.get(id)?.serverAccount === false || previous.chats.some(chat => !chat.serverId && !chat.isGroup && chat.members.includes(id)))) { next.friends[id] = profile; next.people[id] = profile; }
-  }
   for (const old of previous.chats) {
-    if(old.isGroup) { if(!old.serverId && !next.chats.some(chat=>chat.id===old.id)) next.chats.push(old); continue; }
+    if(old.isGroup) continue;
     const other=old.members.find(id=>id!==previous.me.id);
     if(!other)continue;
     const target=next.chats.find(c=>c.id===old.id);
@@ -2392,7 +2360,6 @@ function applyServerSnapshot(remote) {
   }
   next.chats.forEach(chat => chat.messages.sort((a, b) => a.createdAt - b.createdAt));
   state = next;
-  for (const id of Object.keys(state.friends)) if (!state.chats.some(chat => !chat.isGroup && chat.members.includes(id))) ensureDirectChat(id);
   touchMeta();
   state.chats.forEach(touchChat);
   void flushSave();
@@ -2422,7 +2389,7 @@ async function serverBackedApi(route, method, body) {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
     const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
-    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: Object.values(state.friends).map(person => ({ ...named(person), game: friendGame(person.id) })), chats: state.chats.map(chatToView).map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
+    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: Object.values(state.friends).map(named), chats: state.chats.map(chatToView).map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
   }
 
   let action, payload = {};
@@ -4478,6 +4445,7 @@ function formatTime(timestamp) {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(timestamp));
 }
 
+const themeAccents = { meadow: "#245c48", dark: "#4f9d7f", midnight: "#83c9a3", rose: "#9c506f", ocean: "#277985", contrast: "#111111" };
 function cursorSvg(style, color, size, finish = "clean") {
   const rgb = color.match(/[0-9a-f]{2}/gi)?.slice(0,3).map(x => parseInt(x,16)) || [135,185,240];
   const tone = (f) => "#" + rgb.map(x => Math.min(255, Math.max(0, Math.round(x*f))).toString(16).padStart(2,"0")).join("");
@@ -4571,30 +4539,25 @@ function applyPreferences(input) {
   rootElement.style.setProperty("--panel-alpha-n", String(preferences.panelOpacity));
   rootElement.style.setProperty("--panel-blur", `${preferences.panelBlur}px`);
   rootElement.dataset.bgAnim = animated ? "on" : "off";
+  // Clear the override first so the theme's own --line is read, then blend it toward the text color.
+  rootElement.style.removeProperty("--line");
+  const themeLine = getComputedStyle(rootElement).getPropertyValue("--line").trim();
+  if (preferences.borderStrength > 0 && themeLine) {
+    rootElement.style.setProperty("--line", `color-mix(in srgb, ${themeLine}, var(--ink) ${preferences.borderStrength}%)`);
+  }
+  document.querySelector("#borderStrengthOut").textContent = `${preferences.borderStrength}%`;
   const usedColors = [preferences.backgroundColor];
   if (preferences.backgroundStyle !== "solid") usedColors.push(preferences.backgroundEndColor);
   if (preferences.backgroundStyle === "mesh" || (preferences.backgroundMidEnabled && preferences.backgroundStyle !== "solid")) usedColors.push(preferences.backgroundMidColor);
   const tone = usedColors.reduce((sum, color) => sum + backgroundLuminance(color), 0) / usedColors.length;
   rootElement.dataset.customTone = preferences.backgroundTone === "auto" ? (tone < 0.32 ? "dark" : "light") : (preferences.backgroundTone === "dark" ? "dark" : "light");
-  // Read the border and accent after applying the new theme and custom tone.
-  rootElement.style.removeProperty("--line");
-  rootElement.style.removeProperty("--accent");
-  const themeStyle = getComputedStyle(rootElement);
-  const themeLine = themeStyle.getPropertyValue("--line").trim();
-  const accent = customBackground || preferences.accent !== defaultPreferences.accent
-    ? preferences.accent
-    : themeStyle.getPropertyValue("--accent").trim() || defaultPreferences.accent;
-  if (preferences.borderStrength > 0 && themeLine) {
-    rootElement.style.setProperty("--line", `color-mix(in srgb, ${themeLine}, var(--ink) ${preferences.borderStrength}%)`);
-  }
-  document.querySelector("#borderStrengthOut").textContent = `${preferences.borderStrength}%`;
   rootElement.dataset.cursor = preferences.cursorEnabled ? "on" : "off";
   rootElement.dataset.compact = preferences.compact ? "on" : "off";
   rootElement.dataset.fontSize = preferences.fontSize;
   rootElement.dataset.bubbles = preferences.bubbleShape;
-  rootElement.style.setProperty("--accent", accent);
-  rootElement.style.setProperty("--accent-ink", backgroundLuminance(accent) > 0.179 ? "#000000" : "#ffffff");
-  const cursorColor = preferences.cursorColorMode === "custom" ? preferences.cursorColor : accent;
+  rootElement.style.setProperty("--accent", preferences.accent);
+  rootElement.style.setProperty("--accent-ink", backgroundLuminance(preferences.accent) > 0.35 ? "#111513" : "#ffffff");
+  const cursorColor = preferences.cursorColorMode === "custom" ? preferences.cursorColor : preferences.accent;
   const cursorValue = cursorCssUrl(preferences.cursorStyle,cursorColor,preferences.cursorSize,preferences.cursorFinish);
   rootElement.style.setProperty("--custom-cursor",cursorValue);
   rootElement.style.setProperty("--custom-cursor-link",preferences.cursorStyle === "system" ? "pointer" : cursorCssUrl(["classic","arrow","pixel"].includes(preferences.cursorStyle) ? "hand" : preferences.cursorStyle,cursorColor,preferences.cursorSize,preferences.cursorFinish));
@@ -4613,7 +4576,6 @@ function applyPreferences(input) {
   document.querySelector("#particleCountOut").textContent = String(preferences.particleCount);
   document.querySelector("#particleSizeOut").textContent = `${preferences.particleSize}px`;
   for (const [key, control] of Object.entries(settingControls)) control.value = typeof preferences[key] === "boolean" ? "on" : preferences[key];
-  settingControls.accent.value = accent;
   settingControls.cursorEnabled.checked = preferences.cursorEnabled;
   settingControls.particlesEnabled.checked = preferences.particlesEnabled;
   settingControls.particleTrail.checked = preferences.particleTrail;
@@ -4783,7 +4745,7 @@ document.querySelector("#themeSwap").addEventListener("click", () => {
   pushThemeChange({ backgroundColor: now.backgroundEndColor, backgroundEndColor: now.backgroundColor }, "Colors swapped.");
 });
 document.querySelector("#themeReset").addEventListener("click", () => {
-  pushThemeChange({ ...Object.fromEntries(Object.entries(defaultPreferences).filter(([key]) => key.startsWith("background") || key.startsWith("panel"))), accent: defaultPreferences.accent }, "Custom theme reset.");
+  pushThemeChange({ ...Object.fromEntries(Object.entries(defaultPreferences).filter(([key]) => key.startsWith("background") || key.startsWith("panel"))), accent: themeAccents.meadow }, "Custom theme reset.");
 });
 document.querySelector("#themeCopy").addEventListener("click", async () => {
   const now = currentPreferences();
@@ -4845,7 +4807,7 @@ settingControls.notifications.addEventListener("change", () => {
 });
 Object.values(settingControls).forEach(control => control.addEventListener("change", event => {
   if (event.currentTarget === settingControls.theme) {
-    settingControls.accent.value = defaultPreferences.accent;
+    settingControls.accent.value = themeAccents[settingControls.theme.value] || themeAccents.meadow;
   }
   savePreferences();
 }));
@@ -5538,7 +5500,6 @@ const updateDeadZoneHubPlaytime = () => {
   const totalMinutes = Math.floor(seconds / 60);
   el.textContent = Math.floor(totalMinutes / 60) + "h " + (totalMinutes % 60) + "m played";
 };
-window.discardShowFriends = () => { renderChatList(); renderFriends(); void refreshSnapshot(); activeChatId = null; renderedKeys.conversation = ""; renderConversation(); document.getElementById("chatView").removeAttribute("data-mobile-chat"); };
 const setGamesHub = open => {
   if (open) { updateDeadZoneHubPlaytime(); window.updateFreeDrawHubPlaytime?.(); window.updateMemeTDPlaytime?.(); }
   gamesHub.classList.toggle("hidden", !open);
@@ -5836,27 +5797,5 @@ function loadVersion() {
 }
 
 
-const networkPeerLinks = document.getElementById("networkPeerLinks");
-if (networkPeerLinks) {
-  document.getElementById("networkRetry").addEventListener("click", () => {
-    resetPeerNetwork(true);
-    checkNetworkConnection();
-  });
-  setInterval(() => {
-    renderConnectionStatus();
-    if (!currentUser) return;
-    const rows = [];
-    for (const [id, entry] of conns) {
-      if (!entry.conn.open) continue;
-      entry.probeStamp = Date.now();
-      sendTo(id, { t: "net-ping", stamp: entry.probeStamp });
-      const name = state?.friends?.[id]?.displayName || id;
-      const status = Date.now() - entry.lastSeen > onlineWindow ? "stale"
-        : Number.isFinite(entry.rtt) ? entry.rtt + " ms" : "connected";
-      rows.push(name + ": " + status);
-    }
-    networkPeerLinks.textContent = ["Peer links: " + rows.length, ...rows].join("\n");
-    const peers = [...conns].filter(([id, entry]) => entry.conn.open && Date.now()-entry.lastSeen < onlineWindow ).map(([id]) => ({name:state?.friends?.[id]?.displayName || state?.people?.[id]?.displayName || id, friend:!!state?.friends?.[id]}));
-    window.dispatchEvent(new CustomEvent("discard-connected-peers",{detail:peers}));
-  }, 5000);
-}
+(()=>{const label=document.getElementById("netText");if(!label)return;const panel=document.createElement("details");panel.style.cssText="font-size:12px;padding:6px;overflow-wrap:anywhere";const title=document.createElement("summary");title.textContent="Connection diagnostics";const info=document.createElement("div");info.style.whiteSpace="pre-line";const retry=document.createElement("button");retry.type="button";retry.textContent="Reset P2P (no refresh)";retry.className="profile-btn";retry.onclick=()=>{resetPeerNetwork(true);checkNetworkConnection();};panel.append(title,info,retry);label.closest(".storage-note")?.after(panel);
+function tick(){if(!currentUser)return;const rows=[];for(const [id,e] of conns){if(!e.conn.open)continue;e.probeStamp=Date.now();sendTo(id,{t:"net-ping",stamp:e.probeStamp});rows.push((state?.friends?.[id]?.displayName||id)+": "+(Date.now()-e.lastSeen>onlineWindow?"stale":Number.isFinite(e.rtt)?e.rtt+" ms":"connected"));}info.textContent=["Device network: "+(navigator.onLine?"online":"offline"),"Web probe: "+(networkProbeOk?"reachable":"unverified"),"Peer signaling: "+(peer?.open&&!peer.disconnected?"connected":"reconnecting"),"Account: "+(serverMode?"server mode (health unverified)":"local"),"Peer links: "+rows.length,...rows].join("\n");}setInterval(tick,5000);})();
