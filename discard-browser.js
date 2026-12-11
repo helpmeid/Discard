@@ -479,10 +479,20 @@
     const i=tabs.indexOf(id);if(i<0)return;
     tabs.splice(i,1);
     saveWorkspace();
-    // Releasing an existing in-app game uses its own Leave/Back action where available.
-    // The root is kept mounted until the game handles its own cleanup, so save/session
-    // behavior is not silently reset by destroying its DOM.
-    {root(id)?.classList.add("db-away");if(id==="blockmystery")window.closeBlockMystery?.(false);if(id==="shifting")window.closeShifting?.();if(id==="racing")window.closeApexRacing?.();if(id==="rumble")window.closeRumble?.();if(id==="experimental")window.closeExperimental?.();if(id.startsWith("arcade-"))window.closeDiscardArcadeTab?.(id);}
+    const gameRoot=root(id);
+    const closers={blockmystery:window.closeBlockMystery,shifting:window.closeShifting,racing:window.closeApexRacing,rumble:window.closeRumble,experimental:window.closeExperimental};
+    try {
+      if(id.startsWith("arcade-"))window.closeDiscardArcadeTab?.(id);
+      else if(typeof closers[id]==="function")closers[id](false);
+      else if(gameRoot){
+        const exit=gameRoot.querySelector("#mtdExit,#tetExit,#bbExit,#bbBackGames")||Array.from(gameRoot.querySelectorAll("button")).find(b=>/return to discard|back to games|close game|exit game/i.test(b.textContent||""));
+        exit?.click();
+      }
+    } finally {
+      gameRoot?.classList.add("db-away","hidden");
+      gameRoot?.querySelectorAll("iframe").forEach(frame=>{frame.removeAttribute("srcdoc");frame.src="about:blank";});
+      gameRoot?.querySelectorAll("audio,video").forEach(media=>media.pause());
+    }
     saveWorkspace();
     document.getElementById("gamesHub")?.classList.add("hidden");
     if(active===id){
