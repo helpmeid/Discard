@@ -170,6 +170,7 @@
     });
   }
 
+  let knifeChargeAt=0;
   function fire(event, throwing=false) {
     const self=state?.players.find(p=>p.id===me);
     if(state?.phase!=='play' || !self?.alive || !self.weapon) return;
@@ -206,7 +207,7 @@
     focusDefault=false;
   }
   function resetInput() {
-    keys.clear(); orbitTouches.clear(); aimPoint=null;
+    knifeChargeAt=0; keys.clear(); orbitTouches.clear(); aimPoint=null;
     drag=null; touchMove=null; moveX=0; moveZ=0;
     jump=false; attack=false; throwKnife=false; ability=""; interact=false; equip=false;
     if(nodes) { nodes.thumb.style.transform=''; nodes.stick.style.left=''; nodes.stick.style.top=''; }
@@ -234,7 +235,7 @@
     keys.add(e.code);
     if(e.repeat) return;
     if(e.code==='KeyF') fire();
-    if(e.code==='KeyE') fire(undefined,true);
+    if(e.code==='KeyE' && state?.players.find(p=>p.id===me)?.weapon==='knife') knifeChargeAt=performance.now();
     if(e.code==='KeyG') interact=true;
     if(e.code==='KeyR') ability='rush';
     if(e.code==='KeyT') ability='sense';
@@ -244,7 +245,7 @@
     if(e.code==='KeyO') changeZoom(1);
     if(e.code==='Space') jump=true;
   });
-  window.addEventListener('keyup',e=>keys.delete(e.code));
+  window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyE'&&knifeChargeAt){knifeChargeAt=0;if(visible())fire(undefined,true);}});
   window.addEventListener('blur',resetInput);
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) resetInput(); });
   window.addEventListener('resize',()=>{
@@ -671,7 +672,7 @@
       nodes.result.replaceChildren(element('h2',{},state.result),p(murderer ? 'Murderer · '+murderer.name : ''));
     }
     const touch=touchControls();
-    const desktop='WASD move · Mouse look · G open/close door · Space jump'+(state.armed?' · 1 equip · Click attack · E throw knife':'');
+    const desktop='WASD move · Mouse look · G open/close door · Space jump'+(state.armed?' · 1 equip · Click attack · Hold E to charge · release to throw':'');
     const mobile='Joystick move · Swipe to look'+(state.armed?' · Tap slot to equip':'');
     const instruction=alive ? (state.armed && state.role==='Innocent'?'You recovered the gun. Stop the Murderer.':roleText[state.role]) : '';
     nodes.hint.textContent=alive ? instruction+' '+(touch?mobile:desktop) : playing ? 'Spectating · You’ll join the next round.' : 'Next round in '+state.seconds+'s';
@@ -716,7 +717,7 @@
     const watching=watchId && state?.players.find(p=>p.id===watchId);
     if(watching && focusDefault) yaw=watching.yaw;
     try {
-    const image=renderer.draw(state,me,watchId,{yaw,pitch,zoom,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
+    const image=renderer.draw(state,me,watchId,{yaw,pitch,zoom,knifeCharge:knifeChargeAt?Math.min(1,(performance.now()-knifeChargeAt)/900):0,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
     drawNames(image);
     } catch(error) { recover(error); }
   }
