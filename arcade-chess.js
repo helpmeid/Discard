@@ -1372,13 +1372,16 @@ const Chess = function (fen) {
             const column = i & 7;
             const advance = piece.color === BLACK ? row : 7 - row;
             const center = 7 - Math.abs(row - 3.5) - Math.abs(column - 3.5);
-            const bonus = piece.type === PAWN ? advance * 9 + center * 3
-              : piece.type === KNIGHT || piece.type === BISHOP ? center * 12 : 0;
+            const endgame = board.filter(p => p && (p.type === QUEEN || p.type === ROOK)).length <= 2;
+            const bonus = piece.type === PAWN ? advance * 9 + center * 4
+              : piece.type === KNIGHT || piece.type === BISHOP ? center * 12 + (advance > 0 ? 12 : 0)
+              : piece.type === KING ? (endgame ? center * 12 : -center * 9 + (advance === 0 && (column === 6 || column === 2) ? 35 : 0))
+              : piece.type === ROOK ? advance * 3 : 0;
             score += (piece.color === BLACK ? 1 : -1) * (values[piece.type] + bonus);
           }
           return score;
         }
-      }, 4, 150);
+      }, 7, 650);
       return selected ? { from: algebraic(selected.from), to: algebraic(selected.to),
         promotion: selected.promotion } : null;
     },
