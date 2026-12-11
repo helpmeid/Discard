@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.11";
+const APP_VERSION = "7.1.12";
 const UPDATE_LOG = [
+  { version: "7.1.12", notes: ["Dock Games beside the friend sidebar and reconnect stale peer sessions automatically."] },
   { version: "7.1.11", notes: ["Add Home, Messages and Games navigation, friend connection dashboard and peer ping display."] },
   { version: "7.1.10", notes: ["Restore heartbeat replies across account modes and measure peer latency."] },
   { version: "7.1.9", notes: ["Retry pending peer messages on active connections and refresh delivery status immediately after acknowledgment."] },
@@ -2192,11 +2193,13 @@ async function setMuted(id, muted) {
 window.setInterval(() => {
   if (!state) return;
   conns.forEach((entry, id) => {
+    if (entry.conn.open && Date.now() - entry.lastSeen >= onlineWindow) { entry.conn.close(); notify(); return; }
     entry.pingSentAt = Date.now();
     sendTo(id, { t: "ping", sentAt: entry.pingSentAt });
     if (entry.conn.open && ownsAccountSession()) flushOutbox(id);
   });
   connectAll();
+  notify();
 
   enforceStorageLimit();
 }, 10000);
@@ -5600,6 +5603,8 @@ const updateDeadZoneHubPlaytime = () => {
   el.textContent = Math.floor(totalMinutes / 60) + "h " + (totalMinutes % 60) + "m played";
 };
 const setGamesHub = open => {
+  const view=document.querySelector("#chatView");
+  if(view && gamesHub.parentElement===view){view.dataset.discardPage=open?"games":(view.dataset.discardPage==="games"?"messages":view.dataset.discardPage||"messages");}
   if (open) { updateDeadZoneHubPlaytime(); window.updateFreeDrawHubPlaytime?.(); window.updateMemeTDPlaytime?.(); }
   gamesHub.classList.toggle("hidden", !open);
   hubStatus.textContent = "";
@@ -5902,10 +5907,11 @@ function loadVersion() {
   const nav=document.createElement("nav");nav.id="discardMainNav";nav.setAttribute("aria-label","Main navigation");
   const home=document.createElement("section");home.id="discardHomeDashboard";home.hidden=true;home.setAttribute("aria-label","Home dashboard");
   const style=document.createElement("style");style.textContent="#discardMainNav{display:flex;gap:5px;margin:8px 0}#discardMainNav button{flex:1;min-width:0;padding:9px 3px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;font-size:12px;cursor:pointer}#discardMainNav button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,#fff)}#discardHomeDashboard{min-width:0;overflow:auto;padding:24px;color:inherit}#discardHomeDashboard[hidden]{display:none!important}#chatView[data-discard-page=home]>.conversation{display:none!important}#discardHomeDashboard .home-friend{display:flex;align-items:center;gap:10px;width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--white);color:inherit;text-align:left;cursor:pointer}#discardHomeDashboard .home-friend small{margin-left:auto}#discardConnectionDetails{font-size:11px;line-height:1.6;margin-top:6px}#discardConnectionDetails span{display:block}@media(max-width:700px){#discardMainNav{width:100%}#chatView[data-discard-page=home]{display:flex;flex-direction:column}#chatView[data-discard-page=home]>.sidebar{max-height:45%;flex:0 1 auto}#discardHomeDashboard{flex:1;min-height:0;padding:14px}}";document.head.append(style);
-  sidebar.querySelector(".sidebar-actions").before(nav);conversation.after(home);
+  sidebar.querySelector(".sidebar-actions").before(nav);conversation.after(home);viewGamesDock();
+  function viewGamesDock(){document.querySelector("#chatView").append(gamesHub);style.textContent+=" #chatView[data-discard-page=games]>.conversation{display:none!important}#chatView>#gamesHub:not(.hidden){position:relative;inset:auto;z-index:1;min-width:0;min-height:0;overflow:auto;background:none;display:block;padding:0}#chatView>#gamesHub .games-hub{width:100%;max-width:100%;max-height:none;border-radius:0;box-shadow:none} @media(max-width:700px){#chatView[data-discard-page=games]{display:flex;flex-direction:column}#chatView[data-discard-page=games]>.sidebar{max-height:45%;flex:0 1 auto}#chatView>#gamesHub{flex:1}}";}
   const details=document.createElement("div");details.id="discardConnectionDetails";sidebar.querySelector(".sidebar-bottom").prepend(details);
   const view=document.querySelector("#chatView");
-  function select(page){view.dataset.discardPage=page;home.hidden=page!=="home";for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));if(page==="home"){view.dataset.mobileChat="closed";draw();}if(page==="games")setGamesHub(true);else setGamesHub(false);}
+  function select(page){view.dataset.discardPage=page;home.hidden=page!=="home";for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));if(page==="home"){view.dataset.mobileChat="closed";draw();}if(page==="games"){view.dataset.mobileChat="closed";setGamesHub(true);}else setGamesHub(false);}
   for(const [page,label] of [["home","⌂ Home"],["messages","✉ Messages"],["games","🎮 Games"]]){const b=document.createElement("button");b.type="button";b.dataset.page=page;b.textContent=label;b.setAttribute("aria-pressed",String(page==="messages"));b.onclick=()=>select(page);nav.append(b);}
   function draw(){
     if(!state||!currentUser)return;
@@ -5913,6 +5919,7 @@ function loadVersion() {
     details.replaceChildren();for(const [ok,label] of [[internet,"Device network"],[p2p,"Peer signaling"],[serverMode,"Server mode enabled"]]){const line=document.createElement("span");line.textContent=(ok?"● ":"○ ")+label;line.style.color=ok?"#22a866":"var(--muted, #888)";details.append(line);}
     if(home.hidden)return;
     home.replaceChildren();const title=document.createElement("h2");title.textContent="Home";home.append(title);const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);home.append(intro);
+    const progress=document.createElement("p");const level=state.me.level??currentUser.level;const xp=state.me.xp??currentUser.xp;progress.textContent=level!=null?"Level "+level+(xp!=null?" · "+xp+" XP":""):"Account progress unavailable";home.append(progress);
     const heading=document.createElement("h3");heading.textContent="Friends · "+Object.keys(state.friends).filter(isOnline).length+" online";home.append(heading);
     for(const [id,person] of Object.entries(state.friends)){const entry=conns.get(id),live=Boolean(entry?.conn.open&&Date.now()-entry.lastSeen<onlineWindow),server=serverMode&&serverPresence.get(id)===true;const b=document.createElement("button");b.type="button";b.className="home-friend";const dot=document.createElement("span");dot.textContent="●";dot.style.color=live||server?"#22c55e":"#888";const name=document.createElement("strong");name.textContent=person.displayName||person.username;const info=document.createElement("small");info.textContent=live?("P2P"+(Number.isFinite(entry.pingMs)?" · "+entry.pingMs+" ms":" · checking ping")):server?"Server online · P2P unavailable":"Offline / unreachable";b.append(dot,name,info);b.onclick=()=>{select("messages");activeChatId=ensureDirectChat(id).id;renderChatList();renderConversation();refreshSnapshot();};home.append(b);}
   }
