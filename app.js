@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.2";
+const APP_VERSION = "7.1.3";
 const UPDATE_LOG = [
+  { version: "7.1.3", notes: ["Full-width neon home dashboard, featured games and navigation."] },
   { version: "7.1.2", notes: ["Mobile and game dashboard improvements.", "Playtime achievements and performance settings.", "Peer diagnostics, automatic networking recovery and Block Mystery join retries."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
   { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
