@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.3";
+const APP_VERSION = "7.1.4";
 const UPDATE_LOG = [
+  { version: "7.1.4", notes: ["Reduce repeated server snapshot requests and preserve the last successful snapshot during timeouts."] },
   { version: "7.1.3", notes: ["Republish migrated-account friendship synchronization fix."] },
   { version: "7.1.2", notes: ["Preserve local friends and group chats during migrated-account synchronization."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
@@ -1221,7 +1222,7 @@ function chatToView(chat) {
   const other = otherId ? viewPerson(otherId) : null;
   return {
     id: chat.id,
-    name: chat.isGroup ? chat.name : other.displayName,
+    name: chat.isGroup ? chat.name : (other?.displayName || "Unknown contact"),
     avatar: chat.isGroup ? (chat.avatar || null) : (other?.avatar || null),
     username: other?.username || null,
     isGroup: chat.isGroup,
