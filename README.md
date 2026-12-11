@@ -2,7 +2,7 @@
 
 A Discord-style chat app with local accounts by default and optional Supabase-backed accounts. Migrated accounts use the server for social data and chat; voice/video/screen sharing and live gameplay remain peer-to-peer.
 
-**Version 7.1.4**
+**Version 6.7.10**
 
 ## How to play
 
