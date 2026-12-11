@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.7";
+const APP_VERSION = "7.1.8";
 const UPDATE_LOG = [
+  { version: "7.1.8", notes: ["Show connected peers separately from confirmed friends.", "Keep friend presence and game activity visible for server accounts."] },
   { version: "7.1.7", notes: ["Fixed playtime breakdown collapsing during automatic updates.", "Reduced unnecessary playtime panel redraws."] },
   { version: "7.1.6", notes: ["Restored the original dashboard arrangement.", "Friends navigation opens your chat list and friend management."] },
   { version: "7.1.5", notes: ["Restored friends navigation and added online and offline friends to the dashboard.", "Simplified playtime totals and moved friends and progression above featured games.", "Improved responsive sizing and scrolling to reduce screen overflow."] },
@@ -2409,7 +2410,7 @@ async function serverBackedApi(route, method, body) {
     const snapshot = await live.liveSnapshot(state.me.id);
     applyServerSnapshot(snapshot);
     const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
-    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: Object.values(state.friends).map(named), chats: state.chats.map(chatToView).map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
+    return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: Object.values(state.friends).map(person => ({ ...named(person), game: friendGame(person.id) })), chats: state.chats.map(chatToView).map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
   }
 
   let action, payload = {};
@@ -5842,5 +5843,7 @@ if (networkPeerLinks) {
       rows.push(name + ": " + status);
     }
     networkPeerLinks.textContent = ["Peer links: " + rows.length, ...rows].join("\n");
+    const peers = [...conns].filter(([id, entry]) => entry.conn.open && Date.now()-entry.lastSeen < onlineWindow && !state?.friends?.[id]).map(([id]) => ({name:state?.people?.[id]?.displayName || id}));
+    window.dispatchEvent(new CustomEvent("discard-connected-peers",{detail:peers}));
   }, 5000);
 }
