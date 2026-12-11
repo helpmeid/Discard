@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.15";
+const APP_VERSION = "7.1.16";
 const UPDATE_LOG = [
+  { version: "7.1.16", notes: ["Restore the pre-redesign 7.1.2 interface and original chat layout."] },
   { version: "7.1.15", notes: ["Recover friendship confirmations for existing direct chats after migration, without automatically adding unknown peers."] },
   { version: "7.1.14", notes: ["Show the original friends list directly in the messaging workspace, alongside group chats and live connections."] },
   { version: "7.1.13", notes: ["Prevent the chat list from collapsing and refresh the existing friend and group list when opening Friends."] },
