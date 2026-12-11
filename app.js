@@ -284,8 +284,9 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.4";
+const APP_VERSION = "7.1.5";
 const UPDATE_LOG = [
+  { version: "7.1.5", notes: ["Load migrated friends independently of chat history."] },
   { version: "7.1.4", notes: ["Reduce repeated server snapshot requests and preserve the last successful snapshot during timeouts."] },
   { version: "7.1.3", notes: ["Republish migrated-account friendship synchronization fix."] },
   { version: "7.1.2", notes: ["Preserve local friends and group chats during migrated-account synchronization."] },
@@ -2370,12 +2371,44 @@ async function serverBackedApi(route, method, body) {
   const live = window.discardSupabaseMigration;
   if (!live || !await live.isLiveAccount(state.me.id)) return null;
   if (method === "GET" && route === "/api/me") {
-    const snapshot = await live.liveSnapshot(state.me.id);
+    const accountId = state.me.id;
+    const friends = await live.liveFriends(accountId).catch(() => null);
+    if (state.me.id !== accountId) throw new Error("Account changed.");
+    if (friends) {
+      for (const person of friends) {
+        const profile = sanitizeProfile(person, person.id);
+        if (profile) { state.friends[profile.id] = profile; state.people[profile.id] = profile; }
+      }
+      touchMeta();
+    }
+    let snapshot;
+    try { snapshot = await live.liveSnapshot(accountId); }
+    catch (error) {
+      if (!friends) throw error;
+      return route === "/api/me" ? {user:accountUser()} : snapshotLocal();
+    }
+    if (friends) snapshot = {...snapshot, friends:[...new Map([...friends,...snapshot.friends].map(p=>[p.id,p])).values()]};
     applyServerSnapshot(snapshot);
     return { user: { ...snapshot.user, preferences: state.me.preferences } };
   }
   if (method === "GET" && route === "/api/snapshot") {
-    const snapshot = await live.liveSnapshot(state.me.id);
+    const accountId = state.me.id;
+    const friends = await live.liveFriends(accountId).catch(() => null);
+    if (state.me.id !== accountId) throw new Error("Account changed.");
+    if (friends) {
+      for (const person of friends) {
+        const profile = sanitizeProfile(person, person.id);
+        if (profile) { state.friends[profile.id] = profile; state.people[profile.id] = profile; }
+      }
+      touchMeta();
+    }
+    let snapshot;
+    try { snapshot = await live.liveSnapshot(accountId); }
+    catch (error) {
+      if (!friends) throw error;
+      return route === "/api/me" ? {user:accountUser()} : snapshotLocal();
+    }
+    if (friends) snapshot = {...snapshot, friends:[...new Map([...friends,...snapshot.friends].map(p=>[p.id,p])).values()]};
     applyServerSnapshot(snapshot);
     const named = person => { const nickname = state.nicknames?.[person?.id]; const visible = nickname && person.id !== state.me.id ? { ...person, realName: person.displayName, displayName: nickname } : person; return visible && typeof visible === "object" ? { ...visible, online: isOnline(visible.id) } : visible; };
     return { ...snapshot, user: { ...snapshot.user, preferences: state.me.preferences }, friends: Object.values(state.friends).map(named), chats: state.chats.map(chatToView).map(chat => { const members = chat.members.map(named); const other = members.find(person => person?.id !== state.me.id); return { ...chat, pinned: Boolean(state.me.preferences?.pinnedIds?.includes(chat.id)), members, online: !chat.isGroup && other ? isOnline(other.id) : chat.online, name: !chat.isGroup && other?.realName ? other.displayName : chat.name }; }) };
