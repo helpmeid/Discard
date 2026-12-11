@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.22";
+const APP_VERSION = "7.1.23";
 const UPDATE_LOG = [
+  { version: "7.1.23", notes: ["Fractured multiplayer lobbies, host-controlled rounds and smooth movement."] },
   { version: "7.1.22", notes: ["Synchronize Home and Messages live friend presence."] },
   { version: "7.1.21", notes: ["Restored gray offline presence indicators."] },
   { version: "7.1.20", notes: ["Fractured joins the main Games library with shared multiplayer survival and a dedicated tab; improved game tab cleanup."] },
