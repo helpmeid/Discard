@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.23";
+const APP_VERSION = "7.1.24";
 const UPDATE_LOG = [
+  { version: "7.1.24", notes: ["Backrooms Escape with procedural mazes, cooperative exploration, flashlight batteries and shared lighting."] },
   { version: "7.1.23", notes: ["Fractured multiplayer lobbies, host-controlled rounds and smooth movement."] },
   { version: "7.1.22", notes: ["Synchronize Home and Messages live friend presence."] },
   { version: "7.1.21", notes: ["Restored gray offline presence indicators."] },
