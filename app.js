@@ -284,9 +284,8 @@ let renderedKeys = {};
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.2";
+const APP_VERSION = "7.1.1";
 const UPDATE_LOG = [
-  { version: "7.1.2", notes: ["Mobile and game dashboard improvements.", "Playtime achievements and performance settings.", "Peer diagnostics, automatic networking recovery and Block Mystery join retries."] },
   { version: "7.1.1", notes: ["Functional enclosed hiding closets with entrance doors and occupant concealment.", "Restored missing release notes."] },
   { version: "7.0.11", notes: ["Added roofs at wall height across Block Mystery maps."] },
   { version: "7.0.10", notes: ["Fixed wall gaps and overlapping decorative doors."] },
@@ -1270,20 +1269,6 @@ function deliverFriendRequest(id, force = false) {
 }
 let peer = null;
 let peerBlocked = false;
-let peerUnhealthySince=0, lastPeerReset=0;
-function resetPeerNetwork(force=false){
-  if(!currentUser||!state||peerBlocked||navigator.onLine===false)return false;
-  if(Date.now()-lastPeerReset<30000&&!force)return false;
-  lastPeerReset=Date.now();peerUnhealthySince=0;
-  const old=peer;peer=null;
-  for(const [id,entry] of [...conns]){try{entry.conn.close()}catch{}}
-  conns.clear();lastAttempt.clear();
-  try{old?.destroy()}catch{}
-  setNet("P2P resetting — reconnecting",false);
-  setTimeout(()=>{if(currentUser&&!peerBlocked&&!peer)startPeer()},1500);
-  return true;
-}
-
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
@@ -1294,12 +1279,13 @@ let networkStatusGood = false;
 function setNet(text, good) {
   networkStatusText = text;
   networkStatusGood = Boolean(good);
-  const connected = navigator.onLine !== false && Boolean(peer?.open && !peer.disconnected);
+  const connected = navigator.onLine !== false && networkProbeOk && networkStatusGood;
   const label = document.querySelector("#netText");
   const dot = document.querySelector("#netDot");
   if (label) label.textContent = navigator.onLine === false
     ? "Disconnected — device offline"
-    : connected ? "P2P connected" + (!networkProbeOk ? " · web probe unavailable" : "") : networkStatusText;
+    : !networkProbeOk ? "Disconnected — checking connection"
+    : connected ? networkStatusText : networkStatusText;
   if (dot) dot.classList.toggle("online", connected);
 }
 async function checkNetworkConnection() {
@@ -1324,7 +1310,7 @@ async function checkNetworkConnection() {
     else if (peer?.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {}
   } catch {
     networkProbeOk = false;
-    setNet(peer?.open && !peer.disconnected ? "P2P connected · web probe unavailable" : "P2P reconnecting · web probe unavailable", Boolean(peer?.open && !peer.disconnected));
+    setNet("Disconnected — network unreachable", false);
   } finally {
     window.clearTimeout(timeout);
     networkProbeRunning = false;
@@ -1342,14 +1328,6 @@ window.addEventListener("online", () => {
 window.setInterval(() => {
   if (!currentUser) return;
   checkNetworkConnection();
-  if (!peerBlocked && navigator.onLine !== false) {
-    if(peer?.open&&!peer.disconnected)peerUnhealthySince=0;
-    else {peerUnhealthySince ||= Date.now();if(Date.now()-peerUnhealthySince>24000&&resetPeerNetwork())return;}
-
-    if (!peer || peer.destroyed) startPeer();
-    else if (peer.disconnected) { try { peer.reconnect(); } catch {} }
-    else if (peer.open) { conns.forEach((entry,id)=>{if(!entry.conn.open || Date.now()-entry.lastSeen>onlineWindow*2){try{entry.conn.close()}catch{} if(conns.get(id)===entry)conns.delete(id);lastAttempt.delete(id)}}); connectAll(); }
-  }
 }, 6000);
 
 let notifyTimer = null;
@@ -1500,14 +1478,13 @@ function startPeer() {
     connectAll();
   });
   current.on("connection", attach);
-  current.on("close", () => { if(peer===current){peer=null;setNet("P2P disconnected — retrying",false);window.setTimeout(()=>{if(currentUser&&!peerBlocked)startPeer()},3000);} });
   current.on("call", call => discardCalls.incoming(call));
   current.on("disconnected", () => {
     setNet("Disconnected — reconnecting...", false);
     window.setTimeout(() => { if (peer === current && !current.destroyed) try { current.reconnect(); } catch {} }, 3000);
   });
   current.on("error", error => {
-    if (["peer-unavailable","webrtc"].includes(error.type) && current.open && !current.disconnected) { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
+    if (error.type === "peer-unavailable") { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
     if (error.type === "unavailable-id") {
       setNet("This profile looks open somewhere else. Retrying...", false);
       restart(15000);
@@ -1577,7 +1554,6 @@ function attach(conn) {
   };
   conn.on("close", gone);
   conn.on("error", gone);
-  window.setTimeout(()=>{if(!conn.open){try{conn.close()}catch{} gone();}},12000);
 }
 
 function groupPayload(chat) {
@@ -1784,8 +1760,6 @@ function handleData(from, data) {
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
-  if(data.t==="net-ping"){sendTo(from,{t:"net-pong",stamp:data.stamp});return;}
-  if(data.t==="net-pong"){if(entry&&data.stamp===entry.probeStamp)entry.rtt=Date.now()-entry.probeStamp;return;}
   if (data.t.startsWith("call-")) { discardCalls.receive(from,data); return; }
   if (data.t === "typing") { if (!serverMode) receiveTyping(from, data); return; }
   if (data.t.startsWith("dz-")) { if(state?.friends?.[from]||publicDeadZonePeers.has(from)||data.t==='dz-join')window.deadZoneHandle?.(from,data); return; }
@@ -3108,8 +3082,17 @@ async function enterApp() {
   await openChatView();
   if (serverMode) void startServerRealtime();
   try { localStorage.setItem("discard-recent-profile", currentUser.username.toLowerCase()); } catch {}
-  // Server migration is optional and remains available in Settings.
-  showUpdateLogIfNew();
+  if (!serverMode && !state.me.official) {
+    const migrationPanel = document.querySelector(".server-migration");
+    if (migrationPanel) {
+      settingsPanel.classList.remove("hidden");
+      migrationPanel.open = true;
+      document.querySelector("#supabaseMigrationStatus").textContent = "Server update: sign in or create your server login to automatically migrate this profile. Your local data is preserved.";
+      migrationPanel.scrollIntoView({block:"nearest"});
+    }
+  } else {
+    showUpdateLogIfNew();
+  }
 }
 
 function showUpdateLogIfNew() {
@@ -5795,7 +5778,3 @@ function loadVersion() {
     document.querySelector("#versionNote").textContent = `Discard v${APP_VERSION}`;
   }).catch(() => {});
 }
-
-
-(()=>{const label=document.getElementById("netText");if(!label)return;const panel=document.createElement("details");panel.style.cssText="font-size:12px;padding:6px;overflow-wrap:anywhere";const title=document.createElement("summary");title.textContent="Connection diagnostics";const info=document.createElement("div");info.style.whiteSpace="pre-line";const retry=document.createElement("button");retry.type="button";retry.textContent="Reset P2P (no refresh)";retry.className="profile-btn";retry.onclick=()=>{resetPeerNetwork(true);checkNetworkConnection();};panel.append(title,info,retry);label.closest(".storage-note")?.after(panel);
-function tick(){if(!currentUser)return;const rows=[];for(const [id,e] of conns){if(!e.conn.open)continue;e.probeStamp=Date.now();sendTo(id,{t:"net-ping",stamp:e.probeStamp});rows.push((state?.friends?.[id]?.displayName||id)+": "+(Date.now()-e.lastSeen>onlineWindow?"stale":Number.isFinite(e.rtt)?e.rtt+" ms":"connected"));}info.textContent=["Device network: "+(navigator.onLine?"online":"offline"),"Web probe: "+(networkProbeOk?"reachable":"unverified"),"Peer signaling: "+(peer?.open&&!peer.disconnected?"connected":"reconnecting"),"Account: "+(serverMode?"server mode (health unverified)":"local"),"Peer links: "+rows.length,...rows].join("\n");}setInterval(tick,5000);})();
