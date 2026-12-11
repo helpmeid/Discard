@@ -1807,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.12"></script>
+  <script src="app.js?v=7.1.13"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -2254,6 +2254,13 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 #chatView.friends-open #discardFriendsChats .search-box{display:flex}
 #chatView.friends-open #welcomeEmpty::after{content:"Select a friend or group chat to start messaging";display:block;padding:24px;color:var(--muted);text-align:center}
 #chatView.friends-open #discardFriendsChats>section{max-height:100px;overflow:auto}
+</style>
+<style>
+#chatView.friends-open #discardFriendsChats{flex:1 0 260px!important;min-height:260px!important;overflow:visible!important}
+#chatView.friends-open #chatList{display:block!important;flex:1 0 160px!important;min-height:160px!important;max-height:none!important;overflow-y:auto!important}
+#chatView.friends-open .sidebar{overflow-y:auto!important}
+#chatView.friends-open .chat-summary{display:flex!important}
+#chatView.friends-open #discardFriendsChats>section{max-height:100px;flex-shrink:0}
 </style>
 </body>
 </html>
