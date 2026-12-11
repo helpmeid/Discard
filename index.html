@@ -1952,5 +1952,36 @@ function refresh(){const username=handle.textContent.trim();dash.querySelector('
 const observer=new MutationObserver(refresh);observer.observe(friends,{childList:true,subtree:true});observer.observe(handle,{childList:true,subtree:true});document.querySelectorAll('#gamesHub .hub-playtime').forEach(e=>observer.observe(e,{childList:true,subtree:true,characterData:true}));refresh();
 })();
 </script>
+<style>
+#chatView:has(#welcomeEmpty:not(.hidden)){--ink:#f5f0ff;--field:#17152b;--muted:#aaa3c5;color:#f5f0ff;background:#090817}
+#chatView:has(#welcomeEmpty:not(.hidden)) :is(.sidebar,.conversation){background:#0e0c20;color:#f5f0ff;border-color:#40305d}
+#chatView:has(#welcomeEmpty:not(.hidden)) .sidebar{padding:14px;gap:10px}
+#chatView #welcomeEmpty:not(.hidden){display:block!important;flex:1;min-height:0;width:100%;overflow:auto;padding:0;text-align:left;background:radial-gradient(ellipse at top right,#281345,#090817 65%)}
+#discardDashboard{box-sizing:border-box;width:100%;max-width:none;margin:0;padding:clamp(14px,2vw,30px);display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,28%);gap:16px;align-content:start;color:#f5f0ff}
+#discardDashboard .dash-hero{grid-column:1/-1;padding:0;background:none;border-radius:0}
+#discardDashboard .dash-hero h2{font-size:clamp(24px,3vw,38px);letter-spacing:-1px}
+#discardDashboard .dash-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
+#discardDashboard button,#discardHomeNav button{background:linear-gradient(135deg,#261747,#15152e);color:#f5f0ff;border:1px solid #7652ac;border-radius:10px;padding:12px;cursor:pointer;text-align:left}
+#discardDashboard button:hover,#discardHomeNav button:hover{background:#48217c;border-color:#cf78ff}
+#discardDashboard .neo-feature{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#discardDashboard .neo-card{min-height:180px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:linear-gradient(145deg,#451c79,#10152e);position:relative;padding:14px;border:1px solid #a15bea;border-radius:14px;box-shadow:0 0 14px #a34bff30}
+#discardDashboard .neo-card .hub-art{height:100px;min-height:0;width:100%;border-radius:8px;overflow:hidden;margin-bottom:10px;background-size:cover;background-position:center}
+#discardDashboard .neo-card img{width:100%;height:100%;object-fit:cover}
+#discardDashboard .neo-card strong{font-size:19px}
+#discardDashboard .neo-card button{margin-top:10px;text-align:center;background:linear-gradient(90deg,#7d28df,#4933bd)}
+#discardDashboard .neo-library{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px}
+#discardDashboard .neo-library h3{grid-column:1/-1}
+#discardDashboard .neo-library .neo-card{min-height:90px;padding:8px;cursor:pointer}
+#discardDashboard .neo-library .neo-card .hub-art{height:65px}
+#discardDashboard .neo-library .neo-card strong{font-size:13px}
+#discardDashboard #dashProgress,#discardDashboard>div:last-child{padding:16px;border:1px solid #60418d;border-radius:14px;background:linear-gradient(135deg,#211633,#111326);min-width:0}
+#discardDashboard progress{width:100%;accent-color:#b34bff}
+#discardHomeNav{display:grid;gap:5px;margin:8px 0}
+#discardHomeNav button{border-color:transparent;background:transparent;padding:9px 12px}
+#discardHomeNav button:first-child{background:linear-gradient(90deg,#6726ad,#271847);border-color:#b76cff}
+@media(max-width:760px){#discardDashboard{grid-template-columns:1fr;padding:12px}#discardDashboard .neo-feature{grid-template-columns:1fr 1fr}#discardDashboard .neo-feature .neo-card:first-child{grid-column:1/-1}#discardHomeNav{display:none}#discardDashboard .dash-actions{grid-template-columns:1fr 1fr 1fr}}
+</style><script>
+(()=>{const d=document.getElementById('discardDashboard'),sidebar=document.querySelector('#chatView .sidebar');if(!d||!sidebar)return;const cards=[...document.querySelectorAll('#gamesHub .hub-game')];const name=c=>c.querySelector('.hub-text b')?.textContent||'Game';const launch=c=>c.querySelector('.primary')?.click();function card(c,big){const el=document.createElement('article');el.className='neo-card';const art=c.querySelector('.hub-art')?.cloneNode(true);if(art){art.removeAttribute('id');el.append(art)}const title=document.createElement('strong');title.textContent=name(c);el.append(title);if(big){const b=document.createElement('button');b.textContent='▶ Play now';b.onclick=()=>launch(c);el.append(b)}else{el.tabIndex=0;el.setAttribute('role','button');el.onclick=()=>launch(c);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();launch(c)}}}return el}const feature=document.createElement('section');feature.className='neo-feature';const selected=['Verity Card Games','Block Mystery','Apex Collision'].map(n=>cards.find(c=>name(c)===n)).filter(Boolean);for(const c of selected)feature.append(card(c,true));d.querySelector('.dash-hero').after(feature);const lib=document.createElement('section');lib.className='neo-library';const h=document.createElement('h3');h.textContent='Your game library';lib.append(h);cards.slice(0,12).forEach(c=>lib.append(card(c,false)));d.querySelector('.dash-actions').after(lib);const nav=document.createElement('nav');nav.id='discardHomeNav';for(const [label,id] of [['⌂  Home',''],['▦  Games','gamesToggle'],['♧  Friends','friendsToggle'],['＋  New group','newChatButton'],['⚙  Settings','settingsToggle']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(id)document.getElementById(id)?.click();else if(document.getElementById('welcomeEmpty').classList.contains('hidden'))document.querySelector('#mobileChatBack')?.click()};nav.append(b)}sidebar.querySelector('.search-box')?.before(nav);})();
+</script>
 </body>
 </html>
