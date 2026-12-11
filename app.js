@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.19";
+const APP_VERSION = "7.1.20";
 const UPDATE_LOG = [
+  { version: "7.1.20", notes: ["Fractured joins the main Games library with shared multiplayer survival and a dedicated tab; improved game tab cleanup."] },
   { version: "7.1.19", notes: ["Stronger chess and checkers AI, optional checkers captures, redesigned board and animated pieces."] },
   { version: "7.1.18", notes: ["Open Home by default on startup."] },
   { version: "7.1.17", notes: ["Added clear green online and red offline avatar indicators on Home and in direct chats."] },
