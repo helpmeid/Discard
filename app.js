@@ -288,8 +288,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.12";
+const APP_VERSION = "7.1.13";
 const UPDATE_LOG = [
+  { version: "7.1.13", notes: ["Account XP and levels based on combined playtime, with progress bars and most played games on Home and profiles."] },
   { version: "7.1.12", notes: ["Dock Games beside the friend sidebar and reconnect stale peer sessions automatically."] },
   { version: "7.1.11", notes: ["Add Home, Messages and Games navigation, friend connection dashboard and peer ping display."] },
   { version: "7.1.10", notes: ["Restore heartbeat replies across account modes and measure peer latency."] },
@@ -1153,7 +1154,7 @@ function sanitizeProfile(input, id) {
   const displayName = typeof input.displayName === "string" ? input.displayName.trim().slice(0, 32) : "";
   const avatar = typeof input.avatar === "string" && input.avatar.length <= 300000 && avatarPattern.test(input.avatar) ? input.avatar : null;
   if (looksOfficial(input.username) || looksOfficial(displayName)) return null;
-  return { id, username: input.username, displayName: displayName || input.username, avatar };
+  return { id, username: input.username, displayName: displayName || input.username, avatar, playtime: cleanAccountPlaytime(input.playtime) };
 }
 
 function sanitizeImage(image) {
@@ -1180,9 +1181,45 @@ function sanitizeNickname(value) {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 32) : "";
 }
 
+
+function cleanAccountPlaytime(raw) {
+  const result={}; if(!raw||typeof raw!=="object")return result;
+  for(const [name,seconds] of Object.entries(raw).slice(0,80)) if(/^[a-zA-Z0-9 &:_-]{1,48}$/.test(name)&&Number.isFinite(seconds)&&seconds>=0)result[name]=Math.min(315360000,Math.floor(seconds));
+  return result;
+}
+function accountPlaytime(){
+  if(!state?.me?.id)return {};
+  const id=state.me.id;let old={},extra={};
+  try{old=JSON.parse(localStorage.getItem("discard-game-time-v1-"+id)||"{}");extra=JSON.parse(localStorage.getItem("discard-account-playtime-v1-"+id)||"{}");}catch{}
+  const names={horizon:"Event Horizon",oakhaven:"Oakhaven",blockblast:"Block Blast",tetris:"Tetris"};
+  const totals=cleanAccountPlaytime(extra);
+  for(const [key,name] of Object.entries(names))totals[name]=Math.max(totals[name]||0,Math.floor((Number(old[key])||0)/1000));
+  try{totals["Dead Zone"]=Math.max(totals["Dead Zone"]||0,Number(localStorage.getItem("deadzone-total-playtime-v1-"+id))||0);}catch{}
+  return cleanAccountPlaytime(totals);
+}
+function accountProgressCard(raw){
+  const times=cleanAccountPlaytime(raw),ranked=Object.entries(times).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]),seconds=ranked.reduce((n,[,v])=>n+v,0),xp=Math.floor(seconds/60)*10,level=1+Math.floor(xp/500);
+  const box=document.createElement("section");box.style.cssText="width:100%;box-sizing:border-box;padding:16px;border:1px solid var(--line);border-radius:14px;text-align:left;background:var(--white);color:inherit";
+  const title=document.createElement("h3");title.textContent="Level "+level+" · "+xp.toLocaleString()+" XP";box.append(title);
+  const bar=document.createElement("progress");bar.max=500;bar.value=xp%500;bar.style.width="100%";bar.setAttribute("aria-label","Progress to next level");box.append(bar);
+  const sub=document.createElement("p");sub.textContent=(500-xp%500)+" XP to next level · "+Math.floor(seconds/3600)+"h "+Math.floor(seconds/60)%60+"m played";box.append(sub);
+  const heading=document.createElement("strong");heading.textContent="Most played games";box.append(heading);
+  for(const [name,time] of ranked.slice(0,5)){const row=document.createElement("p");row.style.margin="8px 0";row.textContent=name+" · "+Math.floor(time/3600)+"h "+Math.floor(time/60)%60+"m";box.append(row);}
+  if(!ranked.length){const p=document.createElement("p");p.textContent="No recorded playtime yet.";box.append(p);}return box;
+}
+let accountPlayClock=Date.now(),accountPlayOwner=null;
+setInterval(()=>{
+  const now=Date.now(),elapsed=Math.min(2,Math.max(0,(now-accountPlayClock)/1000));accountPlayClock=now;
+  const id=state?.me?.id;if(accountPlayOwner!==id){accountPlayOwner=id;return;}
+  if(!id||document.hidden||!document.hasFocus()||!myGameActivity)return;
+  const game=myGameActivity;if(!/^[a-zA-Z0-9 &:_-]{1,48}$/.test(game)||/^(Event Horizon|Oakhaven|Block Blast|Tetris|Dead Zone)$/i.test(game))return;
+  try{const key="discard-account-playtime-v1-"+id;const data=JSON.parse(localStorage.getItem(key)||"{}");data[game]=(Number(data[game])||0)+elapsed;localStorage.setItem(key,JSON.stringify(data));}catch{}
+},1000);
+setInterval(()=>{if(!state||!ownsAccountSession())return;for(const id of Object.keys(state.friends))sendTo(id,{t:"hello",profile:myProfile(),serverAccount:serverMode});},60000);
+
 function myProfile() {
   const { id, username, displayName, avatar } = state.me;
-  return { id, username, displayName, avatar };
+  return { id, username, displayName, avatar, playtime: accountPlaytime() };
 }
 
 function personOf(id) {
@@ -3858,7 +3895,7 @@ function openProfile(person) {
   close.textContent = "Close";
   close.addEventListener("click", () => profileModal.classList.add("hidden"));
   actions.append(close);
-  card.replaceChildren(avatar, name, handle, real, status, nicknameBox, actions);
+  card.replaceChildren(avatar, name, handle, real, status, accountProgressCard(person.id===currentUser.id?accountPlaytime():personOf(person.id).playtime), nicknameBox, actions);
   profileModal.classList.remove("hidden");
 }
 
@@ -5919,7 +5956,7 @@ function loadVersion() {
     details.replaceChildren();for(const [ok,label] of [[internet,"Device network"],[p2p,"Peer signaling"],[serverMode,"Server mode enabled"]]){const line=document.createElement("span");line.textContent=(ok?"● ":"○ ")+label;line.style.color=ok?"#22a866":"var(--muted, #888)";details.append(line);}
     if(home.hidden)return;
     home.replaceChildren();const title=document.createElement("h2");title.textContent="Home";home.append(title);const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);home.append(intro);
-    const progress=document.createElement("p");const level=state.me.level??currentUser.level;const xp=state.me.xp??currentUser.xp;progress.textContent=level!=null?"Level "+level+(xp!=null?" · "+xp+" XP":""):"Account progress unavailable";home.append(progress);
+    home.append(accountProgressCard(accountPlaytime()));
     const heading=document.createElement("h3");heading.textContent="Friends · "+Object.keys(state.friends).filter(isOnline).length+" online";home.append(heading);
     for(const [id,person] of Object.entries(state.friends)){const entry=conns.get(id),live=Boolean(entry?.conn.open&&Date.now()-entry.lastSeen<onlineWindow),server=serverMode&&serverPresence.get(id)===true;const b=document.createElement("button");b.type="button";b.className="home-friend";const dot=document.createElement("span");dot.textContent="●";dot.style.color=live||server?"#22c55e":"#888";const name=document.createElement("strong");name.textContent=person.displayName||person.username;const info=document.createElement("small");info.textContent=live?("P2P"+(Number.isFinite(entry.pingMs)?" · "+entry.pingMs+" ms":" · checking ping")):server?"Server online · P2P unavailable":"Offline / unreachable";b.append(dot,name,info);b.onclick=()=>{select("messages");activeChatId=ensureDirectChat(id).id;renderChatList();renderConversation();refreshSnapshot();};home.append(b);}
   }
