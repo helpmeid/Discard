@@ -154,6 +154,32 @@
     return true;
   }
 
+  const friendCache = new Map();
+  async function liveFriends(legacyId) {
+    if (!await isLiveAccount(legacyId)) throw new Error("Server account not linked.");
+    const client = getClient();
+    const {data: sessionData} = await client.auth.getSession();
+    const uid = sessionData.session.user.id;
+    const key = uid + ":" + legacyId;
+    const cached = friendCache.get(key);
+    if (cached && Date.now() < cached.until) return cached.promise;
+    const promise = (async () => {
+      const [local, links] = await Promise.all([
+        client.from("discard_local_friend_identities").select("legacy_id,username,display_name,avatar").eq("owner_id",uid).eq("friend_candidate",true),
+        client.from("discard_friendships").select("user_low,user_high").or("user_low.eq."+uid+",user_high.eq."+uid)
+      ]);
+      if(local.error || links.error) throw new Error((local.error || links.error).message);
+      const ids = [...new Set(links.data.map(x=>x.user_low===uid?x.user_high:x.user_low))];
+      const profiles = ids.length ? await client.from("discard_profiles").select("legacy_id,username,display_name,avatar").in("user_id",ids) : {data:[]};
+      if(profiles.error) throw new Error(profiles.error.message);
+      const result = new Map();
+      for(const p of [...local.data,...profiles.data]) if(p.legacy_id!==legacyId) result.set(p.legacy_id,{id:p.legacy_id,username:p.username,displayName:p.display_name,avatar:p.avatar,online:false});
+      return [...result.values()];
+    })();
+    friendCache.set(key,{until:Date.now()+10000,promise});
+    return promise;
+  }
+
   const snapshotCache = new Map();
   async function liveSnapshot(legacyId) {
     const supabase = getClient();
@@ -248,5 +274,5 @@
     if (typeof legacyId === "string") localStorage.removeItem(`discard-server-account:${legacyId}`);
   }
 
-  window.discardSupabaseMigration = { signUp, signIn, migrate, downloadBackup, signOut, isLiveAccount, liveSnapshot, liveAction, subscribeLive };
+  window.discardSupabaseMigration = { signUp, signIn, migrate, downloadBackup, signOut, isLiveAccount, liveFriends, liveSnapshot, liveAction, subscribeLive };
 })();
