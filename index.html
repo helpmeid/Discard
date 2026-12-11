@@ -1807,7 +1807,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <script src="app.js?v=7.1.11"></script>
+  <script src="app.js?v=7.1.12"></script>
   <script src="arcade-chess.js?v=2"></script>
   <script src="arcade-board-ai.js?v=1"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
@@ -2181,7 +2181,7 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
       button.append(icon);
     }
     button.append(label);
-    button.addEventListener("click", () => { if (label === "Friends") { document.getElementById("chatView").classList.toggle("friends-open"); const open = document.getElementById("chatView").classList.contains("friends-open"); button.setAttribute("aria-expanded", String(open)); if(open) { window.discardShowFriends?.(); document.getElementById("chatSearch").value=""; document.getElementById("chatSearch").dispatchEvent(new Event("input")); } } else { document.getElementById("chatView").classList.remove("friends-open"); nav.querySelector("[data-friends-nav]")?.setAttribute("aria-expanded","false"); target?.click(); } });
+    button.addEventListener("click", () => { if (label === "Friends") { document.getElementById("chatView").classList.add("friends-open"); const open = document.getElementById("chatView").classList.contains("friends-open"); button.setAttribute("aria-expanded", String(open)); if(open) { window.discardShowFriends?.(); document.getElementById("chatSearch").value=""; document.getElementById("chatSearch").dispatchEvent(new Event("input")); } } else { document.getElementById("chatView").classList.remove("friends-open"); nav.querySelector("[data-friends-nav]")?.setAttribute("aria-expanded","false"); target?.click(); } });
     if(label === "Friends"){button.dataset.friendsNav="";button.setAttribute("aria-expanded","false");}
     nav.append(button);
   }
@@ -2199,7 +2199,7 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
   const headingRow = document.createElement("div"); headingRow.className="friends-chat-heading"; headingRow.textContent="Your chats";
   const manage = document.createElement("button"); manage.type="button"; manage.textContent="Add / manage friends"; manage.onclick=()=>document.getElementById("friendsToggle").click();
   chatSection.append(headingRow,manage); search.before(chatSection); chatSection.append(search,chatList);
-  welcome.append(chatSection);
+  sidebar.querySelector(".sidebar-bottom").before(chatSection);
 })();
 </script>
 <style id="discard-layout-repair">
@@ -2248,5 +2248,12 @@ html.discard-oled #chatView #welcomeEmpty:not(.hidden) { background: transparent
 <script>
 (()=>{const page=document.getElementById("discardFriendsChats");if(!page)return;const panel=document.createElement("section");panel.style.cssText="flex:none;min-width:0;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:10px";page.append(panel);function render(peers){panel.replaceChildren();const title=document.createElement("strong");title.textContent="P2P connections ("+peers.length+")";panel.append(title);for(const peer of peers){const row=document.createElement("p");row.textContent="● "+peer.name+" — "+(peer.friend?"Friend · Connected":"Connected peer");panel.append(row)}if(!peers.length){const row=document.createElement("p");row.textContent="No active peer connections";panel.append(row)}}render([]);window.addEventListener("discard-connected-peers",event=>render(event.detail||[]));})();
 </script>
+<style>
+#chatView.friends-open #discardFriendsChats{display:flex;flex:1 1 0;min-height:0;height:auto;padding:0;overflow:hidden}
+#chatView.friends-open #discardFriendsChats .chat-list{flex:1 1 0;min-height:0;overflow-y:auto}
+#chatView.friends-open #discardFriendsChats .search-box{display:flex}
+#chatView.friends-open #welcomeEmpty::after{content:"Select a friend or group chat to start messaging";display:block;padding:24px;color:var(--muted);text-align:center}
+#chatView.friends-open #discardFriendsChats>section{max-height:100px;overflow:auto}
+</style>
 </body>
 </html>
