@@ -19,7 +19,34 @@ function comboStep(lines){if(lines){combo=combo+1;misses=0;}else if(combo&&++mis
 function countScore(){const el=$('Score');if(!el||el.dataset.value===String(score))return;cancelAnimationFrame(scoreFrame);const from=Number(el.textContent.replace(/[^0-9]/g,''))||0,to=score,start=performance.now();el.dataset.value=String(to);const frame=now=>{if(!el.isConnected)return;const t=reduced?1:Math.min(1,(now-start)/450);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-t,3))).toLocaleString();if(t<1)scoreFrame=requestAnimationFrame(frame)};scoreFrame=requestAnimationFrame(frame);}
 let root,screen='menu',mode='solo',size=8,board=[],hands=[[],[]],score=0,best=0,combo=0,selected=-1,room='',host=false,peer='',session='',deadline=0,tick=null,playing=false,waiting=false,over=false,otherScore=0,otherBoard=[],seq=0,lastSeq=-1,guestSeq=0,drag=null,returnTimer=null,chatOpen=false,chatLines=[],statusText='',resultsShown=false;
 const make=()=>({cells:(Math.random()<.12?SHAPES[0]:SHAPES[1+(Math.random()*(SHAPES.length-1)|0)]).map(x=>x.slice()),color:COLORS[Math.random()*COLORS.length|0]});
-const deal=()=>[make(),make(),make()];
+// Plan a playable three-piece tray against a copy of the current board.
+// Prefer perfect clears, then line clears, then moves that set up near-full lines.
+function deal(){
+ const hand=[],sim=board.slice();
+ if(sim.length!==size*size)return [make(),make(),make()];
+ for(let slot=0;slot<3;slot++){
+  let best=null,bestValue=-Infinity;
+  for(const cells of SHAPES){
+   const piece={cells,color:COLORS[0]};
+   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    if(!placeOK(piece,x,y,sim,size))continue;
+    const next=sim.slice(),result=tally(piece,x,y,next,size);
+    let setup=0;
+    for(let k=0;k<size;k++){
+     let row=0,col=0;
+     for(let j=0;j<size;j++){row+=Number(!!next[k*size+j]);col+=Number(!!next[j*size+k]);}
+     setup+=Math.pow(row/size,4)+Math.pow(col/size,4);
+    }
+    const value=(result.perfect?10000:0)+result.lines*180+result.cleared.length*4+setup*12+cells.length*2-next.filter(Boolean).length*.8+Math.random()*8;
+    if(value>bestValue){bestValue=value;best={cells,next};}
+   }
+  }
+  if(!best){hand.push(make());continue;}
+  hand.push({cells:best.cells.map(c=>c.slice()),color:COLORS[Math.random()*COLORS.length|0]});
+  sim.splice(0,sim.length,...best.next);
+ }
+ return hand;
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const timerText=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 const send=(to,p)=>to&&net().send?.(to,{...p,room,session});
