@@ -85,6 +85,7 @@
     scene.add(key);
     const camera = new T.PerspectiveCamera(60,1,.06,100);
     const torch=new T.SpotLight(0xffedcf,32,22,.48,.65,1.5);scene.add(torch,torch.target);
+    const peerTorches=Array.from({length:4},()=>{const light=new T.SpotLight(0xffedcf,0,19,.48,.65,1.5);scene.add(light,light.target);return light;});
     const geometry = new T.BoxGeometry(1,1,1);
     const material = new T.MeshLambertMaterial();
     const color = new T.Color();
@@ -479,6 +480,8 @@
       const cameraInput=spectating?{...input,yaw:follow.yaw,pitch:follow.pitch??0,zoom:.25,shiftLock:false}:input;
       const back=cameraAt(follow,cameraInput,dt);
       torch.position.copy(camera.position);torch.target.position.copy(camera.position).add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(12));torch.intensity=29+Math.sin(time*19)*.8;const pulse=Math.sin(time*1.7+view.map*2.1);if(pulse>.985)torch.intensity*=.68;
+      const nearby=people.filter(p=>p.id!==follow.id&&p.alive&&Math.hypot(p.x-follow.x,p.z-follow.z)<24).sort((a,b)=>Math.hypot(a.x-follow.x,a.z-follow.z)-Math.hypot(b.x-follow.x,b.z-follow.z));
+      peerTorches.forEach((light,i)=>{const p=nearby[i];light.intensity=0;if(!p)return;const pitch=p.pitch||0;const dx=Math.sin(p.yaw)*Math.cos(pitch),dz=Math.cos(p.yaw)*Math.cos(pitch);light.position.set(p.x+dx*.35,(p.y||0)+1.65,p.z+dz*.35);light.target.position.set(p.x+dx*12,(p.y||0)+1.65+Math.sin(pitch)*12,p.z+dz*12);light.intensity=24;});
       for(const d of view.doors||[]){
         map.grid[d.j][d.i]=d.open||d.closet?0:1;
         if(d.closet){
@@ -581,6 +584,7 @@
       } else {
         install(null);
         torch.intensity=0;
+        peerTorches.forEach(light=>light.intensity=0);
         lastWorld=null;
         matrix.makeTranslation(0,.01,0);
         shadows.setMatrixAt(0,matrix);
@@ -603,7 +607,7 @@
       const blackout=view?.phase==="play" && view.lightsOut && view.role!=="Murderer";
       const oldFog=scene.fog.density,oldColor=scene.fog.color.clone(),oldBg=scene.background.clone(),oldTorch=torch.intensity;
       ambient.intensity=blackout?.035:.65;key.intensity=blackout?0:.45;
-      if(blackout){scene.fog.density=.24;scene.fog.color.setHex(0x050508);scene.background.setHex(0x050508);torch.intensity=0;}
+      if(blackout){scene.fog.density=.24;scene.fog.color.setHex(0x050508);scene.background.setHex(0x050508);}
       gl.render(scene,camera);
       if(blackout){scene.fog.density=oldFog;scene.fog.color.copy(oldColor);scene.background.copy(oldBg);torch.intensity=oldTorch;}
       return frame;
