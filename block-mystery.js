@@ -657,7 +657,7 @@
     if(alive && state.abilities) chips.push('R Rush '+(state.abilities.rush||'Ready')+' · T Sense '+(state.abilities.sensing?'ACTIVE':state.abilities.sense||'Ready'));
     if(state.warmup && alive) chips.push('Weapons in '+state.warmup+'s');
     const blackout=alive && state.lightsOut && state.role!=='Murderer';
-    nodes.canvas.style.filter=blackout?'brightness(.22)':'none';
+    nodes.canvas.style.filter=blackout?'brightness(.32)':'none';
     nodes.sabotage.hidden=!alive||state.role!=='Murderer';
     nodes.sabotage.disabled=!state.armed||state.lightsOut||state.oxygenOut||state.lightsCooldown>0;
     nodes.comms.hidden=nodes.sabotage.hidden;nodes.comms.disabled=nodes.sabotage.disabled;
