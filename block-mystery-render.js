@@ -605,9 +605,9 @@
       dynamic.instanceMatrix.needsUpdate=true;
       dynamic.instanceColor.needsUpdate=true;
       const blackout=view?.phase==="play" && view.lightsOut && view.role!=="Murderer";
-      const oldFog=scene.fog.density,oldColor=scene.fog.color.clone(),oldBg=scene.background.clone(),oldTorch=torch.intensity;
-      ambient.intensity=blackout?.035:.65;key.intensity=blackout?0:.45;
-      if(blackout){scene.fog.density=.24;scene.fog.color.setHex(0x050508);scene.background.setHex(0x050508);}
+      const oldExposure=gl.toneMappingExposure;const oldFog=scene.fog.density,oldColor=scene.fog.color.clone(),oldBg=scene.background.clone(),oldTorch=torch.intensity;
+      ambient.intensity=blackout?0:.65;key.intensity=blackout?0:.45;
+      if(blackout){scene.fog.density=.38;scene.fog.color.setHex(0x000000);scene.background.setHex(0x000000);torch.intensity=oldTorch*.45;}
       gl.render(scene,camera);
       if(blackout){scene.fog.density=oldFog;scene.fog.color.copy(oldColor);scene.background.copy(oldBg);torch.intensity=oldTorch;}
       return frame;
