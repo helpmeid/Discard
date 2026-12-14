@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.38";
+const APP_VERSION = "7.1.39";
 const UPDATE_LOG = [
+  { version: "7.1.39", notes: ["Remove abruptly appearing fake explorers and phantom radar teammates in Backrooms."] },
   { version: "7.1.38", notes: ["Backrooms connected creature joints, improved pickups, wall collision and sanity recovery in lit rooms."] },
   { version: "7.1.37", notes: ["Backrooms monster strikes, injured crawling, blood effects and improved creature animation."] },
   { version: "7.1.36", notes: ["Backrooms survival expansion: sanity, hallucinations, revives, spectating, environmental zones and horror audio."] },
