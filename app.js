@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.5.8";
+const APP_VERSION = "7.5.9";
 const UPDATE_LOG = [
+  { version: "7.5.9", notes: ["Wall-mounted persistent lockers, full viewport and monster stalking."] },
   { version: "7.5.8", notes: ["Rotating 3D character locker and unlockable accessories."] },
   { version: "7.5.7", notes: ["Imported animated horned demon with blended movement and attack clips."] },
   { version: "7.5.6", notes: ["Cinematic blackout recovery, no monster teleporting, spined creature and hidden locked exit."] },
