@@ -12,7 +12,7 @@
     Innocent:'Survive, collect coins, and recover the Sheriff’s dropped gun.',
   };
   const lowDevice = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8)<=4 || matchMedia('(any-pointer: coarse)').matches;
-  const controlKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO','KeyE','KeyR','KeyT','KeyG']);
+  const controlKeys = new Set(["KeyL","KeyK","KeyT",'KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyF','Digit1','ShiftLeft','ShiftRight','KeyI','KeyO','KeyE','KeyR','KeyT','KeyG']);
   const keys = new Set();
   let nodes, renderer, loadPromise, loading = false, rendererError = '';
   let active=false, profile, look, bank=0, low=lowDevice;
