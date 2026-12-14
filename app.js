@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.5.13";
+const APP_VERSION = "7.5.14";
 const UPDATE_LOG = [
+  { version: "7.5.14", notes: ["Online friends appear below pinned chats and above offline chats."] },
   { version: "7.5.13", notes: ["Stealth monster phases, locker searches, inventory supplies, environment marks and adaptive graphics."] },
   { version: "7.5.12", notes: ["Camera-facing chunk streaming and independent monster navigation."] },
   { version: "7.5.11", notes: ["Two-stage cabinet looting, item prompts, persistent monster tracking and Shift sprint."] },
@@ -3946,14 +3947,22 @@ function directPerson(chat) {
   return chat && !chat.isGroup ? chat.members.find(member => member.id !== currentUser.id) : null;
 }
 
+function chatFriendOnline(chat) {
+  if(chat.isGroup)return false;
+  const id=Object.keys(state?.friends||{}).find(id=>directChatId(id)===chat.id);
+  return id?isOnline(id):false;
+}
+let chatPresenceSignature="";
 function renderChatList() {
+  chatPresenceSignature=JSON.stringify(snapshot.chats.map(c=>[c.id,chatFriendOnline(c)]));
   const filter = document.querySelector("#chatSearch").value.trim().toLowerCase();
   const chats = snapshot.chats
     .filter(chat => chat.name.toLowerCase().includes(filter))
-    .sort((first, second) => Number(second.pinned) - Number(first.pinned) || (chatLastMessage(second)?.createdAt || 0) - (chatLastMessage(first)?.createdAt || 0));
+    .sort((first, second) => Number(!!second.pinned) - Number(!!first.pinned) || (!first.pinned&&!second.pinned ? Number(chatFriendOnline(second))-Number(chatFriendOnline(first)):0) || (chatLastMessage(second)?.createdAt || 0) - (chatLastMessage(first)?.createdAt || 0));
   chatList.replaceChildren();
   const pending = snapshot.requests.filter(request => request.direction === "outgoing"
     && (request.user.displayName || request.user.username || "").toLowerCase().includes(filter));
+  const pendingItems=[];
   pending.forEach(request => {
     const item = document.createElement("div");
     item.className = "chat-item";
@@ -4043,6 +4052,7 @@ function renderChatList() {
       renderConversation();
       refreshSnapshot();
     });
+  pendingItems.forEach(item=>chatList.append(item));
     chatList.append(button);
   });
   paintTyping();
@@ -6007,6 +6017,8 @@ function loadVersion() {
     
     function networkRow(label,value,ok){const line=document.createElement("div");line.className="network-row";const dot=document.createElement("span");dot.textContent="●";dot.style.color=ok?"#22a866":"var(--muted)";const name=document.createElement("span");name.textContent=label;const status=document.createElement("strong");status.textContent=value;line.append(dot,name,status);return line;}
     
+    const presenceSig=JSON.stringify(snapshot.chats.map(c=>[c.id,chatFriendOnline(c)]));
+    if(presenceSig!==chatPresenceSignature)renderChatList();
     if(home.hidden)return;
     const friends=Object.keys(state.friends).map(id=>{const person=viewPerson(id),entry=conns.get(id),live=Boolean(entry?.conn?.open&&now-entry.lastSeen<onlineWindow),online=isOnline(id),game=friendGame(id),cid=directChatId(id),chat=snapshot.chats.find(c=>c.id===cid),pinned=Boolean(chat?.pinned||state.me.preferences?.pinnedIds?.includes(cid));return {id,person,live,online,game,pinned,unread:chat?.unread||0,ping:live&&Number.isFinite(entry.pingMs)?entry.pingMs:null};}).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.online)-Number(a.online)||(a.person.displayName||a.person.username).localeCompare(b.person.displayName||b.person.username));
     const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings,friends]);
