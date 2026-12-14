@@ -33,14 +33,15 @@ function deal(){
     if(!placeOK(piece,x,y,sim,size))continue;
     const next=sim.slice(),result=tally(piece,x,y,next,size);
     const value=result.lines*8-next.filter(Boolean).length*.3+Math.random()*5;
-    if(value>bestValue){bestValue=value;best={cells,next};}
+    if(value>bestValue){bestValue=value;best={cells,next,value:bestValue};}
    }
    if(best)candidates.push(best);
   }
   if(!candidates.length){hand.push(make());continue;}
-  const varied=candidates.filter(p=>p.cells.length>=3);
-  const pool=varied.length&&Math.random()<.8?varied:candidates;
-  const pick=pool[Math.random()*pool.length|0];
+  const varied=candidates.filter(p=>p.cells.length>=2&&p.cells.length<=4);
+  const pool=varied.length&&Math.random()<.65?varied:candidates;
+  pool.sort((a,b)=>b.value-a.value);
+  const pick=Math.random()<.65?pool[Math.random()*Math.min(4,pool.length)|0]:pool[Math.random()*pool.length|0];
   hand.push({cells:pick.cells.map(c=>c.slice()),color:COLORS[Math.random()*COLORS.length|0]});
   sim.splice(0,sim.length,...pick.next);
  }
@@ -158,8 +159,9 @@ function createRoom(){host=true;peer='';waiting=true;room=Array.from({length:5},
 function joinRoom(){let code=$('CodeInput')?.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5)||'';if(code.length!==5){$('JoinStatus').textContent='Enter the 5-letter room code.';return;}if(!(net().friends||[]).length){$('JoinStatus').textContent='You must have the host added as a Discard friend.';return;}host=false;peer='';room=code;session='';waiting=true;stateReset();playing=false;screen='lobby';render();(net().friends||[]).forEach(id=>net().send?.(id,{t:'bb-join',room,mode,rules:SCORING_RULES}));}
 function sync(){if(mode!=='duo'||!host||!peer)return;send(peer,{t:'bb-sync',seq:++seq,board,score,combo,misses,hands,playing,deadline,guestEpoch,guestAck:lastGuestRequest,guestRejected:rejectedGuestRequest});}
 function handle(from,d){if(!d||typeof d.t!=='string'||!d.t.startsWith('bb-')||!from||from===net().id)return;
-if(d.t==='bb-join'){if(host&&waiting&&!peer&&d.room===room&&d.mode===mode){peer=from;waiting=false;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;send(from,{t:'bb-accept',mode,rules:matchRules});send(from,{t:'bb-start',mode,hands,board});startClock();if(mode==='duo')sync();else sendRivalState('bb-state');}return;}
-if(d.t==='bb-accept'){if(!host&&waiting&&d.room===room){peer=from;session=d.session;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;mode=d.mode==='duo'?'duo':d.mode==='separate'?'separate':'versus';size=8;render();}return;}
+if(d.t==='bb-join'){if(host&&waiting&&!peer&&d.room===room&&d.mode===mode){peer=from;waiting=false;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;send(from,{t:'bb-accept',mode,rules:matchRules});send(from,{t:'bb-start',mode,hands,board,rules:matchRules});startClock();if(mode==='duo')sync();else sendRivalState('bb-state');}return;}
+if(d.t==='bb-accept'){if(!host&&waiting&&d.room===room&&(!peer||peer===from)){peer=from;session=d.session;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;mode=d.mode==='duo'?'duo':d.mode==='separate'?'separate':'versus';size=8;render();}return;}
+if(d.t==='bb-start'&&!host&&waiting&&!peer&&d.room===room&&d.mode===mode&&d.session){peer=from;session=d.session;matchRules=d.rules===SCORING_RULES?SCORING_RULES:LEGACY_RULES;}
 if(!peer||from!==peer||d.room!==room||d.session!==session)return;
 if(d.t==='bb-start'&&!host&&waiting){mode=d.mode==='duo'?'duo':d.mode==='separate'?'separate':'versus';size=8;if(Array.isArray(d.board)&&d.board.length===size*size)board=d.board.slice();if(Array.isArray(d.hands)&&d.hands.length===2)hands=d.hands;startClock();if(mode!=='duo')sendRivalState('bb-state');return;}
 if(d.t==='bb-place'&&host&&mode==='duo'&&playing){
