@@ -25,7 +25,7 @@
     yaw:clamp(raw?.yaw,-Math.PI,Math.PI), pitch:clamp(raw?.pitch,-.55,.45),
     moveYaw:Number.isFinite(raw?.moveYaw) ? clamp(raw.moveYaw,-Math.PI,Math.PI) : undefined,
     strafe:raw?.strafe === true,
-    interact:raw?.interact===true, attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"||raw?.ability==="lights"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
+    interact:raw?.interact===true, attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"||raw?.ability==="lights"||raw?.ability==="comms"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
   });
   const deltaAngle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -185,6 +185,8 @@
       this.sequence = 0;
       this.witnessed = false;
       this.lightsOut=false;
+      this.commsOut=false;
+      this.repair=null;
       this.electrical=this.map.open.find(p=>!this.map.doors.some(d=>distance(p,d)<2))||this.map.open[0];
       const entrants = [...this.people.values()];
       const names = ['Rook','Nova','Jules','Pip','Echo','Quinn','Ash','Fern','Kit','Indigo','Wren'];
@@ -233,12 +235,13 @@
       if (command.equip && !p.input.equip) p.drawn = p.armed && !p.drawn;
       if((command.attack || command.throwKnife) && !p.attackPending) p.attackPending = command;
       if(p.role===ROLE.murderer && p.armed && command.ability && !p.input.ability){
-        if(command.ability==="lights" && !this.lightsOut && this.time >= (p.lightsCooldown||0)){this.lightsOut=true;p.lightsCooldown=this.time+25;}
+        if((command.ability==="lights"||command.ability==="comms") && !this.lightsOut && !this.commsOut && this.time >= (p.lightsCooldown||0)){this.lightsOut=command.ability==="lights";this.commsOut=command.ability==="comms";p.lightsCooldown=this.time+30;this.repair=null;}
         if(command.ability==="rush" && this.time >= (p.rushCooldown||0)){p.rushUntil=this.time+3;p.rushCooldown=this.time+18;}
         if(command.ability==="sense" && this.time >= (p.senseCooldown||0)){p.senseUntil=this.time+4;p.senseCooldown=this.time+25;}
       }
-      if(command.interact&&!p.input.interact && this.lightsOut && p.role!==ROLE.murderer && distance(p,this.electrical)<2.5 && clearLine(this.map,p,this.electrical)){
-        this.lightsOut=false;
+      if(command.interact&&!p.input.interact && (this.lightsOut||this.commsOut) && p.role!==ROLE.murderer && distance(p,this.electrical)<2.5 && clearLine(this.map,p,this.electrical)){
+        if(!this.repair || this.repair.id!==p.id){this.repair={id:p.id,start:this.time,progress:0,target:.25+this.random()*.5};}
+        else {const phase=((this.time-this.repair.start)%1.8)/1.8; if(Math.abs(phase-this.repair.target)<=.16){this.repair.progress++;if(this.repair.progress>=3){this.lightsOut=false;this.commsOut=false;this.repair=null;}else{this.repair.start=this.time;this.repair.target=.25+this.random()*.5;}}else{this.repair.progress=0;this.repair.start=this.time;}}
       } else if(command.interact&&!p.input.interact){
         const d=this.map.doors.filter(d=>distance(p,d)<3.2).sort((a,b)=>distance(p,a)-distance(p,b))[0];
         if(d && (d.closet || !d.open || !this.players.some(q=>q.alive&&distance(q,d)<1.6))){
@@ -336,6 +339,7 @@
       if (this.phase === 'vote' && (this.time >= this.deadline || (this.people.size > 0 && [...this.people.keys()].every(id => this.votes.has(id))))) this.startRound();
       else if (this.phase === 'result' && this.time >= this.deadline) this.beginVote();
       if (this.phase !== 'play') return;
+      if(this.repair){const p=this.players.find(p=>p.id===this.repair.id);if(!p?.alive||distance(p,this.electrical)>=2.5||!clearLine(this.map,p,this.electrical))this.repair=null;}
       const ready = this.time >= this.armedAt;
       if (ready && !this.weaponsReady) {
         for (const p of this.players) if (p.alive && p.role !== ROLE.innocent) p.armed = true;
@@ -395,6 +399,7 @@
         choices:this.phase === 'vote' ? this.choices.map(map => ({map,count:[...this.votes.values()].filter(choice => choice === map).length})) : [],
         vote:this.votes.get(id), map:this.map?.id, result:this.result, fill:this.fill,
         abilities:self?.role===ROLE.murderer?{rush:Math.max(0,Math.ceil((self.rushCooldown||0)-this.time)),sense:Math.max(0,Math.ceil((self.senseCooldown||0)-this.time)),sensing:self.senseUntil>this.time}:null,
+        commsOut:this.phase==="play" && !!this.commsOut, repair:this.repair?.id===id?this.repair:null,
         lightsOut:this.phase==="play" && !!this.lightsOut, electrical:this.electrical, lightsCooldown:Math.max(0,Math.ceil((self?.lightsCooldown||0)-this.time)),
         role:self?.role, armed:!!self?.armed, coinsEarned:this.people.get(id)?.coins ?? 0,
         players:this.players.map(p => ({
