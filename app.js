@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.33";
+const APP_VERSION = "7.1.34";
 const UPDATE_LOG = [
+  { version: "7.1.34", notes: ["Backrooms WebGL 3D overhaul, first-person mouse controls and streamed geometry."] },
   { version: "7.1.27", notes: ["Infinite Backrooms chunks and optional manual server migration."] },
   { version: "7.1.26", notes: ["Fix Backrooms Escape game tab registration and opening."] },
   { version: "7.1.25", notes: ["Backrooms Escape pregame lobby with player roster and host-controlled start."] },
