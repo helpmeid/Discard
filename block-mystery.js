@@ -2,7 +2,7 @@
   'use strict';
 
   const {Match, MAX_PLAYERS, cosmetics, cleanLook, cleanInput, clearLine, move} = root.BlockMysteryCore;
-  const {maps,arena} = root.BlockMysteryMaps;
+  const {maps,arena,TILE} = root.BlockMysteryMaps;
   let prediction=null,predictionMap=null,predictionRound=-1,predictionDoors='',predictionSnapshot=-1;
   const {Room, codePattern} = root.BlockMysteryNet;
   const labels = {skin:'Skin tone',shirt:'Top',pants:'Bottoms',hair:'Hair',face:'Face',accessory:'Accessory',knife:'Knife skin',gun:'Gun skin',effect:'Weapon effect'};
@@ -79,7 +79,9 @@
     comms.style.cssText='position:absolute;right:12px;top:105px;pointer-events:auto;z-index:5';
     const repairPanel=element('div',{});repairPanel.style.cssText='position:absolute;left:50%;top:32%;transform:translateX(-50%);width:min(300px,75%);padding:14px;background:#17212f;color:white;border:1px solid #8796ac;border-radius:10px;pointer-events:auto;z-index:6';
     const repairText=element('div',{}),track=element('div',{}),target=element('div',{}),needle=element('div',{});track.style.cssText='position:relative;height:22px;background:#394657;margin:12px 0';target.style.cssText='position:absolute;height:100%;background:#39a86b';needle.style.cssText='position:absolute;height:100%;width:4px;background:white';track.append(target,needle);repairPanel.append(repairText,track,button('Repair [G]',()=>{interact=true;canvas.focus();}));
-    const hud=element('div',{class:'bm-hud'},names,top,aim,hint,spectate,result,tool,cameraToggle,sabotage,comms,repairPanel);
+    const sabotageMap=element('canvas',{width:240,height:180,'aria-label':'Sabotage repair minimap',hidden:''});
+    sabotageMap.style.cssText='position:absolute;right:12px;top:65px;width:min(160px,35%);height:auto;background:#101722;border:1px solid #8796ac;border-radius:8px;pointer-events:none;z-index:5';
+    const hud=element('div',{class:'bm-hud'},names,top,aim,hint,spectate,result,tool,cameraToggle,sabotage,comms,repairPanel,sabotageMap);
     const thumb=element('div',{class:'bm-thumb'});
     const stick=element('div',{class:'bm-stick','aria-label':'Move joystick'},thumb);
     const moveZone=element('div',{class:'bm-move-zone'},stick);
@@ -93,7 +95,7 @@
     const stage=element('div',{class:'bm-stage'},canvas,menu,hud,touch);
     shell.append(header,stage);
     document.body.append(shell);
-    nodes={shell,stage,canvas,pane,menu,hud,top,balance,exit,names,aim,hint,spectate,focusName,result,touch,moveZone,stick,thumb,strike,tool,toolIcon,cameraToggle,sabotage,comms,repairPanel,repairText,target,needle,labels:new Map()};
+    nodes={shell,stage,canvas,pane,menu,hud,top,balance,exit,names,aim,hint,spectate,focusName,result,touch,moveZone,stick,thumb,strike,tool,toolIcon,cameraToggle,sabotage,comms,repairPanel,repairText,target,needle,sabotageMap,labels:new Map()};
     bindPointers();
     canvas.addEventListener('webglcontextlost',()=>{if(active) setStatus('3D graphics were interrupted. Waiting for the browser to restore them.');});
     canvas.addEventListener('webglcontextrestored',()=>{if(active) setStatus('');});
@@ -647,6 +649,26 @@
 
   const touchControls=()=>matchMedia('(any-pointer: coarse)').matches;
 
+  let pingMap=null;
+  function drawSabotageMap(self){
+    if(!pingMap || pingMap.id!==state.map) pingMap=arena(maps[state.map]);
+    const c=nodes.sabotageMap,ctx=c.getContext('2d');
+    if(!ctx)return;
+    const w=c.width,h=c.height,scale=Math.min((w-16)/pingMap.width,(h-30)/pingMap.depth);
+    const ox=(w-pingMap.width*scale)/2,oy=22;
+    ctx.fillStyle='#101722';ctx.fillRect(0,0,w,h);
+    for(let j=0;j<pingMap.depth;j++)for(let i=0;i<pingMap.width;i++){
+      ctx.fillStyle=pingMap.grid[j][i]?'#475569':'#202e40';
+      ctx.fillRect(ox+i*scale,oy+j*scale,scale+.2,scale+.2);
+    }
+    const dot=(p,r,color)=>{ctx.beginPath();ctx.arc(ox+p.x/TILE*scale,oy+p.z/TILE*scale,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();};
+    dot(self,4,'#60d9ff');
+    const e=state.electrical,x=ox+e.x/TILE*scale,y=oy+e.z/TILE*scale;
+    ctx.beginPath();ctx.arc(x,y,7+3*(1+Math.sin(performance.now()/180)),0,Math.PI*2);ctx.strokeStyle='#ff5555';ctx.lineWidth=2;ctx.stroke();
+    dot(e,5,'#ff4545');
+    ctx.font='bold 12px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('Electrical repair',w/2,15);
+  }
+
   function paintHud(force) {
     const self=state.players.find(p=>p.id===me);
     const playing=state.phase==='play';
@@ -664,7 +686,12 @@
     nodes.repairPanel.hidden=!alive||!state.repair||!(state.lightsOut||state.oxygenOut);
     if(!nodes.repairPanel.hidden){const r=state.repair;nodes.repairText.textContent='Electrical repair · '+r.progress+'/3 · Press in green';nodes.target.style.left=((r.target-.16)*100)+'%';nodes.target.style.width='32%';nodes.needle.style.left=(((Math.max(0,state.time-r.start)%1.8)/1.8)*100)+'%';}
     nodes.sabotage.textContent=state.lightsOut?'Lights out':state.lightsCooldown?'Lights · '+state.lightsCooldown+'s':'Sabotage lights [L]';
-    if(alive && state.role!=='Murderer' && (state.lightsOut||state.oxygenOut) && state.electrical){const dx=state.electrical.x-self.x,dz=state.electrical.z-self.z;const d=Math.hypot(dx,dz);chips.push(d<2.5?'Electrical · G / Interact to repair':(state.oxygenOut?'Oxygen emergency · Electrical ':'Lights out · Electrical ')+Math.round(d)+'m '+(Math.abs(dx)>Math.abs(dz)?(dx>0?'east':'west'):(dz>0?'south':'north')));}
+    const showPing=alive && state.role!=='Murderer' && (state.lightsOut||state.oxygenOut) && state.electrical;
+    nodes.sabotageMap.hidden=!showPing;
+    if(showPing){
+      drawSabotageMap(self);
+      if(Math.hypot(state.electrical.x-self.x,state.electrical.z-self.z)<2.5) chips.push('Electrical · G / Interact to repair');
+    }
     if(playing && state.oxygenOut) chips.push('OXYGEN FAILURE · '+state.oxygenSeconds+'s');
     const key=chips.join('|');
     if(nodes.top.dataset.key!==key) {
