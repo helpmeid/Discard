@@ -25,7 +25,7 @@
     yaw:clamp(raw?.yaw,-Math.PI,Math.PI), pitch:clamp(raw?.pitch,-.55,.45),
     moveYaw:Number.isFinite(raw?.moveYaw) ? clamp(raw.moveYaw,-Math.PI,Math.PI) : undefined,
     strafe:raw?.strafe === true,
-    interact:raw?.interact===true, attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
+    interact:raw?.interact===true, attack:raw?.attack === true, throwKnife:raw?.throwKnife === true, ability:raw?.ability==="rush"||raw?.ability==="sense"||raw?.ability==="lights"?raw.ability:"", jump:raw?.jump === true, equip:raw?.equip === true,
   });
   const deltaAngle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -184,6 +184,8 @@
       this.events = [];
       this.sequence = 0;
       this.witnessed = false;
+      this.lightsOut=false;
+      this.electrical=this.map.open.find(p=>!this.map.doors.some(d=>distance(p,d)<2))||this.map.open[0];
       const entrants = [...this.people.values()];
       const names = ['Rook','Nova','Jules','Pip','Echo','Quinn','Ash','Fern','Kit','Indigo','Wren'];
       for (let i = 0; this.fill && entrants.length < MAX_PLAYERS; i++) {
@@ -231,10 +233,13 @@
       if (command.equip && !p.input.equip) p.drawn = p.armed && !p.drawn;
       if((command.attack || command.throwKnife) && !p.attackPending) p.attackPending = command;
       if(p.role===ROLE.murderer && p.armed && command.ability && !p.input.ability){
+        if(command.ability==="lights" && !this.lightsOut && this.time >= (p.lightsCooldown||0)){this.lightsOut=true;p.lightsCooldown=this.time+25;}
         if(command.ability==="rush" && this.time >= (p.rushCooldown||0)){p.rushUntil=this.time+3;p.rushCooldown=this.time+18;}
         if(command.ability==="sense" && this.time >= (p.senseCooldown||0)){p.senseUntil=this.time+4;p.senseCooldown=this.time+25;}
       }
-      if(command.interact&&!p.input.interact){
+      if(command.interact&&!p.input.interact && this.lightsOut && p.role!==ROLE.murderer && distance(p,this.electrical)<2.5 && clearLine(this.map,p,this.electrical)){
+        this.lightsOut=false;
+      } else if(command.interact&&!p.input.interact){
         const d=this.map.doors.filter(d=>distance(p,d)<3.2).sort((a,b)=>distance(p,a)-distance(p,b))[0];
         if(d && (d.closet || !d.open || !this.players.some(q=>q.alive&&distance(q,d)<1.6))){
           d.open=!d.open;this.map.grid[d.j][d.i]=d.open||d.closet?0:1;
@@ -249,7 +254,7 @@
       const others = this.players.filter(q => q !== p && q.alive);
       const killer = others.find(q => q.role === ROLE.murderer);
       const nearest = others.sort((a,b) => distance(p,a)-distance(p,b))[0];
-      const sees = q => q && clearLine(this.map,p,q);
+      const sees = q => q && (!this.lightsOut || p.role===ROLE.murderer || distance(p,q)<5) && clearLine(this.map,p,q);
       const mayAttack = this.time >= this.armedAt;
       const hunt = mayAttack && p.role === ROLE.murderer && nearest;
       const arrest = mayAttack && p.armed && p.role !== ROLE.murderer && killer && (this.witnessed || (killer.drawn && sees(killer)));
@@ -390,6 +395,7 @@
         choices:this.phase === 'vote' ? this.choices.map(map => ({map,count:[...this.votes.values()].filter(choice => choice === map).length})) : [],
         vote:this.votes.get(id), map:this.map?.id, result:this.result, fill:this.fill,
         abilities:self?.role===ROLE.murderer?{rush:Math.max(0,Math.ceil((self.rushCooldown||0)-this.time)),sense:Math.max(0,Math.ceil((self.senseCooldown||0)-this.time)),sensing:self.senseUntil>this.time}:null,
+        lightsOut:this.phase==="play" && !!this.lightsOut, electrical:this.electrical, lightsCooldown:Math.max(0,Math.ceil((self?.lightsCooldown||0)-this.time)),
         role:self?.role, armed:!!self?.armed, coinsEarned:this.people.get(id)?.coins ?? 0,
         players:this.players.map(p => ({
           id:p.id,name:p.name,bot:p.bot,look:((p.drawn && p.alive)||p.id===id||this.phase==='result')
