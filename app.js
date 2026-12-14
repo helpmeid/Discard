@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.5.0";
+const APP_VERSION = "7.5.1";
 const UPDATE_LOG = [
+  { version: "7.5.1", notes: ["Open classic Backrooms layouts, patterned wallpaper and manual E pickups."] },
   { version: "7.5.0", notes: ["Version milestone for the Backrooms expansion."] },
   { version: "7.1.39", notes: ["Remove abruptly appearing fake explorers and phantom radar teammates in Backrooms."] },
   { version: "7.1.38", notes: ["Backrooms connected creature joints, improved pickups, wall collision and sanity recovery in lit rooms."] },
