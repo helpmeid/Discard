@@ -1516,7 +1516,15 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
 .arcade-chess .chess-premove{box-shadow:inset 0 0 0 4px #ff9b42,inset 0 0 20px #ff9b4288!important}
 .arcade-chess .arcade-target{box-shadow:inset 0 0 16px #4ef6b477}
 .arcade-chess-piece{filter:drop-shadow(0 4px 3px #0009)}
-</style></head>
+</style><style id="uniform-game-cards">
+#gamesHub .hub-library{grid-auto-rows:1fr;align-items:stretch}
+#gamesHub .hub-library>.hub-game{display:flex;flex-direction:column;min-width:0;height:100%;box-sizing:border-box;overflow:hidden}
+#gamesHub .hub-library>.hub-game>:is(.hub-art,.br-cover){width:100%;height:auto;min-height:0;aspect-ratio:2/1;flex:0 0 auto;box-sizing:border-box}
+#gamesHub .hub-library>.hub-game>.hub-text{display:flex;flex-direction:column;flex:1;min-width:0}
+#gamesHub .hub-library>.hub-game .hub-description{min-height:2.8em}
+#gamesHub .hub-library>.hub-game .profile-btn{flex-shrink:0}
+</style>
+</head>
 <body>
   <div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
   <div class="profile-modal hidden" id="profileModal"><div class="profile-card" role="dialog" aria-modal="true" aria-label="Profile" id="profileCard"></div></div>
@@ -1789,7 +1797,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="app.js?v=7.5.15"></script>
+  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="app.js?v=7.5.16"></script>
   <script src="arcade-chess.js?v=3"></script>
   <script src="arcade-board-ai.js?v=2"></script>
   <script src="arcade-board-lobby.js?v=1"></script>
