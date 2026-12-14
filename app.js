@@ -297,6 +297,7 @@ let preferenceSaveTimer = null;
 const APP_VERSION = "7.5.4";
 const UPDATE_LOG = [
   { version: "7.5.4", notes: ["Backrooms extended glitch warning and scarier creature model."] },
+  { version: "7.5.4", notes: ["Consistent yellow Backrooms materials, earlier interference and scarier creature."] },
   { version: "7.5.3", notes: ["Redesigned Backrooms card, room-code lobby and customizable hazmat locker."] },
   { version: "7.5.2", notes: ["Backrooms monster sight-based pursuit, sprinting, smoother navigation and organic gait."] },
   { version: "7.5.1", notes: ["Open classic Backrooms layouts, patterned wallpaper and manual E pickups."] },
