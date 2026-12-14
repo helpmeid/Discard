@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.1.35";
+const APP_VERSION = "7.1.36";
 const UPDATE_LOG = [
+  { version: "7.1.36", notes: ["Backrooms survival expansion: sanity, hallucinations, revives, spectating, environmental zones and horror audio."] },
   { version: "7.1.35", notes: ["Backrooms: open rooms, darker lighting, proximity radar, hazmat suits and rare mimic entity."] },
   { version: "7.1.34", notes: ["Backrooms WebGL 3D overhaul, first-person mouse controls and streamed geometry."] },
   { version: "7.1.27", notes: ["Infinite Backrooms chunks and optional manual server migration."] },
