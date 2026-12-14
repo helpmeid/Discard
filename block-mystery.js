@@ -3,7 +3,7 @@
 
   const {Match, MAX_PLAYERS, cosmetics, cleanLook, cleanInput, clearLine, move} = root.BlockMysteryCore;
   const {maps,arena} = root.BlockMysteryMaps;
-  let prediction=null,predictionMap=null,predictionRound=-1;
+  let prediction=null,predictionMap=null,predictionRound=-1,predictionDoors='',predictionSnapshot=-1;
   const {Room, codePattern} = root.BlockMysteryNet;
   const labels = {skin:'Skin tone',shirt:'Top',pants:'Bottoms',hair:'Hair',face:'Face',accessory:'Accessory',knife:'Knife skin',gun:'Gun skin',effect:'Weapon effect'};
   const roleText = {
@@ -465,7 +465,7 @@
       const self=state?.players.find(a=>a.id===me);
       const playing=state?.phase==='play' && self?.alive;
       nextSend=now+(playing?25:750);
-      const sent=room.send(hostId,playing ? {type:'input',command:command()} : {type:'ping'},true);
+      const urgent=attack||throwKnife||ability||interact||jump||equip;const sent=room.send(hostId,playing ? {type:'input',command:command()} : {type:'ping'},!urgent);
       if(sent) { attack=false; throwKnife=false; ability=""; interact=false; jump=false; equip=false; }
     }
     if(room && now>=nextPing) {
@@ -742,13 +742,12 @@
     let renderState=state;
     const self=state?.players.find(p=>p.id===me);
     if(mode==='guest'&&state?.phase==='play'&&self?.alive){
-      if(!prediction||predictionRound!==state.round||predictionMap?.id!==state.map){prediction={...self};predictionMap=arena(maps[state.map]);predictionRound=state.round;}
-      for(const door of state.doors||[])predictionMap.grid[door.j][door.i]=door.open||door.closet?0:1;
-      predictionMap.doors=state.doors||[];
+      if(!prediction||predictionRound!==state.round||predictionMap?.id!==state.map){prediction={...self};predictionMap=arena(maps[state.map]);predictionRound=state.round;predictionDoors='';predictionSnapshot=-1;}
+      const doorKey=(state.doors||[]).map(d=>d.open?'1':'0').join('');if(doorKey!==predictionDoors){for(const door of state.doors||[])predictionMap.grid[door.j][door.i]=door.open||door.closet?0:1;predictionMap.doors=state.doors||[];predictionDoors=doorKey;}
       const a=command(),h=a.moveYaw??a.yaw,dx=Math.sin(h)*a.z-Math.cos(h)*a.x,dz=Math.cos(h)*a.z+Math.sin(h)*a.x,len=Math.max(1,Math.hypot(dx,dz));
-      const error=Math.hypot(self.x-prediction.x,self.z-prediction.z);
-      if(error>2){prediction.x=self.x;prediction.z=self.z;}else if(error>.55||len===1&&Math.hypot(dx,dz)<.01){const blend=1-Math.exp(-dt*9);move(predictionMap,prediction,(self.x-prediction.x)*blend,(self.z-prediction.z)*blend);}
-      move(predictionMap,prediction,dx*6.4*dt/len,dz*6.4*dt/len);
+      const moving=Math.hypot(dx,dz)>.01,speed=6.4*(state.abilities?.rushing?1.45:1);
+      if(predictionSnapshot!==state.time){predictionSnapshot=state.time;const ex=self.x-prediction.x,ez=self.z-prediction.z,error=Math.hypot(ex,ez);if(error>3){prediction.x=self.x;prediction.z=self.z;}else if(!moving||error>1.1){const blend=moving?.16:.4;move(predictionMap,prediction,ex*blend,ez*blend);}}
+      move(predictionMap,prediction,dx*speed*dt/len,dz*speed*dt/len);
       renderState={...state,players:state.players.map(p=>p.id===me?{...p,x:prediction.x,z:prediction.z}:p)};
     }else prediction=null;
     const image=renderer.draw(renderState,me,watchId,{yaw,pitch,zoom,knifeCharge:knifeChargeAt?Math.min(1,(performance.now()-knifeChargeAt)/900):0,shiftLock:shiftLock || (touchControls() && Boolean(state?.players.find(p=>p.id===me)?.weapon))},look,dt);
