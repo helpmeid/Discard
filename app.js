@@ -294,7 +294,7 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.5.20";
+const APP_VERSION = "7.5.21";
 const UPDATE_LOG = [
   { version: "7.5.16", notes: ["Uniform game card sizes across the Games tab."] },
   { version: "7.5.15", notes: ["Improved monster hearing, memory, corner stalking and attack collision."] },
