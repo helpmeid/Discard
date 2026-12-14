@@ -294,8 +294,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.5.12";
+const APP_VERSION = "7.5.13";
 const UPDATE_LOG = [
+  { version: "7.5.13", notes: ["Stealth monster phases, locker searches, inventory supplies, environment marks and adaptive graphics."] },
   { version: "7.5.12", notes: ["Camera-facing chunk streaming and independent monster navigation."] },
   { version: "7.5.11", notes: ["Two-stage cabinet looting, item prompts, persistent monster tracking and Shift sprint."] },
   { version: "7.5.9", notes: ["Wall-mounted persistent lockers, full viewport and monster stalking."] },
