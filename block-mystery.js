@@ -654,7 +654,7 @@
     const roundLabel=maps[state.map].name;
     const seconds=Math.floor(state.seconds/60)+':'+String(state.seconds%60).padStart(2,'0');
     const chips=[roundLabel,'Round '+state.round+' · '+seconds,state.role||'Spectator'];
-    if(alive && state.abilities) chips.push('R Rush '+(state.abilities.rush||'Ready')+' · T Sense '+(state.abilities.sense||'Ready'));
+    if(alive && state.abilities) chips.push('R Rush '+(state.abilities.rush||'Ready')+' · T Sense '+(state.abilities.sensing?'ACTIVE':state.abilities.sense||'Ready'));
     if(state.warmup && alive) chips.push('Weapons in '+state.warmup+'s');
     const blackout=alive && state.lightsOut && state.role!=='Murderer';
     nodes.canvas.style.filter=blackout?'brightness(.22)':'none';
@@ -702,7 +702,9 @@
     if(frame) for(const p of frame.people) {
       if(p===frame.follow || !p.alive || (state?.lightsOut && state.role!=='Murderer' && Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>2) || (!state?.abilities?.sensing && (Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>4 ||
         !clearLine(frame.map,frame.follow,p)))) continue;
+      const sensing=Boolean(state?.abilities?.sensing);
       const projected=renderer.project(p.x,2.33+p.y,p.z);
+      if(sensing && (!projected.visible || projected.x<3 || projected.x>97 || projected.y<8 || projected.y>95)){const angle=Math.atan2(p.x-frame.follow.x,p.z-frame.follow.z)-frame.follow.yaw;projected.x=50+Math.sin(angle)*43;projected.y=50-Math.cos(angle)*35;projected.visible=true;}
       if(!projected.visible || projected.x<3 || projected.x>97 || projected.y<8 || projected.y>95) continue;
       if(!nodes.labels.has(p.id)) {
         const label=element('span',{class:'bm-name'});
@@ -710,7 +712,8 @@
         nodes.names.append(label);
       }
       const label=nodes.labels.get(p.id);
-      label.textContent=p.name+(p.bot?' · NPC':'');
+      label.textContent=sensing?'◆ '+p.name+' · '+Math.round(Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z))+'m':p.name+(p.bot?' · NPC':'');
+      label.style.color=sensing?'#ff5555':'';label.style.background=sensing?'rgba(40,0,0,.85)':'';label.style.zIndex=sensing?'10':'';
       label.style.left=projected.x+'%'; label.style.top=projected.y+'%';
       show.add(p.id);
     }
