@@ -73,7 +73,9 @@
     const toolIcon=element('span',{class:'bm-tool-icon','aria-hidden':'true'});
     tool.append(element('kbd',{},'1'),toolIcon);
     const cameraToggle=button('Camera lock',toggleLock,'bm-camera-toggle');
-    const hud=element('div',{class:'bm-hud'},names,top,aim,hint,spectate,result,tool,cameraToggle);
+    const sabotage=button('Sabotage lights',()=>{ability='lights';canvas.focus();},'bm-pill');
+    sabotage.style.cssText='position:absolute;right:12px;top:65px;pointer-events:auto;z-index:5';
+    const hud=element('div',{class:'bm-hud'},names,top,aim,hint,spectate,result,tool,cameraToggle,sabotage);
     const thumb=element('div',{class:'bm-thumb'});
     const stick=element('div',{class:'bm-stick','aria-label':'Move joystick'},thumb);
     const moveZone=element('div',{class:'bm-move-zone'},stick);
@@ -83,11 +85,11 @@
       control.addEventListener('pointerdown',e=>{e.preventDefault();action();});
       control.addEventListener('click',e=>{if(!e.detail)action();});
     }
-    const touch=element('div',{class:'bm-touch'},moveZone,element('div',{class:'bm-touch-actions'},jumpButton,strike,button('Throw',()=>fire(undefined,true),'bm-strike'),button('Rush',()=>ability='rush','bm-strike'),button('Sense',()=>ability='sense','bm-strike'),button('Door',()=>interact=true,'bm-strike')));
+    const touch=element('div',{class:'bm-touch'},moveZone,element('div',{class:'bm-touch-actions'},jumpButton,strike,button('Throw',()=>fire(undefined,true),'bm-strike'),button('Rush',()=>ability='rush','bm-strike'),button('Sense',()=>ability='sense','bm-strike'),button('Interact',()=>interact=true,'bm-strike')));
     const stage=element('div',{class:'bm-stage'},canvas,menu,hud,touch);
     shell.append(header,stage);
     document.body.append(shell);
-    nodes={shell,stage,canvas,pane,menu,hud,top,balance,exit,names,aim,hint,spectate,focusName,result,touch,moveZone,stick,thumb,strike,tool,toolIcon,cameraToggle,labels:new Map()};
+    nodes={shell,stage,canvas,pane,menu,hud,top,balance,exit,names,aim,hint,spectate,focusName,result,touch,moveZone,stick,thumb,strike,tool,toolIcon,cameraToggle,sabotage,labels:new Map()};
     bindPointers();
     canvas.addEventListener('webglcontextlost',()=>{if(active) setStatus('3D graphics were interrupted. Waiting for the browser to restore them.');});
     canvas.addEventListener('webglcontextrestored',()=>{if(active) setStatus('');});
@@ -240,6 +242,7 @@
     if(e.code==='KeyG') interact=true;
     if(e.code==='KeyR') ability='rush';
     if(e.code==='KeyT') ability='sense';
+    if(e.code==='KeyL') ability='lights';
     if(e.code==='KeyQ' || e.code==='Digit1') equip=true;
     if(e.code==='ShiftLeft' || e.code==='ShiftRight') toggleLock();
     if(e.code==='KeyI') changeZoom(-1);
@@ -648,6 +651,12 @@
     const chips=[roundLabel,'Round '+state.round+' · '+seconds,state.role||'Spectator'];
     if(alive && state.abilities) chips.push('R Rush '+(state.abilities.rush||'Ready')+' · T Sense '+(state.abilities.sense||'Ready'));
     if(state.warmup && alive) chips.push('Weapons in '+state.warmup+'s');
+    const blackout=alive && state.lightsOut && state.role!=='Murderer';
+    nodes.canvas.style.filter=blackout?'brightness(.22)':'none';
+    nodes.sabotage.hidden=!alive||state.role!=='Murderer';
+    nodes.sabotage.disabled=!state.armed||state.lightsOut||state.lightsCooldown>0;
+    nodes.sabotage.textContent=state.lightsOut?'Lights out':state.lightsCooldown?'Lights · '+state.lightsCooldown+'s':'Sabotage lights [L]';
+    if(blackout && state.electrical){const dx=state.electrical.x-self.x,dz=state.electrical.z-self.z;const d=Math.hypot(dx,dz);chips.push(d<2.5?'Electrical · G / Interact to repair':'Lights out · Electrical '+Math.round(d)+'m '+(Math.abs(dx)>Math.abs(dz)?(dx>0?'east':'west'):(dz>0?'south':'north')));}
     const key=chips.join('|');
     if(nodes.top.dataset.key!==key) {
       nodes.top.dataset.key=key;
@@ -682,7 +691,7 @@
   function drawNames(frame) {
     const show=new Set();
     if(frame) for(const p of frame.people) {
-      if(p===frame.follow || !p.alive || (!state?.abilities?.sensing && (Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>4 ||
+      if(p===frame.follow || !p.alive || (state?.lightsOut && state.role!=='Murderer' && Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>2) || (!state?.abilities?.sensing && (Math.hypot(p.x-frame.follow.x,p.z-frame.follow.z)>4 ||
         !clearLine(frame.map,frame.follow,p)))) continue;
       const projected=renderer.project(p.x,2.33+p.y,p.z);
       if(!projected.visible || projected.x<3 || projected.x>97 || projected.y<8 || projected.y>95) continue;
