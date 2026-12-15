@@ -92,7 +92,7 @@ function combat() {
   game.start();
   advance(game,1.1);
   advance(game,4.1);
-  game.map={width:5,depth:5,grid:Array.from({length:5},()=>[0,0,0,0,0])};
+  game.map={width:5,depth:5,grid:Array.from({length:5},()=>[0,0,0,0,0]),open:Array.from({length:25},(_,i)=>({x:(i%5+.5)*2,z:(Math.floor(i/5)+.5)*2}))};
   game.coinSpots=[];
   const killer=game.players.find(p=>p.role===ROLE.murderer);
   const sheriff=game.players.find(p=>p.role===ROLE.sheriff);
