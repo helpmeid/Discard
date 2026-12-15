@@ -80,13 +80,14 @@ function unoClose() {
 }
 
 function unoEndLocal() {
+  if (uno?.hostId === state.me.id && uno.sessionId) window.discardJoinFriend?.stop("uno", uno.sessionId);
   uno = null;
   unoPicking = null;
   unoClose();
 }
 
 function unoChat() {
-  return state.chats.find(chat => chat.id === uno?.chatId);
+  return uno?.chatId ? state.chats.find(chat => chat.id === uno.chatId) : null;
 }
 
 function unoBroadcast(payload) {
@@ -110,6 +111,38 @@ function unoInviteMissing() {
   });
 }
 
+const unoMakeCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
+
+function unoHostLobby() {
+  if (uno) {
+    unoModal.classList.remove("hidden");
+    renderUno();
+    return;
+  }
+  uno = {
+    id: randomId(16), chatId: null, code: unoMakeCode(), sessionId: `uno-${randomId(12)}`,
+    hostId: state.me.id, players: [state.me.id], phase: "lobby", rules: cleanUnoRules(defaultUnoRules), roundWins: {}
+  };
+  window.discardJoinFriend?.host("uno", "Uno", uno.sessionId, uno.code, "hosting");
+  unoModal.classList.remove("hidden");
+  renderUno();
+}
+
+function unoJoinLobby(code) {
+  code = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z]{5}$/.test(code)) return false;
+  if (uno) {
+    unoModal.classList.remove("hidden");
+    renderUno();
+    return true;
+  }
+  uno = { id: "", chatId: null, code, hostId: null, players: [], phase: "joining", rules: cleanUnoRules(defaultUnoRules) };
+  unoModal.classList.remove("hidden");
+  renderUno();
+  Object.keys(state.friends || {}).forEach(id => unoSend(id, { t: "uno-code-lookup", code }));
+  return true;
+}
+
 function startUnoInvite(chat, mode = "classic") {
   if (uno) {
     unoModal.classList.remove("hidden");
@@ -123,7 +156,10 @@ function startUnoInvite(chat, mode = "classic") {
   renderUno();
 }
 
-window.launchUnoFromExperimental = (mode = "classic") => {
+window.launchUnoFromExperimental = () => { unoHostLobby(); };
+window.joinUnoFromExperimental = code => unoJoinLobby(code);
+
+window.launchUnoChatFromExperimental = (mode = "classic") => {
   if (uno) {
     unoModal.classList.remove("hidden");
     renderUno();
@@ -142,6 +178,7 @@ window.launchUnoFromExperimental = (mode = "classic") => {
 
 function unoLeave() {
   if (!uno) return unoClose();
+  if (uno.hostId === state.me.id && uno.sessionId) window.discardJoinFriend?.stop("uno", uno.sessionId);
   const active = uno.phase === "play";
   if (active && !confirm(unoHost() ? "Leave Uno? This ends the game for everyone." : "Leave Uno? You will drop out of the game.")) return;
   if (unoHost()) unoBroadcast({ t: "uno-end", gameId: uno.id });
@@ -190,6 +227,7 @@ function unoAdvance(steps = 1) {
 
 function unoStartGame() {
   if (!unoHost() || !["lobby", "finished"].includes(uno.phase) || uno.players.length < 2) return;
+  if (uno.sessionId) window.discardJoinFriend?.host("uno", "Uno", uno.sessionId, uno.code, "in-game");
   uno.pile = unoShuffle(unoDeck());
   uno.hands = {};
   uno.pending = 0;
@@ -386,6 +424,39 @@ const cleanUnoPlayers = players => (Array.isArray(players) && players.length <= 
 
 function unoHandle(from, data) {
   switch (data.t) {
+    case "uno-code-lookup": {
+      if (uno?.hostId === state.me.id && uno.phase === "lobby" && uno.code === data.code) {
+        unoSend(from, { t: "uno-code-found", code: uno.code, gameId: uno.id, hostId: state.me.id, sessionId: uno.sessionId });
+      }
+      return true;
+    }
+    case "uno-code-found": {
+      if (uno?.phase !== "joining" || uno.code !== data.code || typeof data.gameId !== "string" || typeof data.hostId !== "string") return true;
+      uno.id = data.gameId;
+      uno.hostId = data.hostId;
+      uno.sessionId = data.sessionId;
+      uno.phase = "invited";
+      unoSend(data.hostId, { t: "uno-code-join", code: data.code, gameId: data.gameId });
+      renderUno();
+      return true;
+    }
+    case "uno-code-join": {
+      if (!uno || !unoHost() || uno.phase !== "lobby" || data.code !== uno.code) return true;
+      if (uno.kicked?.has(from)) {
+        unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "The host removed you from the lobby." });
+        return true;
+      }
+      if (!uno.players.includes(from)) {
+        if (uno.players.length >= unoMaxPlayers) {
+          unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "This game is full." });
+          return true;
+        }
+        uno.players.push(from);
+      }
+      unoBroadcast({ t: "uno-lobby", gameId: uno.id, players: uno.players, rules: uno.rules });
+      renderUno();
+      return true;
+    }
     case "uno-invite": {
       const chat = chatForSender(from, data.chatId);
       if (!chat || (!chat.isGroup && !state.friends[from]) || !safeIdPattern.test(data.gameId || "")) return true;
@@ -409,7 +480,7 @@ function unoHandle(from, data) {
         unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "That game has already started." });
         return true;
       }
-      if (!unoChat()?.members.includes(from)) return true;
+      if (!unoChat()?.members.includes(from) && uno.chatId) return true;
       if (!uno.players.includes(from)) {
         if (uno.players.length >= unoMaxPlayers) {
           unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "This game is full." });
@@ -582,7 +653,9 @@ function unoInviteView() {
   actions.append(gameButton("Join game", () => {
     uno.phase = "lobby";
     uno.players = [uno.hostId, state.me.id];
-    unoSend(uno.hostId, { t: "uno-join", gameId: uno.id });
+    unoSend(uno.hostId, uno.chatId
+      ? { t: "uno-join", gameId: uno.id }
+      : { t: "uno-code-join", code: uno.code, gameId: uno.id });
     renderUno();
   }, "profile-btn primary"), gameButton("Decline", () => {
     declinedUnoGames.add(uno.id);
@@ -667,7 +740,9 @@ function unoLobbyView() {
   const body = gameElement("div", "game-body game-center");
   const host = unoHost();
   const modeName = unoModePresets[uno.rules?.mode]?.name || "Custom rules";
-  body.append(unoLogo("uno-logo-big"), gameElement("span", "uno-mode-badge", modeName), gameElement("p", "game-text", host ? "Invite your chat to play" : "Waiting for the host to start"),
+  body.append(unoLogo("uno-logo-big"), gameElement("span", "uno-mode-badge", modeName));
+  if (host && uno.code) body.append(gameElement("p", "uno-lobby-code", `Lobby code: ${uno.code}`));
+  body.append(gameElement("p", "game-text", host ? "Invite friends or share the lobby code" : "Waiting for the host to start"),
     gameElement("p", "game-hint", "Play a card that matches the top card's color or number. Special cards skip, reverse, or make others draw. 2 to 8 players."));
   unoPlayerChips(body, false);
   body.append(unoRulesView(host));
@@ -836,11 +911,18 @@ function renderUno() {
   autoFullscreenOnStart(unoModal, uno);
   const modeName = unoModePresets[uno.rules?.mode]?.name || "Custom rules";
   const subtitle = ({
-    invited: "Card game", lobby: `${modeName} · Lobby · ${uno.players.length} / ${unoMaxPlayers} players`, play: `${modeName} · Match the top card`,
+    invited: "Card game", joining: `Joining ${uno.code || "lobby"}`, lobby: `${modeName} · Lobby · ${uno.players.length} / ${unoMaxPlayers} players`, play: `${modeName} · Match the top card`,
     finished: `${modeName} · Game over`, ended: "Game ended"
   })[uno.phase] || "Card game";
   let body;
-  if (uno.phase === "invited") body = unoInviteView();
+  if (uno.phase === "joining") {
+    body = gameElement("div", "game-body game-center");
+    body.append(unoLogo("uno-logo-big"), gameElement("p", "game-text", `Looking for lobby ${uno.code}…`), gameElement("p", "game-hint", "Make sure the host added you as a friend."));
+    const actions = gameElement("div", "game-actions");
+    actions.append(gameButton("Cancel", unoEndLocal));
+    body.append(actions);
+  }
+  else if (uno.phase === "invited") body = unoInviteView();
   else if (uno.phase === "lobby") body = unoLobbyView();
   else if (uno.phase === "ended") {
     body = gameElement("div", "game-body game-center");
