@@ -1,8 +1,9 @@
 (() => {
   "use strict";
 
-  const ATTEMPT_TIMEOUT_MS = 3500;
+  const ATTEMPT_TIMEOUT_MS = 10000;
   const MAX_ATTEMPTS = 6;
+  const retryDelay = attempts => Math.min(5000, 500 * 2 ** (attempts - 1));
 
   window.makeDiscardBoardLobby = ({ game, code, host, ready, joined, received, failed }) => {
     const peerId = "discard-board-v1-" + code;
@@ -58,7 +59,7 @@
       retryTimer = setTimeout(() => {
         retryTimer = null;
         start();
-      }, 100);
+      }, retryDelay(attempts));
     }
 
     function attach(channel, currentPeer, currentGeneration) {

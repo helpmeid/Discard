@@ -482,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.0";
+const APP_VERSION = "8.2.1";
 const UPDATE_LOG = [
+  { version: "8.2.1", notes: ["Slower peer connections now have up to 10 seconds to establish before retrying; retries back off so clients can reach hosts that are still coming online."] },
   { version: "8.2.0", notes: ["Fixed Peer signaling reconnect loops: retries now wait for confirmed signaling recovery, restart after a 3.5-second stall, and use backoff."] },
   { version: "8.1.0", notes: ["Click the sidebar version to open the update history.", "Multiplayer connections retry after a 3.5-second stall using the same join code, including signaling.", "Hosts can kick players from supported multiplayer lobbies."] },
   { version: "8.0.0", notes: ["Join accepted friends' active multiplayer sessions directly from each game's join-code field."] },
@@ -1548,7 +1549,7 @@ const outgoingPeerConnections = new Map();
 const outboundPeerConnections = new WeakSet();
 const peerRetryTimers = new Map();
 const peerRetryCounts = new Map();
-const PEER_CONNECT_TIMEOUT_MS = 3500;
+const PEER_CONNECT_TIMEOUT_MS = 10000;
 const requestLastSend = new Map();
 const REQUEST_RETRY_MS = 3000;
 function requestStatus(request) { return request.delivered ? "Delivered · waiting for acceptance" : "Pending delivery · waiting for a connection"; }
@@ -1884,7 +1885,7 @@ function schedulePeerReconnect(id) {
   if (peerRetryTimers.has(id) || peerBlocked || !state || !ownsAccountSession()) return;
   const attempts = (peerRetryCounts.get(id) || 0) + 1;
   peerRetryCounts.set(id, attempts);
-  const delay = attempts <= 8 ? 100 : 3500;
+  const delay = Math.min(10000, 250 * 2 ** Math.min(attempts - 1, 6));
   const timer = window.setTimeout(() => {
     peerRetryTimers.delete(id);
     connectTo(id);

@@ -3,8 +3,9 @@
 
   const ROOM_PREFIX = 'discard-block-mystery-v1-';
   const codePattern = /^[A-Z]{5}$/;
-  const ATTEMPT_TIMEOUT_MS = 3500;
+  const ATTEMPT_TIMEOUT_MS = 10000;
   const MAX_ATTEMPTS = 6;
+  const retryDelay = attempts => Math.min(5000, 500 * 2 ** (attempts - 1));
   const packet = (connection, value, transient=false) => {
     if (!connection?.open || (transient && connection.dataChannel?.bufferedAmount > 8192)) return false;
     try { connection.send(value); return true; } catch { return false; }
@@ -116,7 +117,7 @@
       this.retryTimer=setTimeout(()=>{
         this.retryTimer=null;
         this.startPeer();
-      },100);
+      },retryDelay(this.attempts));
     }
 
     attach(connection,currentPeer=this.peer) {

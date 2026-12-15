@@ -136,7 +136,7 @@ function makeAppPeerHarness() {
     let peerReconnectPending = false;
     let peerSignalingConnected = false;
     let peerRetryAttempts = 0;
-    const PEER_CONNECT_TIMEOUT_MS = 3500;
+    const PEER_CONNECT_TIMEOUT_MS = 10000;
     const PEER_RETRY_BASE_MS = 250;
     const PEER_RETRY_MAX_MS = 30000;
     const PEER_STABLE_RESET_MS = 30000;
@@ -194,6 +194,34 @@ test("board lobby retries a closed connection with the same room code", async ()
   lobby.close();
 });
 
+test("board lobby waits before retrying a peer-unavailable response", async () => {
+  FakePeer.instances = [];
+  const context = {
+    window: {},
+    Peer: FakePeer,
+    discardPeerConfig: () => ({}),
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve("../arcade-board-lobby.js"), "utf8"), context);
+  const lobby = context.window.makeDiscardBoardLobby({
+    game: "chess",
+    code: "ABCDE",
+    host: false,
+    ready() {},
+    joined() {},
+    received() {},
+    failed(message) { assert.fail(message); }
+  });
+
+  FakePeer.instances[0].emit("error", { type: "peer-unavailable" });
+  assert.equal(FakePeer.instances.length, 1);
+  await delay(200);
+  assert.equal(FakePeer.instances.length, 1);
+  await waitFor(() => FakePeer.instances.length === 2);
+  lobby.close();
+});
+
 test("Block Mystery retries a closed connection with the same room code", async () => {
   FakePeer.instances = [];
   const room = new Room({
@@ -220,6 +248,28 @@ test("Block Mystery retries a closed connection with the same room code", async 
   room.close();
 });
 
+test("Block Mystery waits before retrying a peer-unavailable response", async () => {
+  FakePeer.instances = [];
+  const room = new Room({
+    code: "ABCDE",
+    host: false,
+    config: {},
+    Peer: FakePeer,
+    onState() {},
+    onMessage() {},
+    onJoin() {},
+    onLeave() {},
+    onError(message) { assert.fail(message); }
+  });
+
+  FakePeer.instances[0].emit("error", { type: "peer-unavailable" });
+  assert.equal(FakePeer.instances.length, 1);
+  await delay(200);
+  assert.equal(FakePeer.instances.length, 1);
+  await waitFor(() => FakePeer.instances.length === 2);
+  room.close();
+});
+
 test("app signaling deduplicates reconnect attempts while disconnected", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
@@ -236,6 +286,20 @@ test("app signaling deduplicates reconnect attempts while disconnected", () => {
   assert.equal(peer.reconnectCalls, 1);
 
   advance(3500);
+  assert.equal(peer.destroyed, false);
+  advance(6500);
+  assert.equal(peer.destroyed, true);
+  assert.equal(api.getPeer(), null);
+});
+
+test("app signaling allows a slow initial handshake before restarting", () => {
+  const { api, Peer, advance } = makeAppPeerHarness();
+  api.startPeer();
+  const peer = Peer.instances[0];
+
+  advance(3500);
+  assert.equal(peer.destroyed, false);
+  advance(6500);
   assert.equal(peer.destroyed, true);
   assert.equal(api.getPeer(), null);
 });
