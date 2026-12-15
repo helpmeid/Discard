@@ -500,7 +500,7 @@
       match.step(dt);
       update(match.view(me));
       if(mode==='host' && room?.ready) {
-        const nextStatus=state?.phase==='play'?'in-game':'hosting';
+        const nextStatus=state?.phase==='lobby'?'hosting':'in-game';
         if(nextStatus!==hostPresenceStatus) {
           hostPresenceStatus=nextStatus;
           window.discardJoinFriend?.host('block-mystery','Block Mystery',room.peer?.id,room.code,nextStatus);
