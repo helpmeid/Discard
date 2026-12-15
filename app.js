@@ -522,8 +522,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.0";
+const APP_VERSION = "9.1.1";
 const UPDATE_LOG = [
+  { version: "9.1.1", notes: ["Removed the standalone Uno entry from Experimental Games."] },
   { version: "9.1.0", notes: ["Slipstream: drift, off-road and drag builds, new wheels and handling, two cities, mountain roads and a dirt trail."] },
   { version: "9.0.1", notes: ["APEX Collision: new Three.js driving engine, four-wheel suspension, Meridian Bay, garage upgrades and friend rooms."] },
   { version: "9.0.0", notes: ["Uno: completely redesigned mode, lobby, room-code and host/join experience, with friend join support and pregame options.", "Fixed Uno lobby retries, room join validation and friend-only access."] },
