@@ -212,7 +212,7 @@ test('Murderer bots pursue visible targets and trigger tactical abilities',()=>{
   killer.bot=true;
   game.random=()=>.1;
   killer.drawn=true;
-  Object.assign(killer,{x:4,z:5});
+  Object.assign(killer,{x:4,z:2});
   Object.assign(sheriff,{x:4,z:9,drawn:false});
   const action=game.botInput(killer);
   assert.equal(action.z,1,'the Murderer should close distance to a visible target');
