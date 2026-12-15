@@ -197,6 +197,7 @@ test('free orbit separates movement and facing, while camera lock strafes',()=>{
 test('Sheriff bots only fire after personally seeing the armed Murderer',()=>{
   const {game,killer,sheriff}=combat();
   sheriff.bot=true;
+  game.random=()=>.1;
   killer.drawn=false;
   const hidden=game.botInput(sheriff);
   assert.equal(hidden.attack,false,'hidden role information must not reveal the Murderer');
@@ -209,6 +210,7 @@ test('Sheriff bots only fire after personally seeing the armed Murderer',()=>{
 test('Murderer bots pursue visible targets and trigger tactical abilities',()=>{
   const {game,killer,sheriff}=combat();
   killer.bot=true;
+  game.random=()=>.1;
   killer.drawn=true;
   Object.assign(killer,{x:4,z:5});
   Object.assign(sheriff,{x:4,z:9,drawn:false});
