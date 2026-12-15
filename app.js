@@ -340,17 +340,27 @@ function refreshFriendHostingPicker() {
         refreshFriendHostingPicker();
         return;
       }
+      if (button.disabled) return;
       if (picker.input) {
         picker.input.value = current.joinCode;
         const EventType = picker.input.ownerDocument.defaultView?.Event || Event;
         picker.input.dispatchEvent(new EventType("input", { bubbles: true }));
       }
-      picker.status.textContent = `Joining ${current.hostName}…`;
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      detail.textContent = "Connecting…";
+      picker.status.textContent = `Connecting to ${current.hostName}…`;
       try {
-        await picker.join(current);
-        closeFriendHostingPicker(picker);
+        const result = await picker.join(current);
+        if (result === false) throw new Error("The game could not start its join process.");
+        if (openFriendHostingPicker === picker) closeFriendHostingPicker(picker);
       } catch (error) {
-        picker.status.textContent = error?.message || "Could not join that session. Try again.";
+        if (openFriendHostingPicker === picker && button.isConnected) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          detail.textContent = `Online · ${current.gameName} · ${current.status === "in-game" ? "In game" : "Hosting"}`;
+          picker.status.textContent = error?.message || "Could not join that session. Try again.";
+        }
       }
     });
     picker.list.append(button);
@@ -522,8 +532,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.2";
+const APP_VERSION = "9.1.3";
 const UPDATE_LOG = [
+  { version: "9.1.3", notes: ["Improved Join Friend reliability with real connection confirmation, clearer retry feedback, and stronger Block Mystery lobby handling."] },
   { version: "9.1.2", notes: ["Added a local PeerJS 1.5.4 backup when unpkg.com cannot load."] },
   { version: "9.1.1", notes: ["Removed the standalone Uno entry from Experimental Games."] },
   { version: "9.1.0", notes: ["Slipstream: drift, off-road and drag builds, new wheels and handling, two cities, mountain roads and a dirt trail."] },
