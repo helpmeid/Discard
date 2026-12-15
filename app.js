@@ -522,8 +522,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.3.0";
+const APP_VERSION = "8.3.1";
 const UPDATE_LOG = [
+  { version: "8.3.1", notes: ["Expanded the Friends page with live online presence, P2P status, ping, game activity, and server details."] },
   { version: "8.3.0", notes: ["Added a dedicated Friends page to main navigation and removed the Home friends list and duplicate sidebar buttons.", "Friend Join lists now close after five seconds when empty and include a close button."] },
   { version: "8.2.8", notes: ["Polished the diagnostics dashboard and added a passcode gate."] },
   { version: "8.2.7", notes: ["Added a detailed, privacy-redacted diagnostics panel for internet health, peer signaling, WebRTC connections, sync, storage, and device state."] },
@@ -5085,6 +5086,34 @@ async function cancelFriendRequest(requestId) {
   }
 }
 
+function friendConnectionDetails(friend, now = Date.now()) {
+  const entry = conns.get(friend.id);
+  const lastSeenAgeMs = Number.isFinite(entry?.lastSeen) ? Math.max(0, now - entry.lastSeen) : null;
+  const p2pConnected = Boolean(entry?.conn?.open && lastSeenAgeMs !== null && lastSeenAgeMs < onlineWindow);
+  const online = isOnline(friend.id);
+  return {
+    online,
+    p2pConnected,
+    pingMs: p2pConnected && Number.isFinite(entry?.pingMs) ? Math.round(entry.pingMs) : null,
+    serverPresence: !serverMode ? "P2P only" : serverPresence.has(friend.id)
+      ? serverPresence.get(friend.id) ? "Online" : "Offline"
+      : "Unknown",
+    activity: online ? friendGame(friend.id) || friend.game || "Available" : "—",
+    lastSeenAgeMs
+  };
+}
+
+function formatFriendActivityAge(ageMs) {
+  if (!Number.isFinite(ageMs)) return "No P2P history";
+  if (ageMs < 5000) return "Just now";
+  const seconds = Math.floor(ageMs / 1000);
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ago`;
+}
+
 function renderFriends() {
   requestList.replaceChildren();
   const incoming = snapshot.requests.filter(request => request.direction === "incoming");
@@ -5150,27 +5179,42 @@ function renderFriends() {
       empty.append(document.createElement("br"),retry);
     }
     friendsList.append(empty);
+    window.discardFriendsPageRefresh?.();
     return;
   }
   addSectionTitle(friendsList, "Your friends");
   snapshot.friends.forEach(friend => {
-    const row = document.createElement("div");
-    row.className = "social-item";
-    const name = document.createElement("span");
-    name.className = "social-name";
-    name.textContent = friend.displayName;
-    name.append(handleSpan(friend.username));
+    const row = document.createElement("article");
+    row.className = "social-item friend-card";
+    row.dataset.friendId = friend.id;
+    const top = document.createElement("div");
+    top.className = "friend-card-top";
+    const profile = document.createElement("button");
+    profile.type = "button";
+    profile.className = "friend-profile-button";
+    profile.setAttribute("aria-label", `View ${friend.displayName}'s profile`);
+    profile.addEventListener("click", () => openProfile(friend));
+    const avatar = document.createElement("span");
+    avatar.className = "avatar friend-avatar";
+    setAvatar(avatar, friend.displayName || friend.username, friend.avatar);
     const dot = document.createElement("span");
-    dot.className = `status-dot${friend.online ? " online" : ""}`;
-    const label = document.createElement("span");
-    label.className = "social-label";
-    label.title = friend.game ? "Playing "+friend.game : friend.online ? "Online" : "Offline";
-    if(friend.game){const activity=document.createElement("small");activity.textContent=" 🎮 Playing "+friend.game;activity.style.cssText="display:block;color:#8bd7a6";name.append(activity);}
-    label.classList.add("clickable");
-    label.addEventListener("click", () => openProfile(friend));
-    label.append(dot, name);
+    dot.className = "status-dot friend-avatar-status";
+    avatar.append(dot);
+    const copy = document.createElement("span");
+    copy.className = "friend-card-copy";
+    const name = document.createElement("strong");
+    name.className = "friend-card-name";
+    name.textContent = friend.displayName || friend.username;
+    const handle = document.createElement("small");
+    handle.className = "friend-card-handle";
+    handle.textContent = `@${friend.username}`;
+    copy.append(name, handle);
+    profile.append(avatar, copy);
+    const actions = document.createElement("div");
+    actions.className = "friend-card-actions";
     const button = document.createElement("button");
     button.type = "button";
+    button.className = "friend-message-button";
     button.textContent = "Message";
     button.addEventListener("click", async () => {
       try {
@@ -5185,6 +5229,7 @@ function renderFriends() {
     });
     const remove = document.createElement("button");
     remove.type = "button";
+    remove.className = "friend-remove-button";
     remove.textContent = "Unadd";
     remove.addEventListener("click", async () => {
       if (!confirm(`Remove ${friend.displayName} from both friends lists? This deletes your direct chat history here and on their device when both of you are online again.`)) return;
@@ -5195,9 +5240,30 @@ function renderFriends() {
         friendMessage.textContent = error.message;
       }
     });
-    row.append(label, button, remove);
+    actions.append(button, remove);
+    const metrics = document.createElement("div");
+    metrics.className = "friend-card-metrics";
+    for (const [key, label] of [
+      ["presence", "Presence"], ["p2p", "Peer connection"], ["ping", "Ping"],
+      ["activity", "Activity"], ["server", "Server presence"], ["lastSeen", "Last P2P activity"]
+    ]) {
+      const metric = document.createElement("div");
+      metric.className = "friend-card-metric";
+      const caption = document.createElement("span");
+      caption.className = "friend-card-metric-label";
+      caption.textContent = label;
+      const value = document.createElement("strong");
+      value.className = "friend-card-metric-value";
+      value.dataset.friendMetric = key;
+      value.textContent = "—";
+      metric.append(caption, value);
+      metrics.append(metric);
+    }
+    top.append(profile, actions);
+    row.append(top, metrics);
     friendsList.append(row);
   });
+  window.discardFriendsPageRefresh?.();
 }
 
 function renderMemberChoices() {
@@ -6590,8 +6656,16 @@ function loadVersion() {
   const friendsPageIntro=document.createElement("p");friendsPageIntro.textContent="Find your people, manage requests, and see who's around.";
   const friendsPageCopy=document.createElement("div");friendsPageCopy.append(friendsPageTitle,friendsPageIntro);friendsPageHeader.append(friendsPageIcon,friendsPageCopy);
   const friendsCard=document.createElement("section");friendsCard.className="friends-page-card";
+  const friendsOverview=document.createElement("section");friendsOverview.className="friends-overview";friendsOverview.setAttribute("aria-label","Friend network overview");
+  const friendsOverviewValues={};
+  for(const [key,label] of [["total","Friends"],["online","Online now"],["p2p","P2P links"],["requests","Requests"]]){
+    const metric=document.createElement("article");metric.className="friends-overview-card";
+    const caption=document.createElement("span");caption.className="friends-overview-label";caption.textContent=label;
+    const value=document.createElement("strong");value.className="friends-overview-value";value.textContent="0";
+    metric.append(caption,value);friendsOverview.append(metric);friendsOverviewValues[key]=value;
+  }
   const friendsPanelHeading=friendsPanel.querySelector("h3");if(friendsPanelHeading)friendsPanelHeading.textContent="Your friends and requests";
-  friendsPanel.classList.remove("hidden");friendsCard.append(friendsPanel);friendsPage.append(friendsPageHeader,friendsCard);
+  friendsPanel.classList.remove("hidden");friendsCard.append(friendsOverview,friendsPanel);friendsPage.append(friendsPageHeader,friendsCard);
   const style=document.createElement("style");style.textContent=`
     #discardMainNav{display:flex;gap:5px;margin:8px 0}
     #discardMainNav button{flex:1;min-width:0;padding:9px 3px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;font-size:12px;cursor:pointer}
@@ -6639,6 +6713,31 @@ function loadVersion() {
     #discardFriendsPage .social-item button:hover{border-color:var(--accent);background:var(--hover)}
     #discardFriendsPage .social-name{font-size:13px}
     #discardFriendsPage .empty-list{padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
+    #discardFriendsPage .friends-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:22px}
+    #discardFriendsPage .friends-overview-card{padding:13px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 8%,var(--white)),var(--white) 76%)}
+    #discardFriendsPage .friends-overview-label{display:block;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+    #discardFriendsPage .friends-overview-value{display:block;margin-top:7px;font-size:21px;letter-spacing:-.03em}
+    #discardFriendsPage #friendsList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:none}
+    #discardFriendsPage #friendsList>.request-title{grid-column:1/-1}
+    #discardFriendsPage #friendsList .friend-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:13px;padding:15px}
+    #discardFriendsPage .friend-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+    #discardFriendsPage .friend-profile-button{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0!important;border:0!important;background:transparent!important;color:inherit!important;text-align:left;cursor:pointer}
+    #discardFriendsPage .friend-avatar{position:relative;flex:none;width:44px;height:44px;overflow:visible;border-radius:14px}
+    #discardFriendsPage .friend-avatar-status{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;margin:0;border:2px solid var(--white);background:#8c9690}
+    #discardFriendsPage .friend-avatar-status.online{background:#25aa67}
+    #discardFriendsPage .friend-card-copy{display:grid;gap:3px;min-width:0}
+    #discardFriendsPage .friend-card-name{overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+    #discardFriendsPage .friend-card-handle{overflow:hidden;color:var(--muted);font-size:11px;text-overflow:ellipsis}
+    #discardFriendsPage .friend-card-actions{display:flex;flex:none;gap:5px}
+    #discardFriendsPage .friend-card-actions button{padding:7px 9px}
+    #discardFriendsPage .friend-card-actions .friend-message-button{border-color:var(--accent);background:var(--accent);color:var(--accent-ink,#fff)}
+    #discardFriendsPage .friend-card-actions .friend-remove-button{color:#b84b45}
+    #discardFriendsPage .friend-card-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    #discardFriendsPage .friend-card-metric{min-width:0;padding:8px 9px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:9px;background:color-mix(in srgb,var(--white) 70%,transparent)}
+    #discardFriendsPage .friend-card-metric-label{display:block;margin-bottom:4px;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.045em;text-transform:uppercase}
+    #discardFriendsPage .friend-card-metric-value{display:block;overflow:hidden;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+    #discardFriendsPage .friend-card-metric-value[data-state="online"],#discardFriendsPage .friend-card-metric-value[data-state="connected"]{color:#16834f}
+    #discardFriendsPage .friend-card-metric-value[data-state="offline"],#discardFriendsPage .friend-card-metric-value[data-state="disconnected"]{color:var(--muted)}
     @media(max-width:760px){
       #discardMainNav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
       #discardMainNav button{min-height:42px}
@@ -6654,6 +6753,14 @@ function loadVersion() {
       #discardFriendsPage .friends-page-card{padding:14px;border-radius:14px}
       #discardFriendsPage #friendsPanel{position:static}
       #discardFriendsPage .social-item{align-items:flex-start}
+      #discardFriendsPage .friends-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:16px}
+      #discardFriendsPage .friends-overview-card{padding:10px}
+      #discardFriendsPage .friends-overview-value{font-size:18px}
+      #discardFriendsPage #friendsList{grid-template-columns:minmax(0,1fr)}
+      #discardFriendsPage .friend-card-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #discardFriendsPage .friend-card-top{flex-wrap:wrap}
+      #discardFriendsPage .friend-card-actions{width:100%}
+      #discardFriendsPage .friend-card-actions button{flex:1}
     }`;
   document.head.append(friendsPageStyle);
   function viewGamesDock(){document.querySelector("#chatView").append(gamesHub);style.textContent+=" #chatView[data-discard-page=games]>.conversation{display:none!important}#chatView>#gamesHub:not(.hidden){position:relative;inset:auto;z-index:1;min-width:0;min-height:0;overflow:auto;background:none;display:block;padding:0}#chatView>#gamesHub .games-hub{width:100%;max-width:100%;max-height:none;border-radius:0;box-shadow:none} @media(max-width:700px){#chatView[data-discard-page=games]{display:flex;flex-direction:column}#chatView[data-discard-page=games]>.sidebar{max-height:45%;flex:0 1 auto}#chatView>#gamesHub{flex:1}}";}
@@ -6667,9 +6774,34 @@ function loadVersion() {
     for(const b of nav.children){const selected=b.dataset.page===page;b.setAttribute("aria-pressed",String(selected));if(selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
     if(page==="home"){view.dataset.mobileChat="closed";draw();}
     if(page==="games"||page==="friends")view.dataset.mobileChat="closed";
-    if(page==="friends")friendsPanel.classList.remove("hidden");
+    if(page==="friends"){friendsPanel.classList.remove("hidden");updateFriendsPageDetails();}
     if(page==="games")setGamesHub(true);else setGamesHub(false);
   }
+  function updateFriendsPageDetails(){
+    const now=Date.now();
+    const details=snapshot.friends.map(friend=>({friend,connection:friendConnectionDetails(friend,now)}));
+    friendsOverviewValues.total.textContent=String(details.length);
+    friendsOverviewValues.online.textContent=String(details.filter(item=>item.connection.online).length);
+    friendsOverviewValues.p2p.textContent=String(details.filter(item=>item.connection.p2pConnected).length);
+    friendsOverviewValues.requests.textContent=String(snapshot.requests.filter(request=>request.direction==="incoming").length);
+    const friendsById=new Map(details.map(item=>[item.friend.id,item]));
+    for(const card of friendsList.querySelectorAll(".friend-card")){
+      const item=friendsById.get(card.dataset.friendId);
+      if(!item)continue;
+      const {connection}=item;
+      const values=Object.fromEntries([...card.querySelectorAll("[data-friend-metric]")].map(value=>[value.dataset.friendMetric,value]));
+      values.presence.textContent=connection.online?"Online":"Offline";
+      values.presence.dataset.state=connection.online?"online":"offline";
+      values.p2p.textContent=connection.p2pConnected?"Connected":"Not connected";
+      values.p2p.dataset.state=connection.p2pConnected?"connected":"disconnected";
+      values.ping.textContent=connection.pingMs===null?(connection.p2pConnected?"Measuring…":"—"):`${connection.pingMs} ms`;
+      values.activity.textContent=connection.activity;
+      values.server.textContent=connection.serverPresence;
+      values.lastSeen.textContent=formatFriendActivityAge(connection.lastSeenAgeMs);
+      card.querySelector(".friend-avatar-status").classList.toggle("online",connection.online);
+    }
+  }
+  window.discardFriendsPageRefresh=updateFriendsPageDetails;
   window.discardNavigate=select;
   for(const [page,icon,label] of [["home","⌂","Home"],["messages","✉","Messages"],["games","🎮","Games"],["friends","👥","Friends"]]){
     const b=document.createElement("button");b.type="button";b.dataset.page=page;b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-pressed",String(page==="home"));
@@ -6867,5 +6999,5 @@ function loadVersion() {
   chatList.addEventListener("click",e=>{if(e.target.closest("button.chat-item"))select("messages");},true);
   document.querySelector("#hubClose").addEventListener("click",()=>select("messages"));
   select("home");
-  setInterval(draw,1000);
+  setInterval(()=>{draw();if(view.dataset.discardPage==="friends")updateFriendsPageDetails();},1000);
 })();

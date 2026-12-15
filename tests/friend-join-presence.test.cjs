@@ -148,3 +148,34 @@ test("manually closing a friend picker cancels its pending auto-close", () => {
   assert.equal(panel.isConnected, false);
   assert.equal(context.openFriendHostingPicker, null);
 });
+
+test("friend details show live ping and ignore stale P2P measurements", () => {
+  const now = 100000;
+  const friend = { id: HOST, game: "Chess" };
+  const entry = { conn: { open: true }, lastSeen: now - 250, pingMs: 42 };
+  const context = {
+    conns: new Map([[HOST, entry]]),
+    onlineWindow: 35000,
+    isOnline: () => true,
+    serverMode: true,
+    serverPresence: new Map([[HOST, true]]),
+    friendGame: () => "Chess"
+  };
+  vm.runInNewContext(`
+    ${extractAppFunction("friendConnectionDetails")}
+    globalThis.getFriendDetails = friendConnectionDetails;
+  `, context);
+
+  const live = context.getFriendDetails(friend, now);
+  assert.equal(live.online, true);
+  assert.equal(live.p2pConnected, true);
+  assert.equal(live.pingMs, 42);
+  assert.equal(live.activity, "Chess");
+  assert.equal(live.serverPresence, "Online");
+
+  entry.lastSeen = now - 40000;
+  const stale = context.getFriendDetails(friend, now);
+  assert.equal(stale.online, true);
+  assert.equal(stale.p2pConnected, false);
+  assert.equal(stale.pingMs, null);
+});

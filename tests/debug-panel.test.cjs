@@ -31,7 +31,7 @@ test("debug diagnostics describe connections without exposing join codes, secret
   const friendId = "friend-user-identifier-12345";
   const now = Date.now();
   const context = {
-    APP_VERSION: "8.3.0",
+    APP_VERSION: "8.3.1",
     currentUser: { id: "local-user-identifier-12345" },
     state: {
       friends: { [friendId]: {} },
@@ -139,7 +139,7 @@ test("debug diagnostics describe connections without exposing join codes, secret
   `, context);
 
   const report = context.snapshot;
-  assert.equal(report.application.version, "8.3.0");
+  assert.equal(report.application.version, "8.3.1");
   assert.notEqual(report.application.accountId, "local-user-identifier-12345");
   assert.equal(report.peerSignaling.open, true);
   assert.equal(report.p2p.connections[0].pingMs, 42);
