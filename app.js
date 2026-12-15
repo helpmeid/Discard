@@ -483,8 +483,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.7";
+const APP_VERSION = "8.2.8";
 const UPDATE_LOG = [
+  { version: "8.2.8", notes: ["Polished the diagnostics dashboard and added a passcode gate."] },
   { version: "8.2.7", notes: ["Added a detailed, privacy-redacted diagnostics panel for internet health, peer signaling, WebRTC connections, sync, storage, and device state."] },
   { version: "8.2.6", notes: ["Restored v8.0.0 peer-connection behavior while preserving later app features."] },
   { version: "8.2.5", notes: ["Peer signaling now has one delayed startup retry and one in-place reconnect per disconnect, without an automatic retry loop. Game-joining retries remain enabled."] },
@@ -1648,6 +1649,10 @@ function isOnline(id) {
 function debugMaskIdentifier(value) {
   if (typeof value !== "string" || !value) return null;
   return value.length <= 8 ? `…${value.slice(-3)}` : `${value.slice(0, 3)}…${value.slice(-4)}`;
+}
+
+function isDebugPanelPasscode(candidate) {
+  return typeof candidate === "string" && candidate === "1221";
 }
 
 function summarizeNetworkResources(entries) {
@@ -6550,21 +6555,110 @@ function loadVersion() {
   for(const [page,label] of [["home","⌂ Home"],["messages","✉ Messages"],["games","🎮 Games"]]){const b=document.createElement("button");b.type="button";b.dataset.page=page;b.textContent=label;b.setAttribute("aria-pressed",String(page==="home"));b.onclick=()=>select(page);nav.append(b);}
   style.textContent += `#discardHomeDashboard .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}#discardHomeDashboard .home-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--white)}#discardHomeDashboard .home-panel h3{margin:0 0 12px}#discardHomeDashboard .home-friend{margin:6px 0;padding:9px;min-width:0}#discardHomeDashboard .home-friend:hover,#discardHomeDashboard .home-friend:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--white))}#discardHomeDashboard .home-friend .avatar{flex:none;width:34px;height:34px}#discardHomeDashboard .friend-copy{flex:1;min-width:0;overflow-wrap:anywhere}#discardHomeDashboard .friend-copy small{display:block;margin:3px 0 0;color:var(--muted)}#discardHomeDashboard .network-row{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid var(--line)}#discardHomeDashboard .network-row strong{margin-left:auto;text-align:right;font-size:12px}#discardHomeDashboard .home-action{width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;cursor:pointer}#discardHomeDashboard .home-panel p{overflow-wrap:anywhere}@media(max-width:1050px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:1/-1}}@media(max-width:700px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:auto}}`;
   const presenceStyle=document.createElement("style");presenceStyle.textContent="#discardHomeDashboard .home-friend .avatar,#chatView .chat-item .avatar{position:relative;overflow:visible}#discardHomeDashboard .home-friend .avatar .status-dot,#chatView .chat-item .avatar .status-dot{position:absolute;display:block;right:-2px;bottom:-2px;width:10px;height:10px;margin:0;border:2px solid var(--white);box-sizing:content-box;background:#80868b;z-index:2}#discardHomeDashboard .home-friend .avatar .status-dot.online,#chatView .chat-item .avatar .status-dot.online{background:#22c55e}";document.head.append(presenceStyle);
-  const debugStyle=document.createElement("style");debugStyle.textContent="#discardHomeDashboard .home-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}#discardHomeDashboard .home-head h2,#discardHomeDashboard .home-head p{margin:0 0 6px}#discardHomeDashboard .home-debug-button{flex:none;padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;cursor:pointer}#discardHomeDashboard .home-debug-button:hover{border-color:var(--accent)}#discardDebugDialog{width:min(1060px,calc(100vw - 24px));max-width:none;max-height:min(90dvh,900px);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--white);color:inherit;box-shadow:0 18px 70px #0007}#discardDebugDialog::backdrop{background:#08101bcc;backdrop-filter:blur(3px)}#discardDebugDialog .debug-shell{display:flex;max-height:min(90dvh,900px);flex-direction:column}#discardDebugDialog .debug-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}#discardDebugDialog .debug-header h2{margin:0;font-size:19px}#discardDebugDialog .debug-actions{display:flex;flex-wrap:wrap;gap:7px}#discardDebugDialog button{padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:inherit;font:inherit;cursor:pointer}#discardDebugDialog button:focus-visible,#discardHomeDashboard .home-debug-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}#discardDebugDialog .debug-content{overflow:auto;padding:12px 18px}#discardDebugDialog .debug-notice{margin:4px 0 10px;color:var(--muted);font-size:13px}#discardDebugDialog .debug-status{min-height:1.4em;margin:8px 0;color:var(--muted);font-size:13px}#discardDebugDialog details{margin:8px 0;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--white) 94%,var(--accent) 6%)}#discardDebugDialog summary{padding:10px 12px;font-weight:650;cursor:pointer}#discardDebugDialog pre{max-height:42vh;overflow:auto;margin:0;padding:12px;border-top:1px solid var(--line);font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:600px){#discardHomeDashboard .home-head{align-items:center}#discardHomeDashboard .home-debug-button{padding:8px;font-size:13px}#discardDebugDialog .debug-header{align-items:flex-start;flex-direction:column}#discardDebugDialog .debug-content{padding:10px}}";document.head.append(debugStyle);
+  const debugStyle=document.createElement("style");debugStyle.textContent=`
+    #discardHomeDashboard .home-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
+    #discardHomeDashboard .home-head h2,#discardHomeDashboard .home-head p{margin:0 0 6px}
+    #discardHomeDashboard .home-debug-button{display:inline-flex;align-items:center;gap:8px;flex:none;padding:9px 14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--white)),var(--white));color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;box-shadow:0 3px 12px #17203312;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+    #discardHomeDashboard .home-debug-button:hover{transform:translateY(-1px);border-color:var(--accent);box-shadow:0 6px 18px #17203320}
+    #discardHomeDashboard .home-debug-button:focus-visible,#discardDebugDialog button:focus-visible,#discardDebugDialog input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    #discardDebugDialog{width:min(1080px,calc(100vw - 24px));max-width:none;max-height:min(92dvh,940px);padding:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:22px;background:var(--white);color:inherit;box-shadow:0 28px 100px #0008}
+    #discardDebugDialog::backdrop{background:#08101bd9;backdrop-filter:blur(6px)}
+    #discardDebugDialog .debug-shell{display:flex;max-height:min(92dvh,940px);flex-direction:column}
+    #discardDebugDialog .debug-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 12%,var(--white)),var(--white) 64%);border-bottom:1px solid var(--line)}
+    #discardDebugDialog .debug-brand{display:flex;align-items:center;gap:13px;min-width:0}
+    #discardDebugDialog .debug-mark{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--accent) 18%,var(--white));font-size:21px}
+    #discardDebugDialog .debug-header h2{margin:0;font-size:19px;letter-spacing:-.02em}
+    #discardDebugDialog .debug-subtitle{margin:4px 0 0;color:var(--muted);font-size:12px}
+    #discardDebugDialog .debug-actions{display:flex;flex-wrap:wrap;gap:7px}
+    #discardDebugDialog button{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;font-size:12px;font-weight:600;line-height:1.2;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+    #discardDebugDialog button:hover{transform:translateY(-1px);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--white))}
+    #discardDebugDialog .debug-primary{border-color:var(--accent);background:var(--accent);color:#fff}
+    #discardDebugDialog .debug-primary:hover{background:color-mix(in srgb,var(--accent) 86%,#000)}
+    #discardDebugDialog .debug-content{overflow:auto;padding:18px 22px 24px}
+    #discardDebugDialog .debug-content[hidden],#discardDebugDialog .debug-actions[hidden],#discardDebugDialog .debug-gate[hidden]{display:none}
+    #discardDebugDialog .debug-notice{margin:0 0 12px;color:var(--muted);font-size:12px}
+    #discardDebugDialog .debug-status{min-height:1.4em;margin:8px 0;color:var(--muted);font-size:12px}
+    #discardDebugDialog .debug-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 18px}
+    #discardDebugDialog .debug-metric{min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 7%,var(--white)),var(--white) 72%);box-shadow:0 4px 14px #1720330b}
+    #discardDebugDialog .debug-metric-label{display:block;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+    #discardDebugDialog .debug-metric-value{display:block;margin-top:8px;font-size:18px;font-weight:750;overflow-wrap:anywhere}
+    #discardDebugDialog .debug-metric[data-state="good"] .debug-metric-value{color:#16834f}
+    #discardDebugDialog .debug-metric[data-state="bad"] .debug-metric-value{color:#c2413b}
+    #discardDebugDialog .debug-metric[data-state="neutral"] .debug-metric-value{color:inherit}
+    #discardDebugDialog details{margin:9px 0;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--white) 97%,var(--accent) 3%);overflow:hidden}
+    #discardDebugDialog details[open]{box-shadow:0 4px 14px #1720330b}
+    #discardDebugDialog summary{display:flex;align-items:center;gap:10px;padding:13px 15px;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+    #discardDebugDialog summary::-webkit-details-marker{display:none}
+    #discardDebugDialog summary::after{content:"＋";margin-left:auto;color:var(--muted);font-size:16px}
+    #discardDebugDialog details[open]>summary::after{content:"−"}
+    #discardDebugDialog .debug-value-root{padding:0 15px 15px}
+    #discardDebugDialog .debug-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+    #discardDebugDialog .debug-field{min-width:0;padding:9px 10px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:9px;background:color-mix(in srgb,var(--white) 75%,transparent)}
+    #discardDebugDialog .debug-key{display:block;margin-bottom:5px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.045em;text-transform:uppercase}
+    #discardDebugDialog .debug-value{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+    #discardDebugDialog .debug-array{display:grid;gap:7px}
+    #discardDebugDialog .debug-array-item{padding:9px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--accent) 4%,var(--white))}
+    #discardDebugDialog .debug-empty{color:var(--muted);font-style:italic}
+    #discardDebugDialog .debug-gate{width:min(440px,calc(100% - 32px));margin:auto;padding:clamp(24px,6vw,42px) 20px;text-align:center}
+    #discardDebugDialog .debug-lock-icon{display:grid;place-items:center;width:66px;height:66px;margin:0 auto 17px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:22px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 20%,var(--white)),var(--white));font-size:29px;box-shadow:0 10px 28px #17203318}
+    #discardDebugDialog .debug-gate h3{margin:0;font-size:22px;letter-spacing:-.025em}
+    #discardDebugDialog .debug-gate p{margin:9px 0 20px;color:var(--muted);font-size:13px;line-height:1.5}
+    #discardDebugDialog .debug-gate-form{display:grid;gap:10px;text-align:left}
+    #discardDebugDialog .debug-gate-form label{font-size:12px;font-weight:700}
+    #discardDebugDialog .debug-gate-form input{width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:var(--white);color:inherit;font:inherit;font-size:18px;font-weight:600;line-height:1.2;letter-spacing:.3em;text-align:center}
+    #discardDebugDialog .debug-gate-error{min-height:1.4em;margin:0!important;color:#c2413b!important;font-size:12px!important}
+    @media(max-width:700px){#discardHomeDashboard .home-head{align-items:center}#discardHomeDashboard .home-debug-button{padding:8px 11px;font-size:12px}#discardDebugDialog{width:calc(100vw - 14px);max-height:96dvh;border-radius:16px}#discardDebugDialog .debug-shell{max-height:96dvh}#discardDebugDialog .debug-header{align-items:flex-start;padding:14px;flex-wrap:wrap}#discardDebugDialog .debug-mark{width:36px;height:36px;border-radius:12px;font-size:18px}#discardDebugDialog .debug-header h2{font-size:16px}#discardDebugDialog .debug-content{padding:12px}#discardDebugDialog .debug-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#discardDebugDialog .debug-metric{padding:10px}#discardDebugDialog .debug-metric-value{font-size:15px}#discardDebugDialog .debug-fields{grid-template-columns:minmax(0,1fr)}}
+  `;document.head.append(debugStyle);
   const debugDialog=document.createElement("dialog");debugDialog.id="discardDebugDialog";debugDialog.setAttribute("aria-label","Detailed app and connection diagnostics");
   const debugShell=document.createElement("div");debugShell.className="debug-shell";
   const debugHeader=document.createElement("header");debugHeader.className="debug-header";
-  const debugHeading=document.createElement("h2");debugHeading.textContent="Connection & app diagnostics";
+  const debugBrand=document.createElement("div");debugBrand.className="debug-brand";
+  const debugMark=document.createElement("span");debugMark.className="debug-mark";debugMark.setAttribute("aria-hidden","true");debugMark.textContent="⌁";
+  const debugTitleCopy=document.createElement("div");const debugHeading=document.createElement("h2");debugHeading.textContent="Connection diagnostics";
+  const debugSubtitle=document.createElement("p");debugSubtitle.className="debug-subtitle";debugSubtitle.textContent="Live status for your app, network, and peer connections.";
+  debugTitleCopy.append(debugHeading,debugSubtitle);debugBrand.append(debugMark,debugTitleCopy);
   const debugActions=document.createElement("div");debugActions.className="debug-actions";
   const debugRefresh=document.createElement("button");debugRefresh.type="button";debugRefresh.textContent="Refresh";
   const debugCopy=document.createElement("button");debugCopy.type="button";debugCopy.textContent="Copy report";
   const debugClose=document.createElement("button");debugClose.type="button";debugClose.textContent="Close";
-  debugActions.append(debugRefresh,debugCopy,debugClose);debugHeader.append(debugHeading,debugActions);
-  const debugContent=document.createElement("div");debugContent.className="debug-content";
+  debugRefresh.className="debug-primary";debugActions.append(debugRefresh,debugCopy,debugClose);debugActions.hidden=true;debugHeader.append(debugBrand,debugActions);
+  const debugGate=document.createElement("section");debugGate.className="debug-gate";
+  const debugLock=document.createElement("div");debugLock.className="debug-lock-icon";debugLock.setAttribute("aria-hidden","true");debugLock.textContent="🔒";
+  const debugGateTitle=document.createElement("h3");debugGateTitle.textContent="Private diagnostics";
+  const debugGateDescription=document.createElement("p");debugGateDescription.textContent="Enter the passcode to view live connection and device details.";
+  const debugGateForm=document.createElement("form");debugGateForm.className="debug-gate-form";
+  const debugPasscodeLabel=document.createElement("label");debugPasscodeLabel.htmlFor="discardDebugPasscode";debugPasscodeLabel.textContent="Passcode";
+  const debugPasscode=document.createElement("input");debugPasscode.id="discardDebugPasscode";debugPasscode.name="passcode";debugPasscode.type="password";debugPasscode.inputMode="numeric";debugPasscode.autocomplete="off";debugPasscode.maxLength=4;debugPasscode.required=true;debugPasscode.placeholder="••••";debugPasscode.setAttribute("aria-describedby","discardDebugGateError");
+  const debugGateSubmit=document.createElement("button");debugGateSubmit.type="submit";debugGateSubmit.className="debug-primary";debugGateSubmit.textContent="Unlock diagnostics";
+  const debugGateError=document.createElement("p");debugGateError.id="discardDebugGateError";debugGateError.className="debug-gate-error";debugGateError.setAttribute("role","alert");
+  debugGateForm.append(debugPasscodeLabel,debugPasscode,debugGateSubmit,debugGateError);debugGate.append(debugLock,debugGateTitle,debugGateDescription,debugGateForm);
+  const debugContent=document.createElement("div");debugContent.className="debug-content";debugContent.hidden=true;
   const debugNotice=document.createElement("p");debugNotice.className="debug-notice";debugNotice.textContent="Live technical snapshot. Passwords, API keys, message contents, join codes, URL paths, and IP addresses are intentionally omitted.";
-  const debugStatus=document.createElement("p");debugStatus.className="debug-status";debugStatus.setAttribute("role","status");debugContent.append(debugNotice,debugStatus);
-  debugShell.append(debugHeader,debugContent);debugDialog.append(debugShell);document.body.append(debugDialog);
-  let debugRefreshTimer=0,debugRefreshRunning=false,latestDebugReport=null,debugOpener=null;
+  const debugStatus=document.createElement("p");debugStatus.className="debug-status";debugStatus.setAttribute("role","status");
+  debugContent.append(debugNotice,debugStatus);
+  debugShell.append(debugHeader,debugGate,debugContent);debugDialog.append(debugShell);document.body.append(debugDialog);
+  let debugRefreshTimer=0,debugRefreshRunning=false,debugUnlocked=false,latestDebugReport=null,debugOpener=null;
+  function renderDebugValue(value,parent){
+    if(value===null||value===undefined){const empty=document.createElement("span");empty.className="debug-empty";empty.textContent="Not available";parent.append(empty);return;}
+    if(Array.isArray(value)){
+      if(!value.length){const empty=document.createElement("span");empty.className="debug-empty";empty.textContent="None";parent.append(empty);return;}
+      const list=document.createElement("div");list.className="debug-array";
+      for(const item of value){const row=document.createElement("div");row.className="debug-array-item";renderDebugValue(item,row);list.append(row);}
+      parent.append(list);return;
+    }
+    if(typeof value==="object"){
+      const fields=document.createElement("dl");fields.className="debug-fields";
+      for(const [key,item] of Object.entries(value)){
+        const field=document.createElement("div");field.className="debug-field";
+        const label=document.createElement("dt");label.className="debug-key";label.textContent=key.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]/g," ").replace(/\b\w/g,char=>char.toUpperCase());
+        const content=document.createElement("dd");content.className="debug-value";content.style.margin="0";
+        renderDebugValue(item,content);field.append(label,content);fields.append(field);
+      }
+      parent.append(fields);return;
+    }
+    const text=document.createElement("span");text.className="debug-value";text.textContent=typeof value==="boolean"?(value?"Yes":"No"):String(value);
+    parent.append(text);
+  }
   function renderDebugReport(report){
     const sections=[
       ["Application",report.application],["Device",report.device],["Internet and network resources",report.internet],
@@ -6572,11 +6666,19 @@ function loadVersion() {
       ["Server sync",report.serverSync],["Active voice/video call",report.activeCall],
       ["Friend hosting presence",report.friendHosting],["Browser storage",report.browserStorage],["WebRTC transport statistics",report.rtcStats||"Refresh to collect WebRTC statistics"]
     ];
-    const nodes=sections.map(([label,value],index)=>{const details=document.createElement("details");details.open=index<5;const summary=document.createElement("summary");summary.textContent=label;const pre=document.createElement("pre");pre.textContent=JSON.stringify(value,null,2);details.append(summary,pre);return details;});
-    debugContent.replaceChildren(debugNotice,debugStatus,...nodes);
+    const overview=document.createElement("section");overview.className="debug-overview";overview.setAttribute("aria-label","Connection overview");
+    const metrics=[
+      ["Network",report.internet.healthProbe.reachable?"Reachable":"Unavailable",report.internet.onlineEventState&&report.internet.healthProbe.reachable?"good":"bad"],
+      ["Peer signaling",report.peerSignaling.open?"Connected":"Disconnected",report.peerSignaling.open?"good":"bad"],
+      ["P2P connections",`${report.p2p.openConnections} / ${report.p2p.establishedConnections}`,report.p2p.openConnections>0?"good":"neutral"],
+      ["Voice / video",report.activeCall.active?"Active":"Inactive",report.activeCall.active?"good":"neutral"]
+    ];
+    for(const [label,value,status] of metrics){const card=document.createElement("article");card.className="debug-metric";card.dataset.state=status;const title=document.createElement("span");title.className="debug-metric-label";title.textContent=label;const result=document.createElement("strong");result.className="debug-metric-value";result.textContent=value;card.append(title,result);overview.append(card);}
+    const nodes=sections.map(([label,value],index)=>{const details=document.createElement("details");details.open=index<2;const summary=document.createElement("summary");summary.textContent=label;const content=document.createElement("div");content.className="debug-value-root";renderDebugValue(value,content);details.append(summary,content);return details;});
+    debugContent.replaceChildren(debugNotice,debugStatus,overview,...nodes);
   }
   async function refreshDebugPanel(includeRtcStats=true){
-    if(debugRefreshRunning)return;debugRefreshRunning=true;debugStatus.textContent="Collecting diagnostics…";
+    if(!debugUnlocked||!debugDialog.open||debugRefreshRunning)return;debugRefreshRunning=true;debugStatus.textContent="Collecting diagnostics…";
     try{
       const report=collectDebugSnapshot();report.browserStorage=await collectBrowserStorageDiagnostics();
       if(includeRtcStats){
@@ -6594,15 +6696,26 @@ function loadVersion() {
   }
   debugRefresh.addEventListener("click",()=>refreshDebugPanel(true));
   debugClose.addEventListener("click",()=>debugDialog.close());
-  debugDialog.addEventListener("close",()=>{window.clearInterval(debugRefreshTimer);debugRefreshTimer=0;if(debugOpener?.isConnected)debugOpener.focus();});
+  debugGateForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(!isDebugPanelPasscode(debugPasscode.value)){debugGateError.textContent="That passcode doesn't match. Try again.";debugPasscode.value="";debugPasscode.focus();return;}
+    debugUnlocked=true;debugGateError.textContent="";debugPasscode.value="";debugGate.hidden=true;debugContent.hidden=false;debugActions.hidden=false;
+    void refreshDebugPanel(true);window.clearInterval(debugRefreshTimer);debugRefreshTimer=window.setInterval(()=>refreshDebugPanel(false),5000);
+  });
+  debugDialog.addEventListener("close",()=>{
+    window.clearInterval(debugRefreshTimer);debugRefreshTimer=0;debugUnlocked=false;latestDebugReport=null;
+    debugPasscode.value="";debugGateError.textContent="";debugGate.hidden=false;debugContent.hidden=true;debugActions.hidden=true;
+    if(debugOpener?.isConnected)debugOpener.focus();
+  });
   debugCopy.addEventListener("click",async()=>{
+    if(!debugUnlocked)return;
     if(!latestDebugReport){await refreshDebugPanel(true);if(!latestDebugReport)return;}
     try{await navigator.clipboard.writeText(JSON.stringify(latestDebugReport,null,2));debugStatus.textContent="Redacted report copied to clipboard.";}
     catch(error){debugStatus.textContent=`Could not copy report: ${error?.message||"clipboard unavailable"}`;}
   });
   function openDebugPanel(button){
-    debugOpener=button;debugDialog.showModal();void refreshDebugPanel(true);
-    window.clearInterval(debugRefreshTimer);debugRefreshTimer=window.setInterval(()=>refreshDebugPanel(false),5000);
+    debugOpener=button;debugUnlocked=false;latestDebugReport=null;debugGate.hidden=false;debugContent.hidden=true;debugActions.hidden=true;
+    debugGateError.textContent="";debugPasscode.value="";debugDialog.showModal();debugPasscode.focus();
   }
   let lastHomeSignature="";
   function draw(){

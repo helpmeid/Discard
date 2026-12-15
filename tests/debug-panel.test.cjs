@@ -11,6 +11,19 @@ function extractFunction(name) {
   return match[0];
 }
 
+test("debug panel passcode accepts only the configured code", () => {
+  const context = {};
+  vm.runInNewContext(`
+    ${extractFunction("isDebugPanelPasscode")}
+    globalThis.checkPasscode = isDebugPanelPasscode;
+  `, context);
+
+  assert.equal(context.checkPasscode("1221"), true);
+  assert.equal(context.checkPasscode("1222"), false);
+  assert.equal(context.checkPasscode(" 1221"), false);
+  assert.equal(context.checkPasscode(1221), false);
+});
+
 test("debug diagnostics describe connections without exposing join codes, secrets, or message content", () => {
   const hiddenJoinCode = "PRIVATE_JOIN_CODE";
   const hiddenKey = "PRIVATE_PUBLISHABLE_KEY";
@@ -18,7 +31,7 @@ test("debug diagnostics describe connections without exposing join codes, secret
   const friendId = "friend-user-identifier-12345";
   const now = Date.now();
   const context = {
-    APP_VERSION: "8.2.7",
+    APP_VERSION: "8.2.8",
     currentUser: { id: "local-user-identifier-12345" },
     state: {
       friends: { [friendId]: {} },
@@ -126,7 +139,7 @@ test("debug diagnostics describe connections without exposing join codes, secret
   `, context);
 
   const report = context.snapshot;
-  assert.equal(report.application.version, "8.2.7");
+  assert.equal(report.application.version, "8.2.8");
   assert.notEqual(report.application.accountId, "local-user-identifier-12345");
   assert.equal(report.peerSignaling.open, true);
   assert.equal(report.p2p.connections[0].pingMs, 42);
