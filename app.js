@@ -279,6 +279,27 @@ function activeFriendHostingSession(session) {
     && friendHostingSessions.get(friendHostingKey(session.hostId, session.gameId, session.sessionId)) === session
     && validFriendHostingSession(session, session.hostId);
 }
+function closeFriendHostingPicker(picker) {
+  if (!picker) return;
+  window.clearTimeout(picker.emptyTimer);
+  picker.emptyTimer = 0;
+  picker.panel?.remove();
+  if (openFriendHostingPicker === picker) openFriendHostingPicker = null;
+}
+function dismissEmptyFriendHostingPicker(picker) {
+  if (picker.emptyTimer) return;
+  picker.emptyTimer = window.setTimeout(() => {
+    picker.emptyTimer = 0;
+    if (openFriendHostingPicker !== picker || !picker.panel.isConnected) return;
+    const hasSession = [...friendHostingSessions.values()]
+      .some(session => session.gameId === picker.gameId && activeFriendHostingSession(session));
+    if (hasSession) {
+      refreshFriendHostingPicker();
+      return;
+    }
+    closeFriendHostingPicker(picker);
+  }, 5000);
+}
 function refreshFriendHostingPicker() {
   const picker = openFriendHostingPicker;
   if (!picker?.panel?.isConnected) { openFriendHostingPicker = null; return; }
@@ -291,8 +312,17 @@ function refreshFriendHostingPicker() {
     empty.textContent = "No accepted friends are online and hosting this game.";
     empty.style.cssText = "margin:6px 0;color:#b9c9dc;font-size:12px";
     picker.list.append(empty);
+    if (!picker.emptyTimer) {
+      picker.status.textContent = "Closing in 5 seconds…";
+      dismissEmptyFriendHostingPicker(picker);
+    }
     return;
   }
+  if (picker.emptyTimer) {
+    window.clearTimeout(picker.emptyTimer);
+    picker.emptyTimer = 0;
+  }
+  if (picker.status.textContent === "Closing in 5 seconds…") picker.status.textContent = "";
   for (const session of sessions) {
     const button = document.createElement("button");
     button.type = "button";
@@ -318,8 +348,7 @@ function refreshFriendHostingPicker() {
       picker.status.textContent = `Joining ${current.hostName}…`;
       try {
         await picker.join(current);
-        picker.panel.remove();
-        openFriendHostingPicker = null;
+        closeFriendHostingPicker(picker);
       } catch (error) {
         picker.status.textContent = error?.message || "Could not join that session. Try again.";
       }
@@ -390,23 +419,33 @@ function showFriendHostingPicker({ gameId, gameName, input = null, join, anchor 
     console.warn("Discard Join Friend: picker requires a supported game and an anchor.");
     return;
   }
-  openFriendHostingPicker?.panel?.remove();
+  closeFriendHostingPicker(openFriendHostingPicker);
   const panel = document.createElement("div");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", `Friends hosting ${gameName}`);
   panel.style.cssText = "position:fixed;z-index:100000;max-width:min(310px,calc(100vw - 24px));width:290px;max-height:min(65vh,420px);overflow:auto;padding:10px;border:1px solid #687f9b;border-radius:10px;background:#111b2a;color:#eef6ff;box-shadow:0 10px 32px #0009";
+  const header = document.createElement("div");
+  header.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px";
   const heading = document.createElement("strong");
   heading.textContent = `Friends hosting ${gameName}`;
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", "Close Join Friend list");
+  closeButton.style.cssText = "display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:#b9c9dc;font:inherit;font-size:20px;line-height:1;cursor:pointer";
   const list = document.createElement("div");
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   status.style.cssText = "margin:6px 0 0;color:#ffd88b;font-size:12px";
-  panel.append(heading, list, status);
+  header.append(heading, closeButton);
+  panel.append(header, list, status);
   document.body.append(panel);
   const bounds = anchor.getBoundingClientRect();
   panel.style.left = `${Math.max(12, Math.min(bounds.left, innerWidth - 302))}px`;
   panel.style.top = `${Math.max(12, Math.min(bounds.bottom + 5, innerHeight - 430))}px`;
-  openFriendHostingPicker = { gameId, gameName, input, join, panel, list, status };
+  const picker = { gameId, gameName, input, join, panel, list, status, emptyTimer: 0 };
+  openFriendHostingPicker = picker;
+  closeButton.addEventListener("click", () => closeFriendHostingPicker(picker));
   refreshFriendHostingPicker();
 }
 function attachFriendHostingInput({ gameId, gameName, input, join }) {
@@ -483,8 +522,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.8";
+const APP_VERSION = "8.3.0";
 const UPDATE_LOG = [
+  { version: "8.3.0", notes: ["Added a dedicated Friends page to main navigation and removed the Home friends list and duplicate sidebar buttons.", "Friend Join lists now close after five seconds when empty and include a close button."] },
   { version: "8.2.8", notes: ["Polished the diagnostics dashboard and added a passcode gate."] },
   { version: "8.2.7", notes: ["Added a detailed, privacy-redacted diagnostics panel for internet health, peer signaling, WebRTC connections, sync, storage, and device state."] },
   { version: "8.2.6", notes: ["Restored v8.0.0 peer-connection behavior while preserving later app features."] },
@@ -4424,7 +4464,8 @@ function openProfile(person) {
         const result = await api("/api/chats/direct", { method: "POST", body: { friendId: friend.id } });
         activeChatId = result.chat.id;
         profileModal.classList.add("hidden");
-        friendsPanel.classList.add("hidden");
+        window.discardNavigate?.("messages");
+        document.querySelector("#chatView").dataset.mobileChat = "open";
         await refreshSnapshot();
       } catch (error) {
         friendMessage.textContent = error.message;
@@ -5135,7 +5176,8 @@ function renderFriends() {
       try {
         const result = await api("/api/chats/direct", { method: "POST", body: { friendId: friend.id } });
         activeChatId = result.chat.id;
-        friendsPanel.classList.add("hidden");
+        window.discardNavigate?.("messages");
+        document.querySelector("#chatView").dataset.mobileChat = "open";
         await refreshSnapshot();
       } catch (error) {
         friendMessage.textContent = error.message;
@@ -5554,7 +5596,6 @@ Object.values(settingControls).forEach(control => control.addEventListener("chan
 }));
 
 document.querySelector("#settingsToggle").addEventListener("click", () => {
-  friendsPanel.classList.add("hidden");
   newChatForm.classList.add("hidden");
   settingsPanel.classList.toggle("hidden");
   if (!settingsPanel.classList.contains("hidden") && currentUser?.preferences) applyPreferences(currentUser.preferences);
@@ -5626,14 +5667,8 @@ document.addEventListener("pointermove", event => {
   spawnParticles(event.clientX, event.clientY, 1, 0.45);
 }, { passive: true });
 
-document.querySelector("#friendsToggle").addEventListener("click", () => {
-  newChatForm.classList.add("hidden");
-  friendsPanel.classList.toggle("hidden");
-  if (!friendsPanel.classList.contains("hidden")) friendUsername.focus();
-});
-
 document.querySelector("#newChatButton").addEventListener("click", () => {
-  friendsPanel.classList.add("hidden");
+  window.discardNavigate?.("messages");
   const opening = newChatForm.classList.contains("hidden");
   newChatForm.classList.toggle("hidden");
   if (opening) {
@@ -5743,11 +5778,12 @@ newChatForm.addEventListener("submit", async event => {
     newGroupAvatarLabel.textContent = "Group picture (optional)";
     newChatForm.classList.add("hidden");
     await refreshSnapshot();
+    document.querySelector("#chatView").dataset.mobileChat = "open";
     messageInput.focus();
   } catch (error) {
     friendMessage.textContent = error.message;
-    friendsPanel.classList.remove("hidden");
     newChatForm.classList.add("hidden");
+    window.discardNavigate?.("friends");
   }
 });
 
@@ -6245,6 +6281,7 @@ const updateDeadZoneHubPlaytime = () => {
 const setGamesHub = open => {
   const view=document.querySelector("#chatView");
   if(view && gamesHub.parentElement===view){view.dataset.discardPage=open?"games":(view.dataset.discardPage==="games"?"messages":view.dataset.discardPage||"messages");}
+  document.querySelectorAll("#discardMainNav [data-page]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.page === (view?.dataset.discardPage || ""))));
   if (open) { updateDeadZoneHubPlaytime(); window.updateFreeDrawHubPlaytime?.(); window.updateMemeTDPlaytime?.(); }
   gamesHub.classList.toggle("hidden", !open);
   hubStatus.textContent = "";
@@ -6257,7 +6294,8 @@ window.blockMysteryDiscard = {
   showGames: () => {
     window.discardBrowserTabs?.close("blockmystery");
     window.discardBrowserTabs?.activate("discard");
-    setGamesHub(true);
+    if (window.discardNavigate) window.discardNavigate("games");
+    else setGamesHub(true);
     document.querySelector("#hubPlayBlockMystery")?.focus();
   },
 };
@@ -6274,7 +6312,6 @@ document.querySelector("#hubPlayBlockMystery")?.addEventListener("click", () => 
   }
 });
 const hubReport = result => { hubStatus.textContent = result.ok ? result.message : result.error; };
-document.querySelector("#gamesToggle").addEventListener("click", () => setGamesHub(true));
 document.querySelector("#hubClose").addEventListener("click", () => setGamesHub(false));
 gamesHub.addEventListener("click", event => { if (event.target === gamesHub) setGamesHub(false); });
 document.addEventListener("keydown", event => { if (event.key === "Escape") setGamesHub(false); });
@@ -6546,15 +6583,101 @@ function loadVersion() {
   if(!sidebar||!conversation)return;
   const nav=document.createElement("nav");nav.id="discardMainNav";nav.setAttribute("aria-label","Main navigation");
   const home=document.createElement("section");home.id="discardHomeDashboard";home.hidden=true;home.setAttribute("aria-label","Home dashboard");
-  const style=document.createElement("style");style.textContent="#discardMainNav{display:flex;gap:5px;margin:8px 0}#discardMainNav button{flex:1;min-width:0;padding:9px 3px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;font-size:12px;cursor:pointer}#discardMainNav button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,#fff)}#discardHomeDashboard{min-width:0;overflow:auto;padding:24px;color:inherit}#discardHomeDashboard[hidden]{display:none!important}#chatView[data-discard-page=home]>.conversation{display:none!important}#discardHomeDashboard .home-friend{display:flex;align-items:center;gap:10px;width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--white);color:inherit;text-align:left;cursor:pointer}#discardHomeDashboard .home-friend small{margin-left:auto}@media(max-width:700px){#discardMainNav{width:100%}#chatView[data-discard-page=home]{display:flex;flex-direction:column}#chatView[data-discard-page=home]>.sidebar{max-height:45%;flex:0 1 auto}#discardHomeDashboard{flex:1;min-height:0;padding:14px}}";document.head.append(style);
-  sidebar.querySelector(".sidebar-actions").before(nav);conversation.after(home);viewGamesDock();
+  const friendsPage=document.createElement("section");friendsPage.id="discardFriendsPage";friendsPage.hidden=true;friendsPage.setAttribute("aria-label","Friends and friend requests");
+  const friendsPageHeader=document.createElement("header");friendsPageHeader.className="friends-page-header";
+  const friendsPageIcon=document.createElement("span");friendsPageIcon.className="friends-page-icon";friendsPageIcon.setAttribute("aria-hidden","true");friendsPageIcon.textContent="👥";
+  const friendsPageTitle=document.createElement("h2");friendsPageTitle.textContent="Friends";
+  const friendsPageIntro=document.createElement("p");friendsPageIntro.textContent="Find your people, manage requests, and see who's around.";
+  const friendsPageCopy=document.createElement("div");friendsPageCopy.append(friendsPageTitle,friendsPageIntro);friendsPageHeader.append(friendsPageIcon,friendsPageCopy);
+  const friendsCard=document.createElement("section");friendsCard.className="friends-page-card";
+  const friendsPanelHeading=friendsPanel.querySelector("h3");if(friendsPanelHeading)friendsPanelHeading.textContent="Your friends and requests";
+  friendsPanel.classList.remove("hidden");friendsCard.append(friendsPanel);friendsPage.append(friendsPageHeader,friendsCard);
+  const style=document.createElement("style");style.textContent=`
+    #discardMainNav{display:flex;gap:5px;margin:8px 0}
+    #discardMainNav button{flex:1;min-width:0;padding:9px 3px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;font-size:12px;cursor:pointer}
+    #discardMainNav button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,#fff)}
+    #discardHomeDashboard{min-width:0;overflow:auto;padding:24px;color:inherit}
+    #discardHomeDashboard[hidden]{display:none!important}
+    #chatView[data-discard-page=home]>.conversation{display:none!important}
+    @media(max-width:700px){
+      #discardMainNav{width:100%}
+      #chatView[data-discard-page=home]{display:flex;flex-direction:column}
+      #chatView[data-discard-page=home]>.sidebar{max-height:45%;flex:0 1 auto}
+      #discardHomeDashboard{flex:1;min-height:0;padding:14px}
+    }`;
+  document.head.append(style);
+  sidebar.querySelector(".sidebar-actions").before(nav);conversation.after(home,friendsPage);viewGamesDock();
+  const friendsPageStyle=document.createElement("style");friendsPageStyle.textContent=`
+    #discardMainNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
+    #discardMainNav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:7px 2px;border-radius:12px;font-size:11px;font-weight:650;transition:background .16s,border-color .16s,transform .16s}
+    #discardMainNav button:hover{transform:translateY(-1px);border-color:var(--accent)}
+    #discardMainNav button[aria-pressed=true]{background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 78%,#182c23));color:var(--accent-ink,#fff);border-color:transparent;box-shadow:0 5px 13px color-mix(in srgb,var(--accent) 28%,transparent)}
+    #discardMainNav .nav-icon{font-size:17px;line-height:1}
+    #discardMainNav .nav-label{white-space:nowrap}
+    #discardFriendsPage[hidden]{display:none!important}
+    #chatView[data-discard-page=friends]>.conversation{display:none!important}
+    #discardFriendsPage{min-width:0;min-height:0;overflow:auto;padding:clamp(18px,3vw,34px);color:inherit}
+    #discardFriendsPage .friends-page-header{display:flex;align-items:center;gap:16px;max-width:900px;margin:0 auto 22px}
+    #discardFriendsPage .friends-page-icon{display:grid;place-items:center;flex:none;width:56px;height:56px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 18%,var(--white)),var(--white));font-size:26px;box-shadow:0 6px 20px #17203312}
+    #discardFriendsPage .friends-page-header h2{margin:0;font-size:clamp(23px,3vw,32px);letter-spacing:-.035em}
+    #discardFriendsPage .friends-page-header p{margin:5px 0 0;color:var(--muted);font-size:13px}
+    #discardFriendsPage .friends-page-card{max-width:900px;margin:0 auto;padding:clamp(16px,2.4vw,26px);border:1px solid var(--line);border-radius:18px;background:var(--white);box-shadow:0 12px 35px #1720330b}
+    #discardFriendsPage #friendsPanel{position:static;inset:auto;width:auto;max-width:none;max-height:none;overflow:visible;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+    #discardFriendsPage #friendsPanel>h3{margin:0 0 16px;font-size:16px}
+    #discardFriendsPage .code-row,#discardFriendsPage .inline-form{display:flex;gap:8px;max-width:600px}
+    #discardFriendsPage .code-row input,#discardFriendsPage .inline-form input{height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;font-size:13px}
+    #discardFriendsPage .code-row input{flex:1;min-width:0}
+    #discardFriendsPage .code-row button,#discardFriendsPage .inline-form button{min-width:54px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+    #discardFriendsPage .inline-form{margin:14px 0 10px}
+    #discardFriendsPage .inline-form input{flex:1;width:auto}
+    #discardFriendsPage #addOfficial{padding:9px 12px;border-radius:9px;font-size:12px}
+    #discardFriendsPage .panel-message{min-height:18px;font-size:12px}
+    #discardFriendsPage #requestList,#discardFriendsPage #friendsList{max-width:760px;margin-top:18px}
+    #discardFriendsPage .request-title{margin:14px 0 7px;font-size:11px}
+    #discardFriendsPage .social-item{flex-wrap:wrap;gap:9px;padding:11px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb,var(--white) 94%,var(--accent) 6%)}
+    #discardFriendsPage .social-item button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--white);font-size:12px}
+    #discardFriendsPage .social-item button:hover{border-color:var(--accent);background:var(--hover)}
+    #discardFriendsPage .social-name{font-size:13px}
+    #discardFriendsPage .empty-list{padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
+    @media(max-width:760px){
+      #discardMainNav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+      #discardMainNav button{min-height:42px}
+      #discardMainNav .nav-label{display:none}
+      #chatView[data-discard-page=home] #discardMainNav,#chatView[data-discard-page=games] #discardMainNav,#chatView[data-discard-page=friends] #discardMainNav{grid-template-columns:repeat(4,minmax(0,1fr))}
+      #chatView[data-discard-page=home] #discardMainNav .nav-label,#chatView[data-discard-page=games] #discardMainNav .nav-label,#chatView[data-discard-page=friends] #discardMainNav .nav-label{display:block}
+      #chatView[data-discard-page=friends]{display:flex;flex-direction:column}
+      #chatView[data-discard-page=friends]>.sidebar{max-height:45%;flex:0 1 auto}
+      #discardFriendsPage{flex:1;padding:14px;overscroll-behavior:contain}
+      #discardFriendsPage .friends-page-header{gap:12px;margin-bottom:14px}
+      #discardFriendsPage .friends-page-icon{width:44px;height:44px;border-radius:14px;font-size:21px}
+      #discardFriendsPage .friends-page-header p{font-size:12px}
+      #discardFriendsPage .friends-page-card{padding:14px;border-radius:14px}
+      #discardFriendsPage #friendsPanel{position:static}
+      #discardFriendsPage .social-item{align-items:flex-start}
+    }`;
+  document.head.append(friendsPageStyle);
   function viewGamesDock(){document.querySelector("#chatView").append(gamesHub);style.textContent+=" #chatView[data-discard-page=games]>.conversation{display:none!important}#chatView>#gamesHub:not(.hidden){position:relative;inset:auto;z-index:1;min-width:0;min-height:0;overflow:auto;background:none;display:block;padding:0}#chatView>#gamesHub .games-hub{width:100%;max-width:100%;max-height:none;border-radius:0;box-shadow:none} @media(max-width:700px){#chatView[data-discard-page=games]{display:flex;flex-direction:column}#chatView[data-discard-page=games]>.sidebar{max-height:45%;flex:0 1 auto}#chatView>#gamesHub{flex:1}}";}
   
   const view=document.querySelector("#chatView");
-  function select(page){if(page!=="home"&&debugDialog.open)debugDialog.close();view.dataset.discardPage=page;home.hidden=page!=="home";for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));if(page==="home"){view.dataset.mobileChat="closed";draw();}if(page==="games"){view.dataset.mobileChat="closed";setGamesHub(true);}else setGamesHub(false);}
-  for(const [page,label] of [["home","⌂ Home"],["messages","✉ Messages"],["games","🎮 Games"]]){const b=document.createElement("button");b.type="button";b.dataset.page=page;b.textContent=label;b.setAttribute("aria-pressed",String(page==="home"));b.onclick=()=>select(page);nav.append(b);}
-  style.textContent += `#discardHomeDashboard .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}#discardHomeDashboard .home-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--white)}#discardHomeDashboard .home-panel h3{margin:0 0 12px}#discardHomeDashboard .home-friend{margin:6px 0;padding:9px;min-width:0}#discardHomeDashboard .home-friend:hover,#discardHomeDashboard .home-friend:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--white))}#discardHomeDashboard .home-friend .avatar{flex:none;width:34px;height:34px}#discardHomeDashboard .friend-copy{flex:1;min-width:0;overflow-wrap:anywhere}#discardHomeDashboard .friend-copy small{display:block;margin:3px 0 0;color:var(--muted)}#discardHomeDashboard .network-row{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid var(--line)}#discardHomeDashboard .network-row strong{margin-left:auto;text-align:right;font-size:12px}#discardHomeDashboard .home-action{width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;cursor:pointer}#discardHomeDashboard .home-panel p{overflow-wrap:anywhere}@media(max-width:1050px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:1/-1}}@media(max-width:700px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:auto}}`;
-  const presenceStyle=document.createElement("style");presenceStyle.textContent="#discardHomeDashboard .home-friend .avatar,#chatView .chat-item .avatar{position:relative;overflow:visible}#discardHomeDashboard .home-friend .avatar .status-dot,#chatView .chat-item .avatar .status-dot{position:absolute;display:block;right:-2px;bottom:-2px;width:10px;height:10px;margin:0;border:2px solid var(--white);box-sizing:content-box;background:#80868b;z-index:2}#discardHomeDashboard .home-friend .avatar .status-dot.online,#chatView .chat-item .avatar .status-dot.online{background:#22c55e}";document.head.append(presenceStyle);
+  function select(page){
+    if(page!=="home"&&debugDialog.open)debugDialog.close();
+    view.dataset.discardPage=page;
+    home.hidden=page!=="home";friendsPage.hidden=page!=="friends";
+    if(page!=="messages")newChatForm.classList.add("hidden");
+    for(const b of nav.children){const selected=b.dataset.page===page;b.setAttribute("aria-pressed",String(selected));if(selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+    if(page==="home"){view.dataset.mobileChat="closed";draw();}
+    if(page==="games"||page==="friends")view.dataset.mobileChat="closed";
+    if(page==="friends")friendsPanel.classList.remove("hidden");
+    if(page==="games")setGamesHub(true);else setGamesHub(false);
+  }
+  window.discardNavigate=select;
+  for(const [page,icon,label] of [["home","⌂","Home"],["messages","✉","Messages"],["games","🎮","Games"],["friends","👥","Friends"]]){
+    const b=document.createElement("button");b.type="button";b.dataset.page=page;b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-pressed",String(page==="home"));
+    const glyph=document.createElement("span");glyph.className="nav-icon";glyph.setAttribute("aria-hidden","true");glyph.textContent=icon;
+    const text=document.createElement("span");text.className="nav-label";text.textContent=label;b.append(glyph,text);b.onclick=()=>select(page);nav.append(b);
+  }
+  style.textContent += `#discardHomeDashboard .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}#discardHomeDashboard .home-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--white)}#discardHomeDashboard .home-panel h3{margin:0 0 12px}#discardHomeDashboard .network-row{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid var(--line)}#discardHomeDashboard .network-row strong{margin-left:auto;text-align:right;font-size:12px}#discardHomeDashboard .home-action{width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;cursor:pointer}#discardHomeDashboard .home-panel p{overflow-wrap:anywhere}@media(max-width:1050px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:700px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr)}}`;
+  const presenceStyle=document.createElement("style");presenceStyle.textContent="#chatView .chat-item .avatar{position:relative;overflow:visible}#chatView .chat-item .avatar .status-dot{position:absolute;display:block;right:-2px;bottom:-2px;width:10px;height:10px;margin:0;border:2px solid var(--white);box-sizing:content-box;background:#80868b;z-index:2}#chatView .chat-item .avatar .status-dot.online{background:#22c55e}";document.head.append(presenceStyle);
   const debugStyle=document.createElement("style");debugStyle.textContent=`
     #discardHomeDashboard .home-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
     #discardHomeDashboard .home-head h2,#discardHomeDashboard .home-head p{margin:0 0 6px}
@@ -6730,8 +6853,7 @@ function loadVersion() {
     const presenceSig=JSON.stringify(snapshot.chats.map(c=>[c.id,chatFriendOnline(c)]));
     if(presenceSig!==chatPresenceSignature)renderChatList();
     if(home.hidden)return;
-    const friends=Object.keys(state.friends).map(id=>{const person=viewPerson(id),entry=conns.get(id),live=Boolean(entry?.conn?.open&&now-entry.lastSeen<onlineWindow),online=isOnline(id),game=friendGame(id),cid=directChatId(id),chat=snapshot.chats.find(c=>c.id===cid),pinned=Boolean(chat?.pinned||state.me.preferences?.pinnedIds?.includes(cid));return {id,person,live,online,game,pinned,unread:chat?.unread||0,ping:live&&Number.isFinite(entry.pingMs)?entry.pingMs:null};}).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.online)-Number(a.online)||(a.person.displayName||a.person.username).localeCompare(b.person.displayName||b.person.username));
-    const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings,friends]);
+    const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings]);
     for(const dot of document.querySelectorAll("#chatView .status-dot[data-presence-friend]")) dot.classList.toggle("online",isOnline(dot.dataset.presenceFriend));
     if(sig===lastHomeSignature)return;lastHomeSignature=sig;
     const title=document.createElement("h2");title.textContent="Home";const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);const titleCopy=document.createElement("div");titleCopy.append(title,intro);const debugButton=document.createElement("button");debugButton.type="button";debugButton.className="home-debug-button";debugButton.textContent="⚙ Debug";debugButton.setAttribute("aria-label","Open detailed connection and app diagnostics");debugButton.onclick=()=>openDebugPanel(debugButton);const homeHeader=document.createElement("header");homeHeader.className="home-head";homeHeader.append(titleCopy,debugButton);
@@ -6740,11 +6862,7 @@ function loadVersion() {
     const center=document.createElement("section");center.className="home-panel";const nh=document.createElement("h3");nh.textContent="Connections";center.append(nh,...rows.map(r=>networkRow(...r)));
     const count=document.createElement("p");count.textContent=livePeers.length+" active peer connections"+(pings.length?" · "+Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+" ms avg":"");center.append(count);
     const games=document.createElement("button");games.type="button";games.className="home-action";games.textContent="🎮 Quick play";games.onclick=()=>select("games");center.append(games);
-    const right=document.createElement("section");right.className="home-panel home-friends";const heading=document.createElement("h3");heading.textContent="Friends · "+friends.filter(f=>f.online).length+" online";right.append(heading);
-    for(const f of friends){const b=document.createElement("button");b.type="button";b.className="home-friend";const name=f.person.displayName||f.person.username;b.setAttribute("aria-label","Open chat with "+name);const avatar=document.createElement("span");avatar.className="avatar";setAvatar(avatar,name,f.person.avatar);const dot=document.createElement("span");dot.className="status-dot"+(f.online?" online":"");avatar.append(dot);const copy=document.createElement("span");copy.className="friend-copy";const label=document.createElement("strong");label.textContent=(f.pinned?"📌 ":"")+name;const info=document.createElement("small");info.textContent=(f.game?"Playing "+f.game:f.online?"Online":"Offline")+(f.live?" · P2P"+(f.ping!==null?" "+f.ping+" ms":""):f.online?" · Server":"");copy.append(label,info);b.append(avatar,copy);if(f.unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=f.unread>99?"99+":String(f.unread);b.append(badge);}b.onclick=async()=>{try{const result=await api("/api/chats/direct",{method:"POST",body:{friendId:f.id}});stopTyping();clearReply();setPlusMenu(false);activeChatId=result.chat.id;select("messages");await refreshSnapshot();view.dataset.mobileChat="open";}catch(error){b.title=error.message;info.textContent="Could not open chat — tap to retry";}};right.append(b);}
-    if(!friends.length){const empty=document.createElement("p");empty.textContent="No friends to show yet.";right.append(empty);}
-    const add=document.createElement("button");add.type="button";add.className="home-action";add.textContent="+ Add friends";add.onclick=()=>{select("messages");friendsPanel.classList.remove("hidden");};right.append(add);
-    grid.append(level,center,right);home.replaceChildren(homeHeader,grid);
+    grid.append(level,center);home.replaceChildren(homeHeader,grid);
   }
   chatList.addEventListener("click",e=>{if(e.target.closest("button.chat-item"))select("messages");},true);
   document.querySelector("#hubClose").addEventListener("click",()=>select("messages"));
