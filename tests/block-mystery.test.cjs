@@ -192,3 +192,41 @@ test('free orbit separates movement and facing, while camera lock strafes',()=>{
   game.step(1/30);
   assert.equal(sheriff.yaw,0);
 });
+
+
+test('Sheriff bots only fire after personally seeing the armed Murderer',()=>{
+  const {game,killer,sheriff}=combat();
+  sheriff.bot=true;
+  killer.drawn=false;
+  const hidden=game.botInput(sheriff);
+  assert.equal(hidden.attack,false,'hidden role information must not reveal the Murderer');
+  killer.drawn=true;
+  const spotted=game.botInput(sheriff);
+  assert.equal(spotted.attack,true,'a Sheriff should engage a visible armed Murderer');
+  assert.ok(Math.abs(spotted.yaw-Math.atan2(killer.x-sheriff.x,killer.z-sheriff.z))<.2);
+});
+
+test('Murderer bots pursue visible targets and trigger tactical abilities',()=>{
+  const {game,killer,sheriff}=combat();
+  killer.bot=true;
+  killer.drawn=true;
+  Object.assign(killer,{x:4,z:5});
+  Object.assign(sheriff,{x:4,z:9,drawn:false});
+  const action=game.botInput(killer);
+  assert.equal(action.z,1,'the Murderer should close distance to a visible target');
+  assert.ok(Math.abs(action.yaw-Math.atan2(sheriff.x-killer.x,sheriff.z-killer.z))<.2);
+  assert.ok(killer.rushUntil>game.time,'the Murderer should use Rush when closing a gap');
+  assert.equal(game.lightsOut,true,'the Murderer should use sabotage strategically');
+});
+
+test('Innocent bots flee a visible armed Murderer before pursuing coins',()=>{
+  const {game,killer,innocents}=combat();
+  const innocent=innocents[0];
+  innocent.bot=true;
+  killer.drawn=true;
+  Object.assign(killer,{x:innocent.x,z:innocent.z+3});
+  game.coins=[{x:innocent.x,z:innocent.z+1,id:99}];
+  const action=game.botInput(innocent);
+  assert.ok(innocent.path?.length,'the Innocent should select an escape route');
+  assert.notEqual(innocent.goal,game.coins[0],'survival should take priority over nearby coins');
+});
