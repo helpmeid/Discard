@@ -6332,8 +6332,7 @@ document.querySelector("#plusHangman").addEventListener("click", () => {
 });
 document.querySelector("#plusUno").addEventListener("click", () => {
   setPlusMenu(false);
-  const chat = state?.chats.find(item => item.id === activeChatId);
-  if (chat) startUnoInvite(chat);
+  window.launchUnoFromExperimental?.();
 });
 
 const gamesHub = document.querySelector("#gamesHub");

@@ -35,6 +35,8 @@ let unoSeenHand = null;
 let unoSeenCounts = {};
 let unoNotice = "";
 let unoNoticeTimer = null;
+let unoScreen = "menu";
+let unoSelectedMode = "classic";
 
 function unoSetNotice(text) {
   unoNotice = text;
@@ -83,6 +85,7 @@ function unoEndLocal() {
   if (uno?.hostId === state.me.id && uno.sessionId) window.discardJoinFriend?.stop("uno", uno.sessionId);
   uno = null;
   unoPicking = null;
+  unoScreen = "menu";
   unoClose();
 }
 
@@ -113,7 +116,7 @@ function unoInviteMissing() {
 
 const unoMakeCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
 
-function unoHostLobby() {
+function unoHostLobby(mode = "classic") {
   if (uno) {
     unoModal.classList.remove("hidden");
     renderUno();
@@ -121,7 +124,8 @@ function unoHostLobby() {
   }
   uno = {
     id: randomId(16), chatId: null, code: unoMakeCode(), sessionId: `uno-${randomId(12)}`,
-    hostId: state.me.id, players: [state.me.id], phase: "lobby", rules: cleanUnoRules(defaultUnoRules), roundWins: {}
+    hostId: state.me.id, players: [state.me.id], phase: "lobby",
+    rules: cleanUnoRules({ mode: unoModePresets[mode] ? mode : "classic", ...unoModePresets[mode] || unoModePresets.classic }), roundWins: {}
   };
   window.discardJoinFriend?.host("uno", "Uno", uno.sessionId, uno.code, "hosting");
   unoModal.classList.remove("hidden");
@@ -156,7 +160,11 @@ function startUnoInvite(chat, mode = "classic") {
   renderUno();
 }
 
-window.launchUnoFromExperimental = () => { unoHostLobby(); };
+window.launchUnoFromExperimental = () => {
+  unoScreen = "menu";
+  unoModal.classList.remove("hidden");
+  renderUno();
+};
 window.joinUnoFromExperimental = code => unoJoinLobby(code);
 
 window.launchUnoChatFromExperimental = (mode = "classic") => {
@@ -435,7 +443,8 @@ function unoHandle(from, data) {
       uno.id = data.gameId;
       uno.hostId = data.hostId;
       uno.sessionId = data.sessionId;
-      uno.phase = "invited";
+      uno.phase = "lobby";
+      uno.players = [state.me.id];
       unoSend(data.hostId, { t: "uno-code-join", code: data.code, gameId: data.gameId });
       renderUno();
       return true;
@@ -741,7 +750,13 @@ function unoLobbyView() {
   const host = unoHost();
   const modeName = unoModePresets[uno.rules?.mode]?.name || "Custom rules";
   body.append(unoLogo("uno-logo-big"), gameElement("span", "uno-mode-badge", modeName));
-  if (host && uno.code) body.append(gameElement("p", "uno-lobby-code", `Lobby code: ${uno.code}`));
+  if (host && uno.code) {
+    body.append(gameElement("p", "uno-lobby-code", `Lobby code: ${uno.code}`));
+    const copyCode = gameButton("Copy lobby code", () => {
+      navigator.clipboard?.writeText(uno.code).then(() => unoSetNotice("Lobby code copied."));
+    }, "profile-btn uno-copy-code");
+    body.append(copyCode);
+  }
   body.append(gameElement("p", "game-text", host ? "Invite friends or share the lobby code" : "Waiting for the host to start"),
     gameElement("p", "game-hint", "Play a card that matches the top card's color or number. Special cards skip, reverse, or make others draw. 2 to 8 players."));
   unoPlayerChips(body, false);
@@ -906,9 +921,91 @@ function unoPlayView() {
   return body;
 }
 
+function unoMenuView() {
+  const body = gameElement("div", "game-body uno-menu-view game-center");
+  body.append(unoLogo("uno-logo-big"));
+  body.append(gameElement("p", "uno-menu-eyebrow", "DISCARD CARD ROOM"));
+  body.append(gameElement("h2", "uno-menu-title", "Ready to play Uno?"));
+  body.append(gameElement("p", "game-hint", "Choose a game mode, host a room, or join friends with a five-letter code."));
+  const actions = gameElement("div", "uno-menu-actions");
+  actions.append(gameButton("Choose a game mode", () => { unoScreen = "modes"; renderUno(); }, "uno-menu-primary"),
+    gameButton("Host or join", () => { unoScreen = "hostjoin"; renderUno(); }, "uno-menu-secondary"),
+    gameButton("Close", unoEndLocal, "uno-menu-secondary"));
+  body.append(actions);
+  return body;
+}
+
+function unoModesView() {
+  const body = gameElement("div", "game-body uno-modes-view game-center");
+  body.append(gameElement("p", "uno-menu-eyebrow", "UNO GAME MODES"));
+  body.append(gameElement("h2", "uno-menu-title", "Choose how you play"));
+  const grid = gameElement("div", "uno-mode-grid");
+  Object.entries(unoModePresets).forEach(([key, preset]) => {
+    const button = gameElement("button", `uno-mode-card${unoSelectedMode === key ? " selected" : ""}`);
+    button.type = "button";
+    const details = {
+      classic: ["Balanced", "7-card hand · normal stacking"],
+      blitz: ["Fast", "5-card hand · jump-ins · quick draws"],
+      stack: ["Chaotic", "Cross-stack +2 and +4 cards"],
+      marathon: ["Long-form", "10-card hand · jump-ins"],
+      speed: ["No waiting", "5 cards · strict wild rules"]
+    }[key];
+    button.append(gameElement("strong", "", preset.name), gameElement("span", "uno-mode-kicker", details[0]), gameElement("small", "", details[1]));
+    button.addEventListener("click", () => { unoSelectedMode = key; unoScreen = "hostjoin"; renderUno(); });
+    grid.append(button);
+  });
+  body.append(grid);
+  body.append(gameButton("Back", () => { unoScreen = "menu"; renderUno(); }, "uno-menu-secondary"));
+  return body;
+}
+
+function unoHostJoinView() {
+  const body = gameElement("div", "game-body uno-hostjoin-view game-center");
+  body.append(gameElement("p", "uno-menu-eyebrow", unoModePresets[unoSelectedMode]?.name || "Uno"));
+  body.append(gameElement("h2", "uno-menu-title", "Multiplayer lobby"));
+  body.append(gameElement("p", "game-hint", "Host a private room or enter a friend’s five-letter code."));
+  const host = gameButton("Host room", () => { unoHostLobby(unoSelectedMode); }, "uno-menu-primary uno-host-button");
+  body.append(host);
+  body.append(gameElement("p", "uno-or-divider", "OR JOIN"));
+  const form = gameElement("form", "uno-code-form");
+  const input = gameElement("input", "uno-code-input");
+  input.maxLength = 5;
+  input.placeholder = "ABCDE";
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Five-letter Uno lobby code");
+  const join = gameElement("button", "uno-menu-primary", "Join room");
+  join.type = "submit";
+  form.append(input, join);
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!unoJoinLobby(input.value.toUpperCase())) {
+      unoSetNotice("Enter a five-letter lobby code.");
+    }
+  };
+  window.discardJoinFriend?.attachInput({ gameId: "uno", gameName: "Uno", input, join: session => unoJoinLobby(session.joinCode) });
+  body.append(form);
+  body.append(gameButton("Back", () => { unoScreen = "modes"; renderUno(); }, "uno-menu-secondary"));
+  return body;
+}
+
 function renderUno() {
-  if (!uno) return unoClose();
   autoFullscreenOnStart(unoModal, uno);
+  if (!uno && unoScreen === "menu") {
+    unoModal.classList.remove("hidden");
+    unoCard.replaceChildren(unoHeader("Main menu"), unoMenuView());
+    return;
+  }
+  if (!uno && unoScreen === "modes") {
+    unoModal.classList.remove("hidden");
+    unoCard.replaceChildren(unoHeader("Choose a mode"), unoModesView());
+    return;
+  }
+  if (!uno && unoScreen === "hostjoin") {
+    unoModal.classList.remove("hidden");
+    unoCard.replaceChildren(unoHeader("Multiplayer"), unoHostJoinView());
+    return;
+  }
+  if (!uno) return unoClose();
   const modeName = unoModePresets[uno.rules?.mode]?.name || "Custom rules";
   const subtitle = ({
     invited: "Card game", joining: `Joining ${uno.code || "lobby"}`, lobby: `${modeName} · Lobby · ${uno.players.length} / ${unoMaxPlayers} players`, play: `${modeName} · Match the top card`,
@@ -950,7 +1047,9 @@ window.setInterval(() => {
   if (!unoHost()) {
     if (uno.phase === "lobby" && !uno.confirmed) {
       unoLastRetry = now;
-      unoSend(uno.hostId, { t: "uno-join", gameId: uno.id });
+      unoSend(uno.hostId, uno.chatId
+        ? { t: "uno-join", gameId: uno.id }
+        : { t: "uno-code-join", code: uno.code, gameId: uno.id });
     }
     return;
   }

@@ -567,6 +567,19 @@
     .uno-must { animation: unoPulse 1s infinite; }
     .uno-call-button { border-color: #ffe36a !important; box-shadow: 0 0 18px #f2b70566; }
     .uno-challenge-button { border-color: #ff7777 !important; color: #ffd2d2 !important; }
+    .uno-menu-view,.uno-modes-view,.uno-hostjoin-view { max-width: 760px; width: 100%; margin: auto; box-sizing: border-box; }
+    .uno-menu-eyebrow { margin: 0 0 5px; color: #f8ce69; font-size: 12px; font-weight: 900; text-transform: uppercase; }
+    .uno-menu-title { margin: 0 0 8px; color: #fff; font-size: clamp(24px,5vw,42px); line-height: 1.05; text-align: center; }
+    .uno-menu-actions { display: grid; width: min(420px,100%); gap: 8px; margin-top: 16px; }
+    .uno-menu-primary,.uno-menu-secondary { min-height: 48px; border-radius: 8px; font-weight: 800; }
+    .uno-menu-primary { border: 1px solid #ffd05b88; background: linear-gradient(135deg,#d6281f,#b71912); color:#fff; }
+    .uno-menu-secondary { border:1px solid #ffffff33; background:#111a29cc; color:#fff; }
+    .uno-mode-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:min(620px,100%); gap:8px; margin:12px 0; }
+    .uno-mode-card { display:grid; gap:4px; min-height:92px; padding:12px; border:1px solid #ffffff26; border-radius:8px; background:#101827cc; color:#fff; text-align:left; }
+    .uno-mode-card.selected,.uno-mode-card:hover { border-color:#f2b705; box-shadow:0 0 16px #f2b70522; }
+    .uno-mode-card strong { font-size:16px; }.uno-mode-kicker { color:#f2b705;font-size:11px;font-weight:900;text-transform:uppercase; }.uno-mode-card small { color:#bfcce0; }
+    .uno-hostjoin-view { display:grid; justify-items:center; }.uno-host-button { width:min(420px,100%); }.uno-or-divider { width:min(420px,100%); margin:14px 0 8px; color:#b8c5d8; text-align:center; border-top:1px solid #ffffff22; line-height:0; }.uno-or-divider::first-line { background:#111827; }
+    .uno-code-form { display:grid; grid-template-columns:minmax(0,1fr) auto; width:min(420px,100%); gap:8px; }.uno-code-input { min-width:0; height:48px; box-sizing:border-box; border:1px solid #7189a4;border-radius:8px;background:#0b1220;color:#fff;font-size:18px;font-weight:900;text-align:center;text-transform:uppercase;letter-spacing:3px; }.uno-copy-code { margin:6px auto 0; }
     .uno-catalog-join { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
     .uno-catalog-join input { min-width: 0; width: 100%; box-sizing: border-box; text-transform: uppercase; }
     .uno-lobby-code { margin: 0; color: #ffe7a1; font-size: 18px; font-weight: 900; letter-spacing: 2px; text-align: center; }
