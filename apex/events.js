@@ -23,7 +23,8 @@ function beginEvent(){
  event=courses[mode];player.next=0;player.done=0;player.score=0;
  if(online){
   friend=actor(remote.id,remote.name,remote.paint);
-  relocate(friend,hosting?-3:3,0,0,ground);
+  const offset=hosting?-6:6;
+  relocate(friend,player.x+offset*cos(player.a),player.z+offset*sin(player.a),player.a,ground);
  }else if([1,2,3].includes(mode)){
   for(let i=0;i<(mode===3?1:3);i++){
    const o=actor([7,9,5][i],['Maya','Leon','Kai'][i],['#f8bf40','#17ede2','#b690ff'][i]);
@@ -58,8 +59,11 @@ function resetTraffic(o,i){
  const lane=o.dir*4;
  let cross=clamp(nearest(o.axis?player.z:player.x)-(Math.floor(i/2)%3-1)*160,o.axis?-1280:-960,o.axis?960:0);
  if(o.axis&&cross===-960)cross=-1120;
- const center=nearest(o.axis?player.x:player.z);
- const along=clamp(center-o.dir*(45+41*Math.floor(i/3)),o.axis?-1050:-1390,o.axis?-20:1000);
+ const center=o.axis?player.x:player.z;
+ const min=o.axis?-1050:-1370,max=o.axis?-20:1000;
+ const spacing=64+44*Math.floor(i/3);
+ let along=clamp(center-o.dir*spacing,min,max);
+ if(abs(along-center)<45)along=clamp(center+o.dir*spacing,min,max);
  relocate(o,o.axis?along:cross+lane,o.axis?cross+lane:along,o.axis?o.dir*PI/2:o.dir===1?0:PI,ground);
  o.speed=8;
 }
@@ -75,7 +79,8 @@ function trafficTick(o,i,dt){
  const delta=(nearest(o[axis])-o[axis])*d;
  const red=(clock%16<8)===o.axis;
  let desired=red&&delta>12&&delta<50?Math.min(o.cruise,Math.sqrt(Math.max(0,delta-15)*7)):o.cruise;
- for(const b of [player,...traffic]){
+ for(let j=-1;j<traffic.length;j++){
+  const b=j<0?player:traffic[j];
   const gap=(b[axis]-o[axis])*d;
   if(b!==o&&gap>0&&gap<19&&abs(b[o.axis?'z':'x']-o[o.axis?'z':'x'])<2.2)desired=Math.min(desired,Math.max(0,gap-6));
  }
@@ -100,7 +105,7 @@ function aiTick(o,dt){
 function eventTick(dt){
  if(online)interpolateFriend(dt);
  for(const o of opponents)aiTick(o,dt);
- for(let i=0;i<traffic.length;i++)trafficTick(traffic[i],i,dt);
+ if(player.x> -1350)for(let i=0;i<traffic.length;i++)trafficTick(traffic[i],i,dt);
  const impact=collision(player,online?[friend]:mode?opponents:traffic);
  if(impact>3){burst(impact);soundFX('hit',impact)}
  if(event.duration){

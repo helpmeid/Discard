@@ -25,6 +25,8 @@ def pack(name,light=False):
     wheels=[n['translation'] for n in g['nodes'] if n['name'].lower().startswith('wheel_')]
     out=[]
     for i,mesh in enumerate(g['meshes']):
+        # All cars use the same parametric tire and rim rig, including low detail.
+        if detailed and i in (1,2):continue
         if not detailed and i>=6:continue
         for prim in mesh['primitives']:
             mat=g['materials'][prim['material']]['name']

@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     }''')
     p.keyboard.up('w')
     print('Automatic, free roam',json.dumps(stats),round(stats['frames']/stats['seconds'],1),'FPS',flush=True)
-    assert not stats['status'].startswith('0 m')
+    assert int(stats['status'].split(' · ')[1].split()[0])>0
     for key in ['c','c','c','c','h','l','v','r','m','m']:p.keyboard.press(key)
     p.evaluate('document.getElementById("apexRoot").classList.add("db-away")')
     p.evaluate('document.getElementById("apexRoot").classList.remove("db-away")')

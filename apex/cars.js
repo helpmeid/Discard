@@ -6,7 +6,7 @@ function mesh(parent,geometry,material,x=0,y=0,z=0){
 const rgb=color=>new T.Color(color);
 const solid=color=>new T.MeshLambertMaterial({color,side:T.DoubleSide});
 const lit=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide});
-const cube=new T.BoxGeometry(),cylinder=new T.CylinderGeometry(1,1,1,16);
+const cube=new T.BoxGeometry();
 function box(parent,mat,x,y,z,w,h,d,geo=cube){
  const m=mesh(parent,geo,mat,x,y,z);m.scale.set(w,h,d);return m;
 }
@@ -71,8 +71,41 @@ const reflections=new T.CubeTexture(Array.from({length:6},(_,i)=>canvasTexture(6
 }).image));
 reflections.colorSpace=T.SRGBColorSpace;reflections.needsUpdate=true;
 const flat=new T.PlaneGeometry(),rubber=solid(0x171622),alloy=solid(0x888594),leather=solid(0x302332);
-const ring=new T.TorusGeometry(.16,.018,6,22),tire=new T.TorusGeometry(.77,.23,8,24);
-const disc=new T.CylinderGeometry(.21,.21,.045,18),pipe=new T.CylinderGeometry(.055,.055,.17,10);
+const ring=new T.TorusGeometry(.16,.018,6,22),pipe=new T.CylinderGeometry(.055,.055,.17,10);
+const rotor=solid(0x454552),caliper=solid(0xe23d27);
+const wheelMeshes=new Map();
+// Unit radius, axle along X. One tire and one alloy draw per corner.
+function wheelGeometry(style,detail){
+ const key=style+detail;
+ if(wheelMeshes.has(key))return wheelMeshes.get(key);
+ const trail=style==='trail',drag=style==='slick';
+ const rim=trail?.57:drag?.65:.745,depth=trail?.37:drag?.45:.355;
+ const segments=detail?40:16;
+ function lathe(profile){
+  const points=profile.map(([radius,offset])=>new T.Vector2(radius,offset));
+  return new T.LatheGeometry(points,segments).rotateZ(-PI/2);
+ }
+ const tire=[{geometry:lathe([[rim,-depth],[.9,-depth],[.97,-depth*.86],[1,-depth*.7],
+  [1,depth*.7],[.97,depth*.86],[.89,depth],[rim,depth],[rim,-depth]])}];
+ const metal=[{geometry:lathe([[rim-.075,-depth],[rim,-depth],[rim,depth+.01],
+  [rim-.055,depth+.01],[rim-.075,depth-.03],[rim-.075,-depth]])}];
+ const stamp=new T.Object3D();
+ function bar(list,angle,x,r,w,h,d){
+  stamp.position.set(x,r*cos(angle),r*sin(angle));stamp.scale.set(w,h,d);
+  stamp.rotation.set(angle,0,0);stamp.updateMatrix();
+  list.push({geometry:cube,matrix:stamp.matrix.clone()});
+ }
+ if(detail&&trail)for(let i=0;i<30;i++)bar(tire,i*PI/15,0,.974,.64,.052,.128);
+ const count=trail?8:drag?5:6;
+ for(let i=0;i<count;i++)bar(metal,2*PI*i/count,depth-.067,rim*.53,.085,rim*.86,drag?.158:.103);
+ metal.push({geometry:lathe([[0,depth-.15],[.19,depth-.15],[.17,depth],[0,depth]])});
+ const extra=[];
+ for(let i=0;i<count;i++)bar(extra,(2*i+1)*PI/count,depth-.074,rim*.53,.075,rim*.86,.055);
+ const parts={tire:combine(tire),alloy:combine(metal),extra:combine(extra),
+  disc:lathe([[0,.014],[rim*.78,.014],[rim*.78,.107],[0,.107]])};
+ wheelMeshes.set(key,parts);
+ return parts;
+}
 function carModel(id,detail=true){
  const model=models[id],g=model.geo,body=new T.Group(),frame=group(body),shell=group(frame);
  shell.rotation.y=PI;
@@ -102,6 +135,24 @@ function carModel(id,detail=true){
    }
    for(let i=-4;i<=4;i++)box(shell,rubber,i*.102,.395,l-.014,.058,.155,.035);
   }
+  if(id===4){
+   // Bed liner, tailgate, rock sliders and a roof-mounted lamp bar.
+   box(shell,rubber,0,1.11,-1.55,1.88,.1,1.8);
+   box(shell,paint,0,1.15,-2.47,1.94,.4,.15);
+   box(shell,rubber,0,1.25,-2.56,.36,.09,.03);
+   box(shell,rubber,0,1.89,.78,1.56,.12,.15);
+   box(shell,head,0,1.89,.863,1.45,.073,.025);
+   for(const s of [-1,1]){
+    box(shell,paint,s*.935,1.12,-1.56,.14,.43,1.78);
+    box(shell,rubber,s*.94,1.35,-1.56,.16,.055,1.78);
+    box(shell,rubber,s*1.01,.43,0,.17,.1,1.94);
+    box(shell,rubber,s*1.025,1.11,-.24,.055,.062,.27);
+    box(shell,rubber,s*.86,1.5,.15,.09,.61,.095);
+    box(shell,rubber,s*.83,1.45,-.68,.1,.7,.12);
+    box(shell,tail,s*.845,1.01,-2.569,.152,.42,.05);
+    box(shell,rubber,s*.9,1.15,1.78,.26,.08,.2);
+   }
+  }
   for(const side of [-1,1]){
    box(wing,rubber,side*w*.58,h*.67,-l*.83,.05,.34,.12);
    box(kit,paint,side*w,.23,0,.08,.11,l);
@@ -113,18 +164,13 @@ function carModel(id,detail=true){
  for(const [index,[x,y,z]] of model.axles.entries())for(const sign of [-1,1]){
   const knuckle=group(body),wheel=group(knuckle),hub=group(wheel);
   knuckle.position.set(sign*abs(x),y,-z);hub.rotation.y=sign>0?0:PI;
-  const start=(index+1)*10;
-  if(g[start]){
-   for(let i=0;i<6;i++)if(g[start+i])mesh(hub,g[start+i],i===5?rim:mats[i]);
-  }else{
-   const m=mesh(hub,tire,rubber);m.rotation.y=PI/2;m.scale.set(y,y,y*1.48);
-   box(hub,rim,.03,0,0,y*.42,.07,y*.42,cylinder).rotation.z=PI/2;
-  }
+  const parts=wheelGeometry(id===4?'trail':id===1&&index===1?'slick':'road',detail);
+  hub.scale.setScalar(y);
+  mesh(hub,parts.tire,rubber);mesh(hub,parts.alloy,rim);
   if(detail){
-   mesh(knuckle,disc,alloy,sign*.036,0,0).rotation.z=PI/2;
-   box(knuckle,tail,sign*.062,0,.145,.062,.17,.065);
-   const set=group(hub);spokes.push(set);
-   for(let i=0;i<5;i++)box(set,rim,.111,0,0,.032,y*1.35,.024).rotation.x=PI*i/5;
+   mesh(knuckle,parts.disc,rotor).scale.set(sign*y,y,y);
+   box(knuckle,caliper,sign*y*.157,0,y*.417,y*.13,y*.44,y*.17);
+   spokes.push(mesh(hub,parts.extra,rim));
   }
   wheels.push({knuckle,wheel,y});
  }
@@ -134,16 +180,28 @@ function carModel(id,detail=true){
  }
  const low=new T.LOD();
  if(!detail){
-  // A reduced, single draw-call silhouette from an original light mesh at distance.
-  const proxy=model.reduced?.[1]||g[1];low.addLevel(body,0);
-  low.addLevel(new T.Mesh(proxy,paint),66);low.levels[1].object.rotation.y=PI;
+  // Keep tire silhouettes at distance, batched across all four wheels.
+  const proxy=model.reduced?.[1]||g[1];
+  low.addLevel(body,0);
+  const distant=new T.Group();
+  mesh(distant,proxy,paint).rotation.y=PI;
+  if(!model.farTires){
+   const unit=wheelGeometry('road',false).tire;
+   const tires=wheels.map(({knuckle,y})=>{
+    const matrix=new T.Matrix4().makeScale(y,y,y).setPosition(knuckle.position);
+    return {matrix,geometry:unit};
+   });
+   model.farTires=combine(tires);
+  }
+  mesh(distant,model.farTires,rubber);
+  low.addLevel(distant,54);
  }
  const root=detail?body:low;
  function style(t){
   paint.color.set(t.paint);rim.color.set(t.rims);glass.opacity=t.tint;
   paint.reflectivity=[.34,.035,.2,.42][t.finish];paint.shininess=[82,5,130,100][t.finish];
   paint.specular.set(t.finish===3?0xf584ff:0x87848f);
-  wing.visible=t.wing;kit.visible=t.kit;spokes.forEach(o=>o.visible=t.spokes||!model.steering);
+  wing.visible=t.wing;kit.visible=t.kit;spokes.forEach(o=>o.visible=t.spokes);
   shade.color.set(t.glow?t.glowColor:0x130d24);frame.position.y=t.ride;
  }
  function update(p,t){
@@ -152,6 +210,7 @@ function carModel(id,detail=true){
    m.visible=!lowDetail||!!lite;m.geometry=lowDetail&&lite?lite:full;
   }
   root.position.set(p.x,p.y,p.z);root.rotation.y=-p.a;
+  if(!detail&&root.position.distanceToSquared(camera.position)>60*60)return;
   frame.position.y=t.ride;frame.rotation.set(p.pitch,0,p.roll);
   for(let i=0;i<4;i++){
    const q=p.wheels[i],{wheel,knuckle,y}=wheels[i];
@@ -162,8 +221,9 @@ function carModel(id,detail=true){
   head.color.set(p.lights?0xffffef:0x9b99a8);tail.color.set(p.braking?0xff3940:0x8a0c25);
   reverse.color.set(p.gear<0?0xffffff:0x522b41);
   shadow.position.y=p.wheels.reduce((m,q)=>m+q.ground,0)/4-p.y+.035;
-  shadow.rotation.set(-PI/2+p.pitch,p.roll,0);
-  shell.scale.z=1-p.damage*.065;
+  shadow.rotation.set(-PI/2+p.pitch,0,p.roll,'ZXY');
+  // Leave axle centres aligned with the wheel arches after an impact.
+  shell.scale.y=1-p.damage*.026;
  }
  function dispose(){
   root.removeFromParent();[paint,glass,head,tail,reverse,rim,shade].forEach(m=>m.dispose());

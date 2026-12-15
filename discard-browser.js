@@ -11,7 +11,7 @@
     ["blockblast","Block Blast","🧩","hubPlayBlockBlast","bbRoot"],
     ["tetris","Tetris","🟪","hubPlayTetris","tetRoot"],
     ["shifting","Shifting Worlds","🤖","hubPlayShifting","shiftingRoot"],
-    ["racing","APEX Collision","🏎️","hubPlayRacing","apexRoot"],
+    ["racing","Slipstream","🏎️","hubPlayRacing","apexRoot"],
     ["rumble","Rumble Rooftops","🥊","hubPlayRumble","rumbleRoot"],
     ["blockmystery","Block Mystery","🔍","hubPlayBlockMystery","blockMysteryRoot"],
     ["deadzone","Dead Zone","🧟","hubPlayDeadZone","deadZoneRoot"],

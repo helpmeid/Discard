@@ -1,34 +1,45 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>APEX Collision</title><meta name="apex-build" content="3.0.0">
+<title>Slipstream</title><meta name="apex-build" content="3.1.0">
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:manipulation}
 body{margin:0;color:white;background:#0c0a20;font:600 14px system-ui;overflow:hidden}
 [hidden]{display:none!important}
 canvas,#garage,#overlay,#hud,#boot{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#garage{background:linear-gradient(90deg,#09091ceb,#120c28ae 29%,transparent 62%);pointer-events:none;animation:rise .28s ease-out}
+#garage{background:linear-gradient(90deg,#09131ff7 4%,#0c1521ea 25%,transparent 58%);pointer-events:none;animation:rise .28s ease-out}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
-aside{width:clamp(302px,33vw,430px);padding:4vh 2.8vw;height:100%;overflow:auto;pointer-events:auto;scrollbar-width:thin;touch-action:pan-y}
+aside{width:clamp(318px,33vw,424px);padding:clamp(16px,4vh,46px) clamp(18px,2.4vw,34px);height:100%;overflow:auto;pointer-events:auto;scrollbar-width:thin;touch-action:pan-y;background:linear-gradient(145deg,#162837e8,#080f1cec);border-right:1px solid #b3e8ff26}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 h1,h2,strong{font:italic 1000 clamp(35px,5vw,72px)/.85 Arial,sans-serif;letter-spacing:-.065em;margin:0}
-h1{font-size:clamp(57px,7vw,104px);background:linear-gradient(#fff7cd,#ff9b72 45%,#ff38af 90%);color:transparent;background-clip:text;-webkit-background-clip:text}
-h1 span{display:block;font-size:.29em;color:white;letter-spacing:.22em;padding-left:4px}
-b{font-size:17px}small,label,summary{font:700 11px/1.5 monospace;letter-spacing:.09em;text-transform:uppercase;color:#e7def8}
+h1{font-size:clamp(35px,3.6vw,50px);text-transform:uppercase;letter-spacing:-.06em;color:#f2f8ff}
+h1:before{content:'';display:inline-block;transform:skewX(-21deg);width:.13em;height:.7em;background:#6bf7d7;box-shadow:.2em 0 #6bf7d7;margin:0 .31em 0 .12em}
+#brands{display:flex;gap:6px;margin:20px 0 15px}
+#brands button{flex:1;padding:12px 2px;border-radius:4px;font-size:14px;text-transform:uppercase;font-weight:900;border-bottom:3px solid var(--accent);background:#1a2a39}
+#brands span{display:block;font:600 10px monospace;letter-spacing:.06em;margin-top:5px}
+#brands [aria-pressed=true]{background:#edf5fc;color:#12232f}
+#brands button:hover{border-color:white}
+#brand{color:#8cf5dc}
+b{font-size:17px}small,label,summary{font:700 11px/1.5 monospace;letter-spacing:.09em;text-transform:uppercase;color:#bacddd}
 .row{display:flex;align-items:center;gap:6px;margin:10px 0}
 .row>*{flex:1;min-width:0}
-button,select,input,summary{color:white;background:#292244da;border:1px solid #ffffff32;border-radius:8px;padding:10px;font:inherit;cursor:pointer;min-width:0;transition:background .2s}
-button:hover,summary:hover{background:#573272}button:disabled{opacity:.45}
-select{width:100%}option{background:#261938}
+button,select,input,summary{color:white;background:#213549dc;border:1px solid #ffffff32;border-radius:8px;padding:10px;font:inherit;cursor:pointer;min-width:0;transition:background .2s}
+button:hover,summary:hover{background:#3b576d}button:disabled{opacity:.45}
+select{width:100%}option{background:#152430}
 summary{list-style:none}summary:after{content:'+';float:right}details[open] summary:after{content:'−'}
 input[type=color]{height:37px;padding:3px}input[type=checkbox]{accent-color:#ff4eaa}
-#model{text-align:center;flex:5;font-size:17px;font-style:italic}#pick{margin-top:3vh}
+#model{text-align:center;flex:6;font:italic 900 26px Arial;letter-spacing:-.035em}#pick{margin:4px 0 6px}
+#pick button{font-size:22px;padding:2px 0}#spec{display:block;text-align:center;margin-bottom:14px}
+#money{text-align:right;white-space:nowrap}#driverName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#record{margin:9px 0}
+#spawn{margin-top:0}
+
 #spec,#money,#network,#metric{color:#7bf4ed}
-#play,.primary{width:100%;background:linear-gradient(115deg,#fe4c9b,#ff7659);color:#180e25;font-weight:900;padding:14px;border:0;font-size:17px;text-transform:uppercase}
+#play,.primary{width:100%;background:linear-gradient(115deg,#65f5d5,#a8f597);color:#180e25;font-weight:900;padding:14px;border:0;font-size:17px;text-transform:uppercase}
 #play:hover{filter:brightness(1.12)}
 #panel{display:grid;gap:6px;margin:10px 0}
 #panel label{display:flex;align-items:center;justify-content:space-between;font-size:12px}
 #panel label>*{width:47%}
-p{font-size:12px;line-height:1.55;color:#d5c8e9}
+p{font-size:12px;line-height:1.55;color:#c0cbd6}
 footer{position:fixed;right:3%;bottom:4%;text-align:right;pointer-events:auto}
 a{color:#fff9;font:11px system-ui}
 #overlay,#boot{background:#0d0a20d9;display:grid;place-content:center;gap:14px;text-align:center;z-index:5}
@@ -41,17 +52,26 @@ a{color:#fff9;font:11px system-ui}
 #touch button{touch-action:none;flex:1;background:#17132f9c}
 #score{white-space:pre-line}#mapCanvas{pointer-events:none}
 @media(pointer:coarse){#touch{display:flex;gap:4px}#touch button{padding:15px 2px}#buttons button{font-size:12px;padding:8px}#readout{bottom:76px}}
-@media(max-height:615px){aside{padding:12px 18px}h1{font-size:49px}.row,#pick{margin:6px 0}button,select,input,summary{padding:7px}}
-@media(max-aspect-ratio:1/1){aside{width:100%;height:58%;margin-top:42%;margin-top:42vh;background:#0c0c27e8;padding:16px}#garage{background:none}h1{font-size:46px}footer{display:none}#buttons{top:11%}}
+@media(max-height:615px){aside{padding:12px 18px}h1{font-size:35px}#brands{margin:10px 0}#brands button{padding:7px 1px}.row,#pick{margin:6px 0}button,select,input,summary{padding:7px}}
+@media(max-aspect-ratio:1/1){aside{width:100%;height:58%;margin-top:42%;margin-top:42vh;background:#0c1624f5;padding:16px}#garage{background:none}h1{font-size:36px}footer{display:none}#buttons{top:11%}}
+@media(max-height:460px) and (orientation:landscape){aside{width:300px}#brand,#record,footer{display:none}#spec{margin:4px 0}#brands{margin:7px 0}#garage button,#garage select,summary{padding:5px}h1{font-size:30px}}
+@media(max-width:360px){h1{font-size:32px}}
+@media(max-aspect-ratio:1/1){
+ #brands{margin:10px 0}#brands button{padding:8px 2px}
+ #garage aside{padding:12px 16px}#garage .row{margin:6px 0}
+ #spec{margin-bottom:7px}#record{margin:6px 0}
+}
 </style></head><body>
 <canvas id="stage" tabindex="0"></canvas>
 <div id="garage" hidden><aside>
-<h1>APEX<span>COLLISION</span></h1>
+<h1>Slipstream</h1>
 <div class="row"><small id="driverName"></small><small id="money"></small></div>
 <fieldset id="config">
+<div id="brands" aria-label="Garage"></div>
+<small id="brand"></small>
 <div class="row" id="pick"><button id="prev" aria-label="Previous car">‹</button><b id="model"></b><button id="next" aria-label="Next car">›</button></div>
 <small id="spec"></small>
-<div class="row"><select id="mode" aria-label="Mode"></select></div>
+<div class="row"><select id="mode" aria-label="Mode"></select><select id="spawn" aria-label="Free roam starting location"></select></div>
 <div class="row"><select id="quality" aria-label="Graphics"><option>Automatic</option><option>Low</option><option>Medium</option><option>High</option></select>
 <select id="weather" aria-label="Weather"><option>Sunset</option><option>Rain</option><option>Day</option><option>Night</option></select></div>
 <details><summary>Workshop</summary><div id="panel"></div></details>
@@ -63,7 +83,7 @@ a{color:#fff9;font:11px system-ui}
 <details><summary>Controls & audio</summary>
 <p>W gas · S brake / reverse · A D steer · Space handbrake · Shift nitrous · Q E gears · F nearby service · C camera · V rear view · R recover · H horn · L lights · M map · Esc pause<br>Gamepad: left stick, triggers, A handbrake, B boost, Y camera, X reset.</p>
 <button id="sound">Mute audio</button></details>
-</aside><footer><small>Drag to orbit &nbsp; / &nbsp; Meridian Bay</small><br>
+</aside><footer><small>Drag to orbit &nbsp; / &nbsp; Brand-inspired builds</small><br>
 <a href="https://vinish.dev/free-3d-models/realistic-cars" target="_blank" rel="noopener">Four adapted Vinish.Dev cars</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></footer></div>
 <canvas id="mapCanvas"></canvas>
 <div id="hud" hidden><small id="event"></small><div id="score"></div><strong id="message"></strong>
@@ -71,7 +91,7 @@ a{color:#fff9;font:11px system-ui}
 <div id="readout"><small id="gear"></small><br><strong id="mph">0</strong><br><small>MPH</small><br><small id="metric"></small></div>
 <div id="touch"><button data-key="a">◀</button><button data-key="d">▶</button><button id="recover">R</button><button data-key="shift">N₂O</button><button data-key=" ">Drift</button><button data-key="s">▼</button><button data-key="w">▲</button></div></div>
 <div id="overlay" hidden><h2 id="title"></h2><p id="result"></p><button class="primary" id="resume">Resume</button><button id="retry">Retry</button><button id="home">Garage</button></div>
-<div id="boot">Preparing APEX Collision…</div>
+<div id="boot">Preparing Slipstream…</div>
 <script>function reportError(e){const message=String(e?.message||e);document.getElementById('boot').hidden=false;document.getElementById('boot').textContent=message;if(parent!==window)parent.postMessage({type:'apex-error',message},'*')}addEventListener('error',e=>reportError(e.error||e.message))</script>
 <script>/*THREE*/</script>
 <script>

@@ -2,7 +2,7 @@
 let peer,link,hosting=false,online=false,room='',remote,friend,lastPacket=0,netTimer,seq=0;
 function post(msg){if(parent!==window)parent.postMessage(msg,'*')}
 function presence(action){
- post({type:'discard:friend-hosting:'+action,gameId:'apex-collision',gameName:'APEX Collision',sessionId:'apex3-'+room,joinCode:room,status:'hosting'});
+ post({type:'discard:friend-hosting:'+action,gameId:'apex-collision',gameName:'Slipstream',sessionId:'apex3-'+room,joinCode:room,status:'hosting'});
 }
 function send(msg){if(link?.open)link.send(msg)}
 function inviteList(){
@@ -57,10 +57,11 @@ function connectRoom(host,code){
     $('network').textContent=host?'Ready · '+remote.name:'Waiting for '+remote.name;
     if(host){presence('stop');$('invites').hidden=true;$('play').disabled=false;$('play').textContent='Start together ↗'}
    }else if(d.kind==='go'&&online&&!host&&state==='garage'&&Number.isInteger(d.mode)&&courses[d.mode]){
+    remote.spawn=Number.isInteger(d.spawn)&&starts[d.spawn]?d.spawn:0;
     mode=d.mode;$('mode').value=mode;weather=d.wet===true;$('weather').selectedIndex=clamp(Number(d.sky)||0,0,3);start();
    }else if(d.kind==='drive'&&online&&friend&&state==='drive'&&
      [d.x,d.y,d.z,d.a,d.vx,d.vz,d.yaw,d.turn,d.next,d.seq,d.done].every(Number.isFinite)&&
-     abs(d.x)<1200&&abs(d.z)<1500&&abs(d.y)<100&&hypot(d.vx,d.vz)<155&&d.seq>(friend.goal?.seq||0)){
+     d.x>westEnd-10&&d.x<35&&abs(d.z)<1500&&abs(d.y)<140&&hypot(d.vx,d.vz)<155&&d.seq>(friend.goal?.seq||0)){
     friend.goal=d;d.age=0;friend.next=clamp(Math.floor(d.next),0,100);friend.done=clamp(d.done,0,9999);
    }
   });
@@ -75,5 +76,6 @@ function interpolateFriend(dt){
  g.age=Math.min(.17,g.age+dt);
  for(const k of ['x','z'])o[k]=mix(o[k]+o['v'+k]*dt,g[k]+g['v'+k]*g.age,dt*14);
  o.vx=g.age<.17?g.vx:0;o.vz=g.age<.17?g.vz:0;o.y=mix(o.y,g.y,dt*12);o.a=wrap(o.a+wrap(g.a+g.yaw*g.age-o.a)*dt*14);
- for(const w of o.wheels){w.spin+=hypot(o.vx,o.vz)*dt/w.r;w.ground=o.y;if(w.f>0)w.steer=mix(w.steer,g.turn,dt*14)}
+ const forward=o.vx*sin(o.a)-o.vz*cos(o.a);
+ for(const w of o.wheels){w.spin+=forward*dt/w.r;w.ground=o.y;if(w.f>0)w.steer=mix(w.steer,g.turn,dt*14)}
 }

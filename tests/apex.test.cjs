@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('nod
 const read=name=>fs.readFileSync(__dirname+'/../'+name,'utf8');
 const page=read('apex-racing.html'),index=read('index.html');
 assert(index.includes(page.match(/name="apex-build" content="[^"]+"/)[0]));
-assert(index.includes('Play APEX Collision'));
+assert(index.includes('Play Slipstream'));
 assert(!page.includes('<script src='));
 const models=JSON.parse(page.split(',models=')[1].split(';\n')[0]);
 assert.equal(models.length,14);
@@ -46,5 +46,23 @@ assert(p.gear===-1&&p.vz>1);
 p.vx=24;bounce(p,-1,0,.2,0);
 assert(p.vx<0&&p.damage>0);
 relocate(p,0,0,0,flat);changeGear(p,1,t);assert.equal(p.gear,2);
+function launch(build,dirt){
+ const p=driver(build.id,models[build.id].axles);
+ for(let i=0;i<480;i++)simulate(p,gas,build,fixed,flat,false,()=>dirt);
+ return p.speed;
+}
+const [coupe,truck,muscle]=garageCars;
+assert(launch(muscle,false)>launch(coupe,false));
+assert(launch(truck,true)>launch(muscle,true));
+assert(launch(truck,true)>launch(coupe,true));
+const slide=driver(coupe.id,models[coupe.id].axles);
+slide.vz=-20;slide.gear=2;
+let peak=0;
+for(let i=0;i<300;i++){
+ const input={...gas,gas:i<130?.62:.25,turn:i<100?1:0,hand:i>=30&&i<63};
+ simulate(slide,input,coupe,fixed,flat,false);
+ peak=Math.max(peak,Math.abs(slide.slide));
+}
+assert(peak>.3&&Math.abs(slide.slide)<.08&&slide.forward>10);
 `,{assert,models});
 console.log('Verified geometry indices, 14 dry/wet stopping tests, wheel loads, steering, slides, reverse, impact and gear shift');
