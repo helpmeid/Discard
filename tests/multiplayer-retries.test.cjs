@@ -82,7 +82,6 @@ function makeAppPeerHarness() {
     }
     now = end;
   };
-  const nextDelay = () => Math.min(...[...timers.values()].map(timer => timer.at - now));
   class FakeSignalingPeer extends EventEmitter {
     static instances = [];
 
@@ -117,7 +116,7 @@ function makeAppPeerHarness() {
     clearTimeout,
     console
   };
-  const functions = ["clearPeerRetryTimers", "queuePeerRestart", "reconnectPeer", "startPeer"]
+  const functions = ["clearPeerReconnectTimer", "reconnectPeer", "restartPeerManually", "startPeer"]
     .map(name => {
       const match = appSource.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, "m"));
       assert.ok(match, `Expected app.js to define ${name}`);
@@ -129,17 +128,8 @@ function makeAppPeerHarness() {
     let peerBlocked = false;
     let state = { me: { id: "local-profile" } };
     let currentUser = { id: "local-profile" };
-    let peerRetryTimer = null;
     let peerReconnectTimer = null;
-    let peerOpenTimer = null;
-    let peerStableTimer = null;
-    let peerReconnectPending = false;
     let peerSignalingConnected = false;
-    let peerRetryAttempts = 0;
-    const PEER_CONNECT_TIMEOUT_MS = 10000;
-    const PEER_RETRY_BASE_MS = 250;
-    const PEER_RETRY_MAX_MS = 30000;
-    const PEER_STABLE_RESET_MS = 30000;
     function setNet() {}
     function checkNetworkConnection() {}
     function connectAll() {}
@@ -150,15 +140,15 @@ function makeAppPeerHarness() {
     globalThis.api = {
       startPeer,
       reconnectPeer,
+      restartPeerManually,
       getPeer: () => peer,
-      getRetryAttempts: () => peerRetryAttempts
+      isSignalingConnected: () => peerSignalingConnected
     };
   `, context);
   return {
     api: context.api,
     Peer: FakeSignalingPeer,
-    advance,
-    nextDelay
+    advance
   };
 }
 
@@ -270,7 +260,7 @@ test("Block Mystery waits before retrying a peer-unavailable response", async ()
   room.close();
 });
 
-test("app signaling deduplicates reconnect attempts while disconnected", () => {
+test("app signaling reconnects the existing peer without auto-recreating it", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
   const peer = Peer.instances[0];
@@ -279,48 +269,55 @@ test("app signaling deduplicates reconnect attempts while disconnected", () => {
   peer.disconnected = true;
   peer.emit("disconnected");
 
+  assert.equal(peer.reconnectCalls, 0);
+  advance(2999);
+  assert.equal(peer.reconnectCalls, 0);
+  advance(1);
   assert.equal(peer.reconnectCalls, 1);
   assert.equal(peer.disconnected, false);
   assert.equal(api.reconnectPeer(peer), false);
   peer.emit("disconnected");
   assert.equal(peer.reconnectCalls, 1);
 
-  advance(3500);
+  advance(30000);
   assert.equal(peer.destroyed, false);
-  advance(6500);
-  assert.equal(peer.destroyed, true);
-  assert.equal(api.getPeer(), null);
+  assert.equal(api.getPeer(), peer);
 });
 
-test("app signaling allows a slow initial handshake before restarting", () => {
+test("app signaling leaves a slow initial peer alive", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
   const peer = Peer.instances[0];
 
-  advance(3500);
+  advance(30000);
   assert.equal(peer.destroyed, false);
-  advance(6500);
-  assert.equal(peer.destroyed, true);
-  assert.equal(api.getPeer(), null);
+  assert.equal(Peer.instances.length, 1);
+  assert.equal(api.getPeer(), peer);
 });
 
-test("app signaling backs off instead of rapidly recreating failed peers", () => {
-  const { api, Peer, advance, nextDelay } = makeAppPeerHarness();
+test("manual Retry connections can recreate a stalled signaling peer", () => {
+  const { api, Peer } = makeAppPeerHarness();
   api.startPeer();
-  const first = Peer.instances[0];
-  first.emit("error", { type: "network" });
-  first.emit("error", { type: "network" });
-  const firstDelay = nextDelay();
+  const previous = Peer.instances[0];
 
-  assert.equal(Peer.instances.length, 1);
-  assert.equal(first.destroyed, true);
-  advance(firstDelay);
+  api.restartPeerManually();
+
+  assert.equal(previous.destroyed, true);
   assert.equal(Peer.instances.length, 2);
+  assert.equal(api.getPeer(), Peer.instances[1]);
+});
 
-  const second = Peer.instances[1];
-  second.emit("error", { type: "network" });
-  assert.equal(nextDelay() > firstDelay, true);
-  assert.equal(api.getRetryAttempts(), 2);
+test("signaling errors do not automatically recreate the peer", () => {
+  const { api, Peer, advance } = makeAppPeerHarness();
+  api.startPeer();
+  const peer = Peer.instances[0];
+  peer.emit("error", { type: "network" });
+
+  advance(30000);
+  assert.equal(peer.destroyed, false);
+  assert.equal(Peer.instances.length, 1);
+  assert.equal(api.getPeer(), peer);
+  assert.equal(api.isSignalingConnected(), false);
 });
 
 test("Block Mystery rejects a kicked player reconnecting to the same lobby", async () => {

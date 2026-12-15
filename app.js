@@ -482,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.1";
+const APP_VERSION = "8.2.2";
 const UPDATE_LOG = [
+  { version: "8.2.2", notes: ["Peer signaling no longer automatically destroys and recreates the shared peer. Use Retry connections for a manual reset; game-joining retries remain enabled."] },
   { version: "8.2.1", notes: ["Slower peer connections now have up to 10 seconds to establish before retrying; retries back off so clients can reach hosts that are still coming online."] },
   { version: "8.2.0", notes: ["Fixed Peer signaling reconnect loops: retries now wait for confirmed signaling recovery, restart after a 3.5-second stall, and use backoff."] },
   { version: "8.1.0", notes: ["Click the sidebar version to open the update history.", "Multiplayer connections retry after a 3.5-second stall using the same join code, including signaling.", "Hosts can kick players from supported multiplayer lobbies."] },
@@ -1565,15 +1566,7 @@ function deliverFriendRequest(id, force = false) {
 let peer = null;
 let peerBlocked = false;
 let peerSignalingConnected = false;
-let peerRetryTimer = null;
 let peerReconnectTimer = null;
-let peerOpenTimer = null;
-let peerStableTimer = null;
-let peerReconnectPending = false;
-let peerRetryAttempts = 0;
-const PEER_RETRY_BASE_MS = 250;
-const PEER_RETRY_MAX_MS = 30000;
-const PEER_STABLE_RESET_MS = 30000;
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
@@ -1593,59 +1586,29 @@ function setNet(text, good) {
     : connected ? networkStatusText : networkStatusText;
   if (dot) dot.classList.toggle("online", connected);
 }
-function clearPeerRetryTimers() {
-  clearTimeout(peerRetryTimer);
+function clearPeerReconnectTimer() {
   clearTimeout(peerReconnectTimer);
-  clearTimeout(peerOpenTimer);
-  clearTimeout(peerStableTimer);
-  peerRetryTimer = peerReconnectTimer = peerOpenTimer = peerStableTimer = null;
-  peerReconnectPending = false;
+  peerReconnectTimer = null;
   peerSignalingConnected = false;
-}
-function queuePeerRestart(current, status, minimumDelay = 0) {
-  if ((current && peer !== current) || peerRetryTimer || peerBlocked || !state) return false;
-  clearTimeout(peerOpenTimer);
-  clearTimeout(peerReconnectTimer);
-  clearTimeout(peerStableTimer);
-  peerOpenTimer = peerReconnectTimer = peerStableTimer = null;
-  peerReconnectPending = false;
-  peerSignalingConnected = false;
-  if (current) {
-    peer = null;
-    try { current.destroy(); } catch {}
-  }
-  if (navigator.onLine === false) {
-    setNet("Disconnected — device offline", false);
-    return false;
-  }
-  const backoff = Math.min(PEER_RETRY_MAX_MS, PEER_RETRY_BASE_MS * 2 ** Math.min(peerRetryAttempts, 7));
-  const delay = Math.max(minimumDelay, Math.round(backoff * (0.8 + Math.random() * 0.4)));
-  peerRetryAttempts++;
-  setNet(`${status} Retrying in ${Math.ceil(delay / 1000)}s…`, false);
-  peerRetryTimer = window.setTimeout(() => {
-    peerRetryTimer = null;
-    if (state && !peerBlocked && navigator.onLine !== false) startPeer();
-  }, delay);
-  return true;
 }
 function reconnectPeer(current = peer) {
-  if (!current || peer !== current || current.destroyed || !current.disconnected || peerReconnectPending || peerRetryTimer) return false;
-  peerReconnectPending = true;
-  peerSignalingConnected = false;
-  try { current.reconnect(); }
-  catch {
-    peerReconnectPending = false;
-    return queuePeerRestart(current, "Peer signaling reconnect failed.");
-  }
-  clearTimeout(peerReconnectTimer);
+  if (!current || peer !== current || current.destroyed || !current.disconnected || peerReconnectTimer) return false;
   peerReconnectTimer = window.setTimeout(() => {
     peerReconnectTimer = null;
-    if (peer !== current || current.destroyed) return;
-    if (!peerSignalingConnected) {
-      peerReconnectPending = false;
-      queuePeerRestart(current, "Peer signaling did not reconnect.");
-    } else peerReconnectPending = false;
-  }, PEER_CONNECT_TIMEOUT_MS);
+    if (peer !== current || current.destroyed || !current.disconnected) return;
+    try { current.reconnect(); }
+    catch { setNet("Peer signaling disconnected — use Retry connections.", false); }
+  }, 3000);
+  return true;
+}
+function restartPeerManually() {
+  if (!state || peerBlocked) return false;
+  clearPeerReconnectTimer();
+  const previous = peer;
+  peer = null;
+  peerSignalingConnected = false;
+  try { previous?.destroy(); } catch {}
+  startPeer();
   return true;
 }
 async function checkNetworkConnection() {
@@ -1665,9 +1628,8 @@ async function checkNetworkConnection() {
     if (!response.ok) throw new Error("Network check failed");
     networkProbeOk = true;
     networkProbeTime = Date.now();
-    setNet(peerSignalingConnected ? "Connected" : "Disconnected — reconnecting...", peerSignalingConnected);
-    if ((!peer || peer.destroyed) && currentUser) startPeer();
-    else if (peer?.disconnected && !peer.destroyed) reconnectPeer(peer);
+    setNet(peerSignalingConnected ? "Connected" : "Disconnected — retry connections", peerSignalingConnected);
+    if (peer?.disconnected && !peer.destroyed) reconnectPeer(peer);
   } catch {
     networkProbeOk = false;
     setNet("Disconnected — network unreachable", false);
@@ -1683,8 +1645,6 @@ window.addEventListener("offline", () => {
 window.addEventListener("online", () => {
   networkProbeOk = false;
   setNet("Disconnected — checking connection", false);
-  clearTimeout(peerRetryTimer);
-  peerRetryTimer = null;
   if (!peer || peer.destroyed) startPeer();
   else if (peer.disconnected) reconnectPeer(peer);
   checkNetworkConnection();
@@ -1823,7 +1783,7 @@ function discardPeerConfig() {
 }
 
 function startPeer() {
-  if (!state || peerBlocked || peerRetryTimer || (peer && !peer.destroyed)) return;
+  if (!state || peerBlocked || (peer && !peer.destroyed)) return;
   if (navigator.onLine === false) {
     setNet("Disconnected — device offline", false);
     return;
@@ -1836,48 +1796,33 @@ function startPeer() {
   let current;
   try { current = new Peer(state.me.id, {config: discardPeerConfig()}); }
   catch {
-    queuePeerRestart(null, "Peer signaling unavailable.");
+    setNet("Peer signaling unavailable — use Retry connections.", false);
     return;
   }
   peer = current;
   peerSignalingConnected = false;
-  peerOpenTimer = window.setTimeout(() => {
-    peerOpenTimer = null;
-    if (peer === current && !current.open && !current.destroyed) {
-      queuePeerRestart(current, "Peer signaling timed out.");
-    }
-  }, PEER_CONNECT_TIMEOUT_MS);
   current.on("open", () => {
-    clearTimeout(peerOpenTimer);
-    clearTimeout(peerReconnectTimer);
-    peerOpenTimer = peerReconnectTimer = null;
-    peerReconnectPending = false;
+    if (peer !== current) return;
+    clearPeerReconnectTimer();
     peerSignalingConnected = true;
-    clearTimeout(peerStableTimer);
-    peerStableTimer = window.setTimeout(() => {
-      peerStableTimer = null;
-      if (peer === current && current.open && !current.disconnected) peerRetryAttempts = 0;
-    }, PEER_STABLE_RESET_MS);
     setNet("Connected", true);
     checkNetworkConnection();
     connectAll();
   });
-  current.on("connection", attach);
-  current.on("call", call => discardCalls.incoming(call));
+  current.on("connection", connection => { if (peer === current) attach(connection); });
+  current.on("call", call => { if (peer === current) discardCalls.incoming(call); });
   current.on("disconnected", () => {
+    if (peer !== current) return;
     peerSignalingConnected = false;
-    clearTimeout(peerStableTimer);
-    peerStableTimer = null;
     setNet("Disconnected — reconnecting...", false);
     reconnectPeer(current);
   });
   current.on("error", error => {
+    if (peer !== current) return;
     if (error.type === "peer-unavailable") { setNet(peerSignalingConnected ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", peerSignalingConnected); return; }
-    if (error.type === "unavailable-id") {
-      queuePeerRestart(current, "This profile is active in another tab.", 15000);
-    } else {
-      queuePeerRestart(current, "Peer signaling failed.");
-    }
+    setNet(error.type === "unavailable-id"
+      ? "This profile is active in another tab."
+      : "Peer signaling failed — use Retry connections.", false);
   });
 }
 
@@ -3519,8 +3464,7 @@ async function signOutForTakeover() {
   document.querySelector("#gamesHub")?.classList.add("hidden");
   document.querySelector("#updateLogModal")?.classList.add("hidden");
   peerBlocked = true;
-  clearPeerRetryTimers();
-  peerRetryAttempts = 0;
+  clearPeerReconnectTimer();
   discardCalls.end();
   const retiringPeer = peer;
   peer = null;
@@ -3572,8 +3516,7 @@ function lockAccount(db, { force = false } = {}) {
 
 async function enterApp() {
   leavingAccount = false;
-  clearPeerRetryTimers();
-  peerRetryAttempts = 0;
+  clearPeerReconnectTimer();
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
@@ -6375,7 +6318,7 @@ function loadVersion() {
     const level=accountProgressCard(play);
     const center=document.createElement("section");center.className="home-panel";const nh=document.createElement("h3");nh.textContent="Connections";center.append(nh,...rows.map(r=>networkRow(...r)));
     const count=document.createElement("p");count.textContent=livePeers.length+" active peer connections"+(pings.length?" · "+Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+" ms avg":"");center.append(count);
-    const retry=document.createElement("button");retry.type="button";retry.className="home-action";retry.textContent="Retry connections";retry.onclick=()=>{clearTimeout(peerRetryTimer);peerRetryTimer=null;peerRetryAttempts=0;if(peer&&!peerSignalingConnected&&!peer.destroyed){clearTimeout(peerReconnectTimer);peerReconnectTimer=null;peerReconnectPending=false;queuePeerRestart(peer,"Restarting peer signaling.");}else if(!peer||peer.destroyed)startPeer();connectAll();void checkNetworkConnection();void refreshSnapshot();};center.append(retry);
+    const retry=document.createElement("button");retry.type="button";retry.className="home-action";retry.textContent="Retry connections";retry.onclick=()=>{for(const timer of peerRetryTimers.values())clearTimeout(timer);peerRetryTimers.clear();peerRetryCounts.clear();if(!peer||peer.destroyed||!peerSignalingConnected)restartPeerManually();connectAll();void checkNetworkConnection();void refreshSnapshot();};center.append(retry);
     const games=document.createElement("button");games.type="button";games.className="home-action";games.textContent="🎮 Quick play";games.onclick=()=>select("games");center.append(games);
     const right=document.createElement("section");right.className="home-panel home-friends";const heading=document.createElement("h3");heading.textContent="Friends · "+friends.filter(f=>f.online).length+" online";right.append(heading);
     for(const f of friends){const b=document.createElement("button");b.type="button";b.className="home-friend";const name=f.person.displayName||f.person.username;b.setAttribute("aria-label","Open chat with "+name);const avatar=document.createElement("span");avatar.className="avatar";setAvatar(avatar,name,f.person.avatar);const dot=document.createElement("span");dot.className="status-dot"+(f.online?" online":"");avatar.append(dot);const copy=document.createElement("span");copy.className="friend-copy";const label=document.createElement("strong");label.textContent=(f.pinned?"📌 ":"")+name;const info=document.createElement("small");info.textContent=(f.game?"Playing "+f.game:f.online?"Online":"Offline")+(f.live?" · P2P"+(f.ping!==null?" "+f.ping+" ms":""):f.online?" · Server":"");copy.append(label,info);b.append(avatar,copy);if(f.unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=f.unread>99?"99+":String(f.unread);b.append(badge);}b.onclick=async()=>{try{const result=await api("/api/chats/direct",{method:"POST",body:{friendId:f.id}});stopTyping();clearReply();setPlusMenu(false);activeChatId=result.chat.id;select("messages");await refreshSnapshot();view.dataset.mobileChat="open";}catch(error){b.title=error.message;info.textContent="Could not open chat — tap to retry";}};right.append(b);}
