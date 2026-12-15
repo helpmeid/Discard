@@ -116,7 +116,7 @@ function makeAppPeerHarness() {
     clearTimeout,
     console
   };
-  const functions = ["clearPeerReconnectTimer", "reconnectPeer", "restartPeerManually", "startPeer"]
+  const functions = ["restartPeerManually", "startPeer"]
     .map(name => {
       const match = appSource.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, "m"));
       assert.ok(match, `Expected app.js to define ${name}`);
@@ -128,7 +128,6 @@ function makeAppPeerHarness() {
     let peerBlocked = false;
     let state = { me: { id: "local-profile" } };
     let currentUser = { id: "local-profile" };
-    let peerReconnectTimer = null;
     let peerSignalingConnected = false;
     function setNet() {}
     function checkNetworkConnection() {}
@@ -139,7 +138,6 @@ function makeAppPeerHarness() {
     ${functions}
     globalThis.api = {
       startPeer,
-      reconnectPeer,
       restartPeerManually,
       getPeer: () => peer,
       isSignalingConnected: () => peerSignalingConnected
@@ -260,7 +258,7 @@ test("Block Mystery waits before retrying a peer-unavailable response", async ()
   room.close();
 });
 
-test("app signaling reconnects the existing peer without auto-recreating it", () => {
+test("app signaling does not automatically retry after disconnection", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
   const peer = Peer.instances[0];
@@ -269,19 +267,11 @@ test("app signaling reconnects the existing peer without auto-recreating it", ()
   peer.disconnected = true;
   peer.emit("disconnected");
 
-  assert.equal(peer.reconnectCalls, 0);
-  advance(2999);
-  assert.equal(peer.reconnectCalls, 0);
-  advance(1);
-  assert.equal(peer.reconnectCalls, 1);
-  assert.equal(peer.disconnected, false);
-  assert.equal(api.reconnectPeer(peer), false);
-  peer.emit("disconnected");
-  assert.equal(peer.reconnectCalls, 1);
-
   advance(30000);
+  assert.equal(peer.reconnectCalls, 0);
   assert.equal(peer.destroyed, false);
   assert.equal(api.getPeer(), peer);
+  assert.equal(api.isSignalingConnected(), false);
 });
 
 test("app signaling leaves a slow initial peer alive", () => {
