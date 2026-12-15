@@ -16,7 +16,7 @@
   const keys = new Set();
   let nodes, renderer, loadPromise, loading = false, rendererError = '';
   let active=false, profile, look, bank=0, low=lowDevice;
-  let room, match, state, mode, screen, status='', me, hostId, timer, raf, lastTick, lastFrame=0, nextSend=0, nextPing=0, lastEarned=0;
+  let room, match, state, mode, screen, status='', me, hostId, timer, raf, lastTick, lastFrame=0, nextSend=0, nextPing=0, lastEarned=0, joinAttempt=null, hostPresenceStatus='';
   let uiKey='', rosterKey='', storedVote, watchId='', lastRound=-1, lastFocus='', focusDefault=true, yaw=0, pitch=0;
   let zoom=.25, shiftLock=false, aimPoint=null;
   const orbitTouches=new Map();
@@ -317,8 +317,14 @@
   }
 
   function dropSession() {
+    if(joinAttempt) {
+      const pending=joinAttempt;
+      joinAttempt=null;
+      pending.reject(new Error('The join attempt was cancelled.'));
+    }
     if(timer) clearInterval(timer);
     timer=null;
+    hostPresenceStatus='';
     if(room) {
       if(mode==='host') {
         window.discardJoinFriend?.stop('block-mystery',room.peer?.id);
@@ -369,12 +375,16 @@
   }
   function host(attempt=0) {
     mode='host'; screen='room'; setStatus('');
+    hostPresenceStatus='';
     newMatch(true);
     try {
       room=new Room({
         host:true,code:bridge().createCode(),config:bridge().peerConfig(),Peer:root.Peer,
         onState:()=>{
-          if(room?.ready) window.discardJoinFriend?.host('block-mystery','Block Mystery',room.peer?.id,room.code,'hosting');
+          if(room?.ready) {
+            hostPresenceStatus='hosting';
+            window.discardJoinFriend?.host('block-mystery','Block Mystery',room.peer?.id,room.code,hostPresenceStatus);
+          }
           paint(true);
         }, onJoin:()=>{},
         onMessage:fromGuest, onLeave:id=>match?.remove(id),
@@ -389,21 +399,46 @@
   }
 
   function join(code) {
-    code=code.trim().toUpperCase();
-    if(!codePattern.test(code)) return setStatus('Enter exactly five letters.');
-    mode='guest'; screen='room'; setStatus('');
-    try {
-      room=new Room({
-        host:false,code,config:bridge().peerConfig(),Peer:root.Peer,
-        onState:()=>paint(true), onJoin:id=>{
-          hostId=id;
-          room.send(id,{type:'join',name:bridge().name,look});
-        },
-        onMessage:fromHost, onLeave:()=>{}, onError:home,
-      });
-      paint(true);
-      simulate();
-    } catch(error) { home(error.message); }
+    code=String(code||'').trim().toUpperCase();
+    if(!codePattern.test(code)) {
+      const error=new Error('Enter exactly five letters.');
+      setStatus(error.message);
+      return Promise.reject(error);
+    }
+    if(joinAttempt) return Promise.reject(new Error('A lobby connection is already in progress.'));
+    mode='guest'; screen='room'; setStatus('Connecting to the host…');
+    return new Promise((resolve,reject)=>{
+      const attempt={resolve,reject};
+      joinAttempt=attempt;
+      try {
+        room=new Room({
+          host:false,code,config:bridge().peerConfig(),Peer:root.Peer,
+          onState:()=>{
+            paint(true);
+            if(room?.ready && joinAttempt===attempt) {
+              joinAttempt=null;
+              resolve(true);
+            }
+          }, onJoin:id=>{
+            hostId=id;
+            room.send(id,{type:'join',name:bridge().name,look});
+          },
+          onMessage:fromHost, onLeave:()=>{}, onError:message=>{
+            if(joinAttempt===attempt) {
+              joinAttempt=null;
+              reject(new Error(message));
+            }
+            home(message);
+          },
+        });
+        paint(true);
+        simulate();
+      } catch(error) {
+        if(joinAttempt===attempt) joinAttempt=null;
+        home(error.message);
+        reject(error);
+      }
+    });
   }
 
   function fromGuest(id,data) {
@@ -464,6 +499,13 @@
       attack=false; throwKnife=false; ability=""; interact=false; jump=false; equip=false;
       match.step(dt);
       update(match.view(me));
+      if(mode==='host' && room?.ready) {
+        const nextStatus=state?.phase==='play'?'in-game':'hosting';
+        if(nextStatus!==hostPresenceStatus) {
+          hostPresenceStatus=nextStatus;
+          window.discardJoinFriend?.host('block-mystery','Block Mystery',room.peer?.id,room.code,nextStatus);
+        }
+      }
       if(mode==='host' && now>=nextSend) {
         nextSend=now+(state.phase==='play'?40:200);
         for(const id of match.people.keys()) if(id!==me) room?.send(id,{type:'snapshot',view:match.view(id)},true);
@@ -540,7 +582,7 @@
     code.addEventListener('input',()=>{code.value=code.value.replace(/[^a-z]/gi,'').toUpperCase();});
     const joinButton=element('button',{type:'submit'},'Join Lobby');
     joinButton.disabled=!renderer;
-    const form=element('form',{class:'bm-actions',onsubmit:e=>{e.preventDefault();join(code.value);}},code,joinButton);
+    const form=element('form',{class:'bm-actions',onsubmit:e=>{e.preventDefault();join(code.value).catch(error=>setStatus(error?.message||'Could not join the lobby.'));}},code,joinButton);
     window.discardJoinFriend?.attachInput({
       gameId:'block-mystery',
       gameName:'Block Mystery',
