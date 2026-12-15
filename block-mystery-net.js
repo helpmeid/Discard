@@ -41,7 +41,7 @@
           else connection.on('open',reject);
           return;
         }
-        if(!this.host||connection.metadata?.game!=='block-mystery'||connection.metadata?.version!==1||this.connections.size>=16){
+        if(!this.host||connection.metadata?.game!=='block-mystery'||connection.metadata?.version!==1||this.connections.size>=11){
           connection.close();
           return;
         }
@@ -69,8 +69,9 @@
       connection.on('open',()=>{
         if (this.closed) return;
         if(!this.host) {
+          entry.joinAttempts=0;
           this.onJoin(id);
-          entry.joinRetry=setInterval(()=>{if(this.closed || this.ready || !connection.open){clearInterval(entry.joinRetry);return;} this.onJoin(id);},1500);
+          this.scheduleJoinRetry(entry,id,connection);
         }
       });
       connection.on('data',data=>{
@@ -83,7 +84,7 @@
       });
       const gone=()=>{
         if (this.connections.get(id)!==entry) return;
-        clearInterval(entry.joinRetry);
+        clearTimeout(entry.joinRetry);
         this.connections.delete(id);
         if(this.closed) return;
         if(this.host) this.onLeave(id);
@@ -93,9 +94,22 @@
       connection.on('error',gone);
     }
 
+    scheduleJoinRetry(entry,id,connection) {
+      if(this.closed || this.ready || !connection.open || entry.joinRetry) return;
+      const delays=[1200,2400,4800,5000];
+      const delay=delays[Math.min(entry.joinAttempts,delays.length-1)];
+      entry.joinRetry=setTimeout(()=>{
+        entry.joinRetry=null;
+        if(this.closed || this.ready || !connection.open || this.connections.get(id)!==entry) return;
+        entry.joinAttempts++;
+        this.onJoin(id);
+        this.scheduleJoinRetry(entry,id,connection);
+      },delay);
+    }
+
     accept() {
       this.ready = true;
-      for(const entry of this.connections.values()) clearInterval(entry.joinRetry);
+      for(const entry of this.connections.values()) clearTimeout(entry.joinRetry);
       clearTimeout(this.timer);
       this.onState();
     }
@@ -108,7 +122,7 @@
       if (!entry?.joined) return false;
       this.kicked.add(id);
       this.connections.delete(id);
-      clearInterval(entry.joinRetry);
+      clearTimeout(entry.joinRetry);
       packet(entry.connection,{type:'kicked'});
       this.closingConnections.add(entry.connection);
       setTimeout(()=>{this.closingConnections.delete(entry.connection);entry.connection.close();},100);
@@ -120,7 +134,7 @@
       const now=Date.now();
       for (const [id,entry] of this.connections) {
         if (now-entry.seen < (!entry.connection.open || (this.host ? !entry.joined : !this.ready) ? 45000 : 35000)) continue;
-        clearInterval(entry.joinRetry);
+        clearTimeout(entry.joinRetry);
         entry.connection.close();
         if (this.connections.get(id)!==entry) continue;
         this.connections.delete(id);
@@ -141,7 +155,7 @@
       clearTimeout(this.timer);
       clearTimeout(this.retryTimer);
       for(const entry of this.connections.values()){
-        clearInterval(entry.joinRetry);
+        clearTimeout(entry.joinRetry);
       }
       for(const connection of this.closingConnections)connection.close();
       this.closingConnections.clear();
