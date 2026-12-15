@@ -85,6 +85,7 @@
       const gone=()=>{
         if (this.connections.get(id)!==entry) return;
         clearTimeout(entry.joinRetry);
+        entry.joinRetry=null;
         this.connections.delete(id);
         if(this.closed) return;
         if(this.host) this.onLeave(id);
@@ -109,7 +110,7 @@
 
     accept() {
       this.ready = true;
-      for(const entry of this.connections.values()) clearTimeout(entry.joinRetry);
+      for(const entry of this.connections.values()) { clearTimeout(entry.joinRetry); entry.joinRetry=null; }
       clearTimeout(this.timer);
       this.onState();
     }
@@ -123,6 +124,7 @@
       this.kicked.add(id);
       this.connections.delete(id);
       clearTimeout(entry.joinRetry);
+      entry.joinRetry=null;
       packet(entry.connection,{type:'kicked'});
       this.closingConnections.add(entry.connection);
       setTimeout(()=>{this.closingConnections.delete(entry.connection);entry.connection.close();},100);
@@ -135,6 +137,7 @@
       for (const [id,entry] of this.connections) {
         if (now-entry.seen < (!entry.connection.open || (this.host ? !entry.joined : !this.ready) ? 45000 : 35000)) continue;
         clearTimeout(entry.joinRetry);
+        entry.joinRetry=null;
         entry.connection.close();
         if (this.connections.get(id)!==entry) continue;
         this.connections.delete(id);
@@ -156,6 +159,7 @@
       clearTimeout(this.retryTimer);
       for(const entry of this.connections.values()){
         clearTimeout(entry.joinRetry);
+        entry.joinRetry=null;
       }
       for(const connection of this.closingConnections)connection.close();
       this.closingConnections.clear();
