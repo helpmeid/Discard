@@ -522,8 +522,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.3.2";
+const APP_VERSION = "8.3.3";
 const UPDATE_LOG = [
+  { version: "8.3.3", notes: ["Slipstream: Sunport Free Drive with tire grip, momentum, handbrake turns, jumps and two-player cruising."] },
   { version: "8.3.2", notes: ["Slipstream replaces Apex Collision with four detailed cars, three routes, solo and friend races, and adaptive Chromebook graphics."] },
   { version: "8.3.1", notes: ["Expanded the Friends page with live online presence, P2P status, ping, game activity, and server details."] },
   { version: "8.3.0", notes: ["Added a dedicated Friends page to main navigation and removed the Home friends list and duplicate sidebar buttons.", "Friend Join lists now close after five seconds when empty and include a close button."] },

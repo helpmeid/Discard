@@ -1587,7 +1587,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
       <article class="hub-game" aria-label="Shifting Worlds" style="--cover-accent:#79f2fb;--cover-base:#214c63">
         <div class="hub-art cover-art cover-grid cover-shifting" aria-hidden="true"><span class="cover-glyph">🤖</span></div><div class="hub-text"><b>Shifting Worlds</b><p class="hub-description">Customize a transforming robot, explore a 3D open world and battle friends.</p><div class="hub-modes"><span>Free customization</span><span>Online rooms</span><span>4 vehicle forms</span></div><button class="profile-btn primary" id="hubPlayShifting" type="button">Play Shifting Worlds</button></div></article>
       <article class="hub-game" aria-label="Slipstream" style="--cover-accent:#d1f984;--cover-base:#254037">
-        <div class="hub-art cover-art cover-flight cover-racing" aria-hidden="true"><span class="cover-glyph">🏎️</span></div><div class="hub-text"><b>Slipstream</b><p class="hub-description">Drift through sunset passes, boost past rivals and chase your best time.</p><div class="hub-modes"><span>Solo / AI</span><span>Online · 2</span><span>3 routes</span></div><small class="hub-playtime" id="hubPlaytime-racing">0h 0m played</small><button class="profile-btn primary" id="hubPlayRacing" type="button">Play Slipstream</button></div></article>
+        <div class="hub-art cover-art cover-flight cover-racing" aria-hidden="true"><span class="cover-glyph">🏎️</span></div><div class="hub-text"><b>Slipstream</b><p class="hub-description">Explore Sunport’s neon waterfront, drift through intersections and hit ramps solo or with a friend.</p><div class="hub-modes"><span>Solo / AI</span><span>Online · 2</span><span>Free Drive + races</span></div><small class="hub-playtime" id="hubPlaytime-racing">0h 0m played</small><button class="profile-btn primary" id="hubPlayRacing" type="button">Play Slipstream</button></div></article>
       <article class="hub-game" aria-label="Block Mystery">
         <div class="hub-art bm-hub-art" aria-hidden="true"><span class="hub-art-label">Social deduction</span></div>
         <div class="hub-text"><b>Block Mystery</b><p class="hub-description">Spot the Murderer or bluff your way through the round in original 3D arenas.</p>
@@ -1804,7 +1804,7 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=2.0.3"></script>
-  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="friend-join-presence.js?v=8.3.1"></script><script src="app.js?v=8.3.2"></script>
+  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="friend-join-presence.js?v=8.3.1"></script><script src="app.js?v=8.3.3"></script>
   <script src="arcade-chess.js?v=3"></script>
   <script src="arcade-board-ai.js?v=2"></script>
   <script src="arcade-board-lobby.js?v=8.3.1"></script>
@@ -1859,11 +1859,11 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
        if(signal.aborted)request.abort();
        const timer=setTimeout(cancel,22000);
        try{
-         if(value!==pinned)url.searchParams.set("v","2.0.0-"+Date.now());
+         if(value!==pinned)url.searchParams.set("v","2.1.0-"+Date.now());
          const res=await fetch(url.href,{cache:value===pinned?"default":"no-store",signal:request.signal,credentials:"omit"});
          if(!res.ok)throw Error("HTTP "+res.status);
          const t=await res.text();
-         if(!/<title>Slipstream<\/title>/i.test(t)||!t.includes('name="apex-build" content="2.0.0"')||!t.includes('id="stage"'))throw Error("Invalid game file");
+         if(!/<title>Slipstream<\/title>/i.test(t)||!t.includes('name="apex-build" content="2.1.0"')||!t.includes('id="stage"'))throw Error("Invalid game file");
          return t.replace("<head>",()=>'<head><base href="'+new URL(".",url).href.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">');
        }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);}
      });
