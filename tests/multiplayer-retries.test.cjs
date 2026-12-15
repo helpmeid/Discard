@@ -4,6 +4,7 @@ const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const { Room } = require("../block-mystery-net.js");
+const appSource = fs.readFileSync(require.resolve("../app.js"), "utf8");
 
 class FakeConnection extends EventEmitter {
   constructor() {
@@ -58,6 +59,107 @@ async function waitFor(predicate) {
     await delay(20);
   }
   assert.fail("Timed out waiting for a retry");
+}
+
+function makeAppPeerHarness() {
+  let now = 0;
+  let nextId = 0;
+  const timers = new Map();
+  const setTimeout = (fn, delay) => {
+    const id = ++nextId;
+    timers.set(id, { fn, at: now + delay, delay });
+    return id;
+  };
+  const clearTimeout = id => timers.delete(id);
+  const advance = ms => {
+    const end = now + ms;
+    while (true) {
+      const next = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+      if (!next || next[1].at > end) break;
+      now = next[1].at;
+      timers.delete(next[0]);
+      next[1].fn();
+    }
+    now = end;
+  };
+  const nextDelay = () => Math.min(...[...timers.values()].map(timer => timer.at - now));
+  class FakeSignalingPeer extends EventEmitter {
+    static instances = [];
+
+    constructor(id) {
+      super();
+      this.id = id;
+      this.open = false;
+      this.disconnected = false;
+      this.destroyed = false;
+      this.reconnectCalls = 0;
+      FakeSignalingPeer.instances.push(this);
+    }
+
+    reconnect() {
+      this.reconnectCalls++;
+      this.disconnected = false;
+    }
+
+    destroy() {
+      this.destroyed = true;
+    }
+  }
+  FakeSignalingPeer.instances = [];
+  const fakeMath = Object.create(Math);
+  fakeMath.random = () => 0.5;
+  const context = {
+    Peer: FakeSignalingPeer,
+    navigator: { onLine: true },
+    window: { setTimeout, clearTimeout },
+    Math: fakeMath,
+    setTimeout,
+    clearTimeout,
+    console
+  };
+  const functions = ["clearPeerRetryTimers", "queuePeerRestart", "reconnectPeer", "startPeer"]
+    .map(name => {
+      const match = appSource.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, "m"));
+      assert.ok(match, `Expected app.js to define ${name}`);
+      return match[0];
+    })
+    .join("\n");
+  vm.runInNewContext(`
+    let peer = null;
+    let peerBlocked = false;
+    let state = { me: { id: "local-profile" } };
+    let currentUser = { id: "local-profile" };
+    let peerRetryTimer = null;
+    let peerReconnectTimer = null;
+    let peerOpenTimer = null;
+    let peerStableTimer = null;
+    let peerReconnectPending = false;
+    let peerSignalingConnected = false;
+    let peerRetryAttempts = 0;
+    const PEER_CONNECT_TIMEOUT_MS = 3500;
+    const PEER_RETRY_BASE_MS = 250;
+    const PEER_RETRY_MAX_MS = 30000;
+    const PEER_STABLE_RESET_MS = 30000;
+    function setNet() {}
+    function checkNetworkConnection() {}
+    function connectAll() {}
+    function attach() {}
+    function discardPeerConfig() { return {}; }
+    const discardCalls = { incoming() {} };
+    ${functions}
+    globalThis.api = {
+      startPeer,
+      reconnectPeer,
+      getPeer: () => peer,
+      getRetryAttempts: () => peerRetryAttempts
+    };
+  `, context);
+  return {
+    api: context.api,
+    Peer: FakeSignalingPeer,
+    advance,
+    nextDelay
+  };
 }
 
 test("board lobby retries a closed connection with the same room code", async () => {
@@ -116,6 +218,45 @@ test("Block Mystery retries a closed connection with the same room code", async 
   secondPeer.emit("open");
   assert.equal(secondPeer.targetId, "discard-block-mystery-v1-ABCDE");
   room.close();
+});
+
+test("app signaling deduplicates reconnect attempts while disconnected", () => {
+  const { api, Peer, advance } = makeAppPeerHarness();
+  api.startPeer();
+  const peer = Peer.instances[0];
+  peer.open = true;
+  peer.emit("open");
+  peer.disconnected = true;
+  peer.emit("disconnected");
+
+  assert.equal(peer.reconnectCalls, 1);
+  assert.equal(peer.disconnected, false);
+  assert.equal(api.reconnectPeer(peer), false);
+  peer.emit("disconnected");
+  assert.equal(peer.reconnectCalls, 1);
+
+  advance(3500);
+  assert.equal(peer.destroyed, true);
+  assert.equal(api.getPeer(), null);
+});
+
+test("app signaling backs off instead of rapidly recreating failed peers", () => {
+  const { api, Peer, advance, nextDelay } = makeAppPeerHarness();
+  api.startPeer();
+  const first = Peer.instances[0];
+  first.emit("error", { type: "network" });
+  first.emit("error", { type: "network" });
+  const firstDelay = nextDelay();
+
+  assert.equal(Peer.instances.length, 1);
+  assert.equal(first.destroyed, true);
+  advance(firstDelay);
+  assert.equal(Peer.instances.length, 2);
+
+  const second = Peer.instances[1];
+  second.emit("error", { type: "network" });
+  assert.equal(nextDelay() > firstDelay, true);
+  assert.equal(api.getRetryAttempts(), 2);
 });
 
 test("Block Mystery rejects a kicked player reconnecting to the same lobby", async () => {

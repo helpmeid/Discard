@@ -44,14 +44,14 @@ const discardCalls = (() => {
  function end(){const old=a;if(!old)return;for(const id of new Set([...old.members,...old.pending]))send(id,"leave");a=null;for(const box of meters.keys())clearMeter(box);if(meterFrame)cancelAnimationFrame(meterFrame);meterFrame=0;if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}clearTimeout(old.timer);for(const l of old.links.values())try{l.call.close();}catch{};for(const stream of Object.values(old.media))stream?.getTracks().forEach(t=>t.stop());videos.replaceChildren();controls.replaceChildren();panel.style.display="none";}
  function create(cid,room,host){a={cid,room,host,members:new Set(),pending:new Set(),links:new Map(),media:{voice:null,camera:null,screen:null},busy:new Set(),joined:false};panel.classList.remove("call-mini");panel.style.display="flex";videos.hidden=false;videos.style.display="grid";videos.replaceChildren();controls.replaceChildren();return a;}
  function attach(s,call,id,kind,out){const key=id+":"+kind+":"+(out?"out":"in");if(s.links.has(key)){call.close();return;}const l={id,call,box:null,created:Date.now()};s.links.set(key,l);call.on("stream",stream=>{if(a!==s||out&&kind!=="voice")return;if(l.box?.querySelector("video")?.srcObject===stream)return;l.box?.remove();l.box=tile((personOf(id)?.displayName||id)+" · "+kind,stream,false,id);if(kind==="screen"){const pc=call.peerConnection;const tuneReceiver=()=>{for(const receiver of pc?.getReceivers()||[]){if(receiver.track?.kind!=="video")continue;try{if("jitterBufferTarget" in receiver)receiver.jitterBufferTarget=50;else if("playoutDelayHint" in receiver)receiver.playoutDelayHint=0.05;}catch{}}};tuneReceiver();pc?.addEventListener("connectionstatechange",tuneReceiver);}});const gone=()=>{if(a===s&&s.links.get(key)===l){s.links.delete(key);l.box?.remove();}};call.on("close",gone);call.on("error",()=>{gone();try{call.close();}catch{}});}
- function dial(s,id,kind){if(a!==s||!s.joined||!s.members.has(id)||!allowed(id,s.cid)||!s.media[kind]||!peer?.open)return;const key=id+":"+kind+":out";if(s.links.has(key))return;try{const call=peer.call(id,s.media[kind],{metadata:{discardCall:2,cid:s.cid,room:s.room,kind}});if(call){attach(s,call,id,kind,true);if(kind==="screen"){const pc=call.peerConnection;const tune=async()=>{try{const sender=pc?.getSenders().find(x=>x.track?.kind==="video");if(!sender)return;const p=sender.getParameters();if(!p.encodings?.length)return;p.degradationPreference="maintain-framerate";for(const e of p.encodings){e.maxBitrate=1200000;e.maxFramerate=24;const settings=sender.track.getSettings();e.scaleResolutionDownBy=Math.max(1,(settings.width||1280)/1280,(settings.height||720)/720);}await sender.setParameters(p);}catch{}};if(pc){pc.addEventListener("connectionstatechange",()=>{if(pc.connectionState==="connected")tune();});if(pc.connectionState==="connected")tune();}}}}catch{}}
+ function dial(s,id,kind){if(a!==s||!s.joined||!s.members.has(id)||!allowed(id,s.cid)||!s.media[kind]||!peerSignalingConnected)return;const key=id+":"+kind+":out";if(s.links.has(key))return;try{const call=peer.call(id,s.media[kind],{metadata:{discardCall:2,cid:s.cid,room:s.room,kind}});if(call){attach(s,call,id,kind,true);if(kind==="screen"){const pc=call.peerConnection;const tune=async()=>{try{const sender=pc?.getSenders().find(x=>x.track?.kind==="video");if(!sender)return;const p=sender.getParameters();if(!p.encodings?.length)return;p.degradationPreference="maintain-framerate";for(const e of p.encodings){e.maxBitrate=1200000;e.maxFramerate=24;const settings=sender.track.getSettings();e.scaleResolutionDownBy=Math.max(1,(settings.width||1280)/1280,(settings.height||720)/720);}await sender.setParameters(p);}catch{}};if(pc){pc.addEventListener("connectionstatechange",()=>{if(pc.connectionState==="connected")tune();});if(pc.connectionState==="connected")tune();}}}}catch{}}
  function connect(s,id){if(a!==s||!allowed(id,s.cid))return;if(s.members.has(id)){s.pending.delete(id);return;}s.members.add(id);s.pending.delete(id);setTimeout(()=>{if(a!==s)return;if(currentUser.id<id)dial(s,id,"voice");dial(s,id,"camera");dial(s,id,"screen");},700);update();}
  async function toggle(s,kind,b){if(a!==s||s.busy.has(kind))return;s.busy.add(kind);b.disabled=true;let fresh;try{if(s.media[kind]){const old=s.media[kind];s.media[kind]=null;for(const [key,l] of s.links)if(key.endsWith(":"+kind+":out"))closeLink(key);old.getTracks().forEach(t=>t.stop());s[kind+"Tile"]?.remove();b.textContent=kind==="camera"?"Camera":"Share screen";return;}
  fresh=kind==="camera"?await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:360},frameRate:{ideal:15,max:24}},audio:false}):await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:24,max:24}},audio:false});
  if(a!==s)return;s.media[kind]=fresh;s[kind+"Tile"]=tile("You · "+kind,fresh,true);if(kind==="camera")s[kind+"Tile"].querySelector("video").style.transform="scaleX(-1)";const track=fresh.getVideoTracks()[0];if(kind==="screen"){try{track.contentHint="motion";}catch{}}const captured=fresh;track.onended=()=>{if(a===s&&s.media[kind]===captured)toggle(s,kind,b);};b.textContent=kind==="camera"?"Camera off":"Stop share";for(const id of s.members)dial(s,id,kind);fresh=null;
  }catch(e){if(a===s)status.textContent=e.message||"Media unavailable";}finally{fresh?.getTracks().forEach(t=>t.stop());s.busy.delete(kind);b.disabled=false;b.setAttribute("aria-pressed",String(Boolean(s.media[kind])));}}
  async function join(s){const mic=await navigator.mediaDevices.getUserMedia({audio:true,video:false});if(a!==s){mic.getTracks().forEach(t=>t.stop());return false;}s.media.voice=mic;s.joined=true;tile("You · "+(currentUser.displayName||currentUser.username||"Me"),mic,true,currentUser.id);clearTimeout(s.timer);controls.replaceChildren();button("Mute",function(){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;this.textContent=t.enabled?"Mute":"Unmute";this.setAttribute("aria-pressed",String(!t.enabled));});const cam=button("Camera",()=>toggle(s,"camera",cam)),screen=button("Share screen",()=>toggle(s,"screen",screen));screen.disabled=!navigator.mediaDevices?.getDisplayMedia;button("Minimize",function(){const mini=panel.classList.toggle("call-mini");this.textContent=mini?"Expand":"Minimize";});button("Hang up",end);update();return true;}
- async function start(cid){if(a){status.textContent="Already in a call";return;}const c=chat(cid);if(!c||!peer?.open)return window.alert("Calling unavailable");const ids=c.members.filter(id=>allowed(id,cid)&&conns.get(id)?.conn.open).slice(0,5);if(!ids.length)return window.alert("No connected members");const s=create(cid,randomId(24),currentUser.id);button("Cancel",end);try{if(!await join(s))return;for(const id of ids){s.pending.add(id);send(id,"invite");}status.textContent="Ringing · waiting for participants…";s.timer=setTimeout(()=>{if(a===s){s.pending.clear();if(!s.members.size){end();window.alert("No one answered the call.");}}},45000);}catch(e){end();window.alert(e.message);}}
+ async function start(cid){if(a){status.textContent="Already in a call";return;}const c=chat(cid);if(!c||!peerSignalingConnected)return window.alert("Calling unavailable");const ids=c.members.filter(id=>allowed(id,cid)&&conns.get(id)?.conn.open).slice(0,5);if(!ids.length)return window.alert("No connected members");const s=create(cid,randomId(24),currentUser.id);button("Cancel",end);try{if(!await join(s))return;for(const id of ids){s.pending.add(id);send(id,"invite");}status.textContent="Ringing · waiting for participants…";s.timer=setTimeout(()=>{if(a===s){s.pending.clear();if(!s.members.size){end();window.alert("No one answered the call.");}}},45000);}catch(e){end();window.alert(e.message);}}
  function receive(id,d){if(!allowed(id,d.cid)||typeof d.room!=="string"||d.room.length>80)return;
  if(d.t==="call-invite"){if(a)return;const s=create(d.cid,d.room,id);status.textContent="Incoming call · "+(personOf(id)?.displayName||id);s.pending.add(id);s.timer=setTimeout(()=>{if(a===s)end();},45000);button("Accept",async()=>{controls.replaceChildren();button("Cancel",end);try{if(await join(s)){send(id,"accept");}}catch(e){end();window.alert(e.message);}});button("Decline",end);return;}
  const s=a;if(!s||s.cid!==d.cid||s.room!==d.room)return;
@@ -482,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.1.0";
+const APP_VERSION = "8.2.0";
 const UPDATE_LOG = [
+  { version: "8.2.0", notes: ["Fixed Peer signaling reconnect loops: retries now wait for confirmed signaling recovery, restart after a 3.5-second stall, and use backoff."] },
   { version: "8.1.0", notes: ["Click the sidebar version to open the update history.", "Multiplayer connections retry after a 3.5-second stall using the same join code, including signaling.", "Hosts can kick players from supported multiplayer lobbies."] },
   { version: "8.0.0", notes: ["Join accepted friends' active multiplayer sessions directly from each game's join-code field."] },
   { version: "7.5.16", notes: ["Uniform game card sizes across the Games tab."] },
@@ -1562,6 +1563,16 @@ function deliverFriendRequest(id, force = false) {
 }
 let peer = null;
 let peerBlocked = false;
+let peerSignalingConnected = false;
+let peerRetryTimer = null;
+let peerReconnectTimer = null;
+let peerOpenTimer = null;
+let peerStableTimer = null;
+let peerReconnectPending = false;
+let peerRetryAttempts = 0;
+const PEER_RETRY_BASE_MS = 250;
+const PEER_RETRY_MAX_MS = 30000;
+const PEER_STABLE_RESET_MS = 30000;
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
@@ -1581,6 +1592,61 @@ function setNet(text, good) {
     : connected ? networkStatusText : networkStatusText;
   if (dot) dot.classList.toggle("online", connected);
 }
+function clearPeerRetryTimers() {
+  clearTimeout(peerRetryTimer);
+  clearTimeout(peerReconnectTimer);
+  clearTimeout(peerOpenTimer);
+  clearTimeout(peerStableTimer);
+  peerRetryTimer = peerReconnectTimer = peerOpenTimer = peerStableTimer = null;
+  peerReconnectPending = false;
+  peerSignalingConnected = false;
+}
+function queuePeerRestart(current, status, minimumDelay = 0) {
+  if ((current && peer !== current) || peerRetryTimer || peerBlocked || !state) return false;
+  clearTimeout(peerOpenTimer);
+  clearTimeout(peerReconnectTimer);
+  clearTimeout(peerStableTimer);
+  peerOpenTimer = peerReconnectTimer = peerStableTimer = null;
+  peerReconnectPending = false;
+  peerSignalingConnected = false;
+  if (current) {
+    peer = null;
+    try { current.destroy(); } catch {}
+  }
+  if (navigator.onLine === false) {
+    setNet("Disconnected — device offline", false);
+    return false;
+  }
+  const backoff = Math.min(PEER_RETRY_MAX_MS, PEER_RETRY_BASE_MS * 2 ** Math.min(peerRetryAttempts, 7));
+  const delay = Math.max(minimumDelay, Math.round(backoff * (0.8 + Math.random() * 0.4)));
+  peerRetryAttempts++;
+  setNet(`${status} Retrying in ${Math.ceil(delay / 1000)}s…`, false);
+  peerRetryTimer = window.setTimeout(() => {
+    peerRetryTimer = null;
+    if (state && !peerBlocked && navigator.onLine !== false) startPeer();
+  }, delay);
+  return true;
+}
+function reconnectPeer(current = peer) {
+  if (!current || peer !== current || current.destroyed || !current.disconnected || peerReconnectPending || peerRetryTimer) return false;
+  peerReconnectPending = true;
+  peerSignalingConnected = false;
+  try { current.reconnect(); }
+  catch {
+    peerReconnectPending = false;
+    return queuePeerRestart(current, "Peer signaling reconnect failed.");
+  }
+  clearTimeout(peerReconnectTimer);
+  peerReconnectTimer = window.setTimeout(() => {
+    peerReconnectTimer = null;
+    if (peer !== current || current.destroyed) return;
+    if (!peerSignalingConnected) {
+      peerReconnectPending = false;
+      queuePeerRestart(current, "Peer signaling did not reconnect.");
+    } else peerReconnectPending = false;
+  }, PEER_CONNECT_TIMEOUT_MS);
+  return true;
+}
 async function checkNetworkConnection() {
   if (networkProbeRunning) return;
   if (navigator.onLine === false) {
@@ -1598,9 +1664,9 @@ async function checkNetworkConnection() {
     if (!response.ok) throw new Error("Network check failed");
     networkProbeOk = true;
     networkProbeTime = Date.now();
-    setNet(peer?.open && !peer.disconnected ? "Connected" : "Disconnected — reconnecting...", Boolean(peer?.open && !peer.disconnected));
+    setNet(peerSignalingConnected ? "Connected" : "Disconnected — reconnecting...", peerSignalingConnected);
     if ((!peer || peer.destroyed) && currentUser) startPeer();
-    else if (peer?.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {}
+    else if (peer?.disconnected && !peer.destroyed) reconnectPeer(peer);
   } catch {
     networkProbeOk = false;
     setNet("Disconnected — network unreachable", false);
@@ -1616,6 +1682,10 @@ window.addEventListener("offline", () => {
 window.addEventListener("online", () => {
   networkProbeOk = false;
   setNet("Disconnected — checking connection", false);
+  clearTimeout(peerRetryTimer);
+  peerRetryTimer = null;
+  if (!peer || peer.destroyed) startPeer();
+  else if (peer.disconnected) reconnectPeer(peer);
   checkNetworkConnection();
 });
 window.setInterval(() => {
@@ -1752,7 +1822,11 @@ function discardPeerConfig() {
 }
 
 function startPeer() {
-  if (!state || peerBlocked || (peer && !peer.destroyed)) return;
+  if (!state || peerBlocked || peerRetryTimer || (peer && !peer.destroyed)) return;
+  if (navigator.onLine === false) {
+    setNet("Disconnected — device offline", false);
+    return;
+  }
   if (typeof Peer === "undefined") {
     setNet("Disconnected — connection library unavailable", false);
     return;
@@ -1761,28 +1835,28 @@ function startPeer() {
   let current;
   try { current = new Peer(state.me.id, {config: discardPeerConfig()}); }
   catch {
-    setNet("Signaling unavailable — retrying...", false);
-    window.setTimeout(startPeer, PEER_CONNECT_TIMEOUT_MS);
+    queuePeerRestart(null, "Peer signaling unavailable.");
     return;
   }
   peer = current;
-  let openTimer = window.setTimeout(() => {
+  peerSignalingConnected = false;
+  peerOpenTimer = window.setTimeout(() => {
+    peerOpenTimer = null;
     if (peer === current && !current.open && !current.destroyed) {
-      setNet("Signaling timed out — retrying...", false);
-      restart(100);
+      queuePeerRestart(current, "Peer signaling timed out.");
     }
   }, PEER_CONNECT_TIMEOUT_MS);
-  let reconnectTimer = null;
-  const restart = delay => {
-    clearTimeout(openTimer);
-    clearTimeout(reconnectTimer);
-    if (peer === current) peer = null;
-    try { current.destroy(); } catch {}
-    window.setTimeout(startPeer, delay);
-  };
   current.on("open", () => {
-    clearTimeout(openTimer);
-    clearTimeout(reconnectTimer);
+    clearTimeout(peerOpenTimer);
+    clearTimeout(peerReconnectTimer);
+    peerOpenTimer = peerReconnectTimer = null;
+    peerReconnectPending = false;
+    peerSignalingConnected = true;
+    clearTimeout(peerStableTimer);
+    peerStableTimer = window.setTimeout(() => {
+      peerStableTimer = null;
+      if (peer === current && current.open && !current.disconnected) peerRetryAttempts = 0;
+    }, PEER_STABLE_RESET_MS);
     setNet("Connected", true);
     checkNetworkConnection();
     connectAll();
@@ -1790,22 +1864,18 @@ function startPeer() {
   current.on("connection", attach);
   current.on("call", call => discardCalls.incoming(call));
   current.on("disconnected", () => {
+    peerSignalingConnected = false;
+    clearTimeout(peerStableTimer);
+    peerStableTimer = null;
     setNet("Disconnected — reconnecting...", false);
-    clearTimeout(reconnectTimer);
-    try { current.reconnect(); }
-    catch { restart(100); return; }
-    reconnectTimer = window.setTimeout(() => {
-      if (peer === current && current.disconnected && !current.destroyed) restart(100);
-    }, PEER_CONNECT_TIMEOUT_MS);
+    reconnectPeer(current);
   });
   current.on("error", error => {
-    if (error.type === "peer-unavailable") { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
+    if (error.type === "peer-unavailable") { setNet(peerSignalingConnected ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", peerSignalingConnected); return; }
     if (error.type === "unavailable-id") {
-      setNet("This profile looks open somewhere else. Retrying...", false);
-      restart(15000);
+      queuePeerRestart(current, "This profile is active in another tab.", 15000);
     } else {
-      setNet("Disconnected — retrying...", false);
-      restart(100);
+      queuePeerRestart(current, "Peer signaling failed.");
     }
   });
 }
@@ -1823,7 +1893,7 @@ function schedulePeerReconnect(id) {
 }
 
 function connectTo(id) {
-  if (!state || peerBlocked || !peer || !peer.open || peer.disconnected
+  if (!state || peerBlocked || !peer || !peer.open || peer.disconnected || !peerSignalingConnected
     || conns.get(id)?.conn.open || outgoingPeerConnections.has(id)) return;
   const retryTimer = peerRetryTimers.get(id);
   if (retryTimer) { clearTimeout(retryTimer); peerRetryTimers.delete(id); }
@@ -3448,8 +3518,12 @@ async function signOutForTakeover() {
   document.querySelector("#gamesHub")?.classList.add("hidden");
   document.querySelector("#updateLogModal")?.classList.add("hidden");
   peerBlocked = true;
+  clearPeerRetryTimers();
+  peerRetryAttempts = 0;
   discardCalls.end();
-  try { peer?.destroy(); } catch {}
+  const retiringPeer = peer;
+  peer = null;
+  try { retiringPeer?.destroy(); } catch {}
   releaseLocalAccountLock();
   state = null;
   currentUser = null;
@@ -3497,6 +3571,8 @@ function lockAccount(db, { force = false } = {}) {
 
 async function enterApp() {
   leavingAccount = false;
+  clearPeerRetryTimers();
+  peerRetryAttempts = 0;
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
@@ -6279,7 +6355,7 @@ function loadVersion() {
   let lastHomeSignature="";
   function draw(){
     if(!state||!currentUser)return;
-    const internet=navigator.onLine!==false,p2p=Boolean(peer?.open&&!peer.disconnected),now=Date.now();
+    const internet=navigator.onLine!==false,p2p=peerSignalingConnected,now=Date.now();
     const livePeers=[...conns.values()].filter(e=>e.conn?.open&&now-e.lastSeen<onlineWindow);
     const pings=livePeers.map(e=>e.pingMs).filter(Number.isFinite);
     const rows=[["Device network",internet?"Online":"Offline",internet],["Peer signaling",p2p?"Connected":internet?"Reconnecting":"Offline",p2p],["Server sync",serverMode?(friendsLoadStatus==="ready"?"Synced":friendsLoadStatus==="error"?"Sync error":"Syncing"):"P2P only",serverMode&&friendsLoadStatus==="ready"]];
@@ -6298,7 +6374,7 @@ function loadVersion() {
     const level=accountProgressCard(play);
     const center=document.createElement("section");center.className="home-panel";const nh=document.createElement("h3");nh.textContent="Connections";center.append(nh,...rows.map(r=>networkRow(...r)));
     const count=document.createElement("p");count.textContent=livePeers.length+" active peer connections"+(pings.length?" · "+Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+" ms avg":"");center.append(count);
-    const retry=document.createElement("button");retry.type="button";retry.className="home-action";retry.textContent="Retry connections";retry.onclick=()=>{if(peer?.disconnected&&!peer.destroyed){try{peer.reconnect();}catch{}}else if(!peer||peer.destroyed)startPeer();connectAll();void checkNetworkConnection();void refreshSnapshot();};center.append(retry);
+    const retry=document.createElement("button");retry.type="button";retry.className="home-action";retry.textContent="Retry connections";retry.onclick=()=>{clearTimeout(peerRetryTimer);peerRetryTimer=null;peerRetryAttempts=0;if(peer&&!peerSignalingConnected&&!peer.destroyed){clearTimeout(peerReconnectTimer);peerReconnectTimer=null;peerReconnectPending=false;queuePeerRestart(peer,"Restarting peer signaling.");}else if(!peer||peer.destroyed)startPeer();connectAll();void checkNetworkConnection();void refreshSnapshot();};center.append(retry);
     const games=document.createElement("button");games.type="button";games.className="home-action";games.textContent="🎮 Quick play";games.onclick=()=>select("games");center.append(games);
     const right=document.createElement("section");right.className="home-panel home-friends";const heading=document.createElement("h3");heading.textContent="Friends · "+friends.filter(f=>f.online).length+" online";right.append(heading);
     for(const f of friends){const b=document.createElement("button");b.type="button";b.className="home-friend";const name=f.person.displayName||f.person.username;b.setAttribute("aria-label","Open chat with "+name);const avatar=document.createElement("span");avatar.className="avatar";setAvatar(avatar,name,f.person.avatar);const dot=document.createElement("span");dot.className="status-dot"+(f.online?" online":"");avatar.append(dot);const copy=document.createElement("span");copy.className="friend-copy";const label=document.createElement("strong");label.textContent=(f.pinned?"📌 ":"")+name;const info=document.createElement("small");info.textContent=(f.game?"Playing "+f.game:f.online?"Online":"Offline")+(f.live?" · P2P"+(f.ping!==null?" "+f.ping+" ms":""):f.online?" · Server":"");copy.append(label,info);b.append(avatar,copy);if(f.unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=f.unread>99?"99+":String(f.unread);b.append(badge);}b.onclick=async()=>{try{const result=await api("/api/chats/direct",{method:"POST",body:{friendId:f.id}});stopTyping();clearReply();setPlusMenu(false);activeChatId=result.chat.id;select("messages");await refreshSnapshot();view.dataset.mobileChat="open";}catch(error){b.title=error.message;info.textContent="Could not open chat — tap to retry";}};right.append(b);}

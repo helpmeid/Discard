@@ -2,7 +2,7 @@
 
 A Discord-style chat app with local accounts by default and optional Supabase-backed accounts. Migrated accounts use the server for social data and chat; voice/video/screen sharing and live gameplay remain peer-to-peer.
 
-**Version 8.1.0**
+**Version 8.2.0**
 
 ## How to play
 
@@ -33,7 +33,7 @@ Enable **Message notifications** in Settings to see incoming message alerts whil
 
 For supported multiplayer games, use **Join Friend** beside the join-code field to see accepted friends who are online and hosting that game. Selecting a session fills the existing code field and continues through that game's normal join flow. Hosting announcements are sent only to accepted friends and expire automatically.
 
-Click the version label in the sidebar to view release notes. Multiplayer connections retry stalled signaling and joining attempts with the same code; hosts can remove players from supported lobby rosters.
+Click the version label in the sidebar to view release notes. Peer signaling recovery now waits for confirmed reconnection and backs off after a stall; multiplayer joining retries with the same code, and hosts can remove players from supported lobby rosters.
 
 Group owners can use **Manage group** to add friends, remove members, transfer ownership, or delete the group. Other members can leave. Cancel a pending outgoing friend request with **Delete** in the chat list or **Cancel** in Friends. Use **Unadd** in Friends to remove a friend; for migrated accounts it also removes the direct chat history from the server. You can delete your own messages.
 
