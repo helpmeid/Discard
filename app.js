@@ -522,7 +522,7 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.1";
+const APP_VERSION = "9.1.2";
 const UPDATE_LOG = [
   { version: "9.1.1", notes: ["Removed the standalone Uno entry from Experimental Games."] },
   { version: "9.1.0", notes: ["Slipstream: drift, off-road and drag builds, new wheels and handling, two cities, mountain roads and a dirt trail."] },
