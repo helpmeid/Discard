@@ -1836,9 +1836,9 @@ $('steerResponse').value=garage.steering;$('steerResponse').onchange=()=>{garage
 for(let id of ['ruleDamage','ruleCustom'])$(id).onchange=()=>{if(mode==='host')syncRoster()};
 $('solo').onclick=()=>{if(racing&&track.free)return;if(!garage.owned.includes(validCar(+$('car').value)))return;armCarAudio();const build=activeBuild();leaveNet();localId='p0';start(config(),[{id:localId,name:'You',car:+$('car').value,build}])};
 // Lobby lifecycle: explicit application handshake, per-attempt timeout, and isolated connections.
-const APEX_ROOM_PREFIX='discard-apex-v30-',APEX_PROTOCOL=30,JOIN_TRIES=6,NET_ATTEMPT_TIMEOUT=10000;
+const APEX_ROOM_PREFIX='discard-apex-v30-',APEX_PROTOCOL=30,JOIN_TRIES=3;
 let activeSessionConfig=null;
-let netEpoch=0,netTimers=new Set(),pendingLinks=new Map(),kickedConnections=new Set(),roomOnline=false,guestAccepted=false,joinAttempt=0,joinTarget='',peerLoad=null,joinConnectionTimer=null;
+let netEpoch=0,netTimers=new Set(),pendingLinks=new Map(),kickedConnections=new Set(),roomOnline=false,guestAccepted=false,joinAttempt=0,joinTarget='',peerLoad=null;
 function netLater(fn,ms){const epoch=netEpoch;const timer=setTimeout(()=>{netTimers.delete(timer);if(epoch===netEpoch)fn()},ms);netTimers.add(timer);return timer}
 function netCancel(t){clearTimeout(t);netTimers.delete(t)}
 function netStatus(s){$('room').textContent=s}
@@ -1851,7 +1851,7 @@ function clearPeer(){
 }
 function leaveNet(){
  if(mode==='host'&&roomCode&&parent!==window)parent.postMessage({type:'discard:friend-hosting:stop',gameId:'apex-collision',sessionId:APEX_ROOM_PREFIX+roomCode},location.origin);
- netEpoch++;for(const t of netTimers)clearTimeout(t);netTimers.clear();joinConnectionTimer=null;roomOnline=guestAccepted=false;joinAttempt=0;joinTarget='';roomCode='';roster=[];remoteInputs.clear();readyPeers.clear();mode='solo';localId='p0';clearPeer();netUI()
+ netEpoch++;for(const t of netTimers)clearTimeout(t);netTimers.clear();roomOnline=guestAccepted=false;joinAttempt=0;joinTarget='';roomCode='';roster=[];remoteInputs.clear();readyPeers.clear();mode='solo';localId='p0';clearPeer();netUI()
 }
 function syncRoster(){
  if(mode!=='host')return;
@@ -1919,7 +1919,7 @@ function attachHost(conn,p){
 function hostPeer(retry=0){
  const epoch=netEpoch;let p;try{p=peer=newPeer(APEX_ROOM_PREFIX+roomCode)}catch{leaveNet();netStatus('Could not start networking. Try hosting again.');return}
  let opened=false;
- const timer=netLater(()=>{if(peer!==p||opened)return;peer=null;try{p.destroy()}catch{}if(retry<5){netStatus('Room signaling interrupted · retrying…');hostPeer(retry+1)}else{leaveNet();netStatus('Room registration timed out after repeated attempts. Try again.')}},NET_ATTEMPT_TIMEOUT);
+ const timer=netLater(()=>{if(peer===p&&!opened){leaveNet();netStatus('Room registration timed out. Try again.')}},18000);
  p.on('open',()=>{if(peer!==p)return;opened=true;netCancel(timer);roomOnline=true;if(parent!==window)parent.postMessage({type:'discard:friend-hosting:host',gameId:'apex-collision',gameName:'Apex Collision',sessionId:APEX_ROOM_PREFIX+roomCode,joinCode:roomCode,status:'hosting'},location.origin);syncRoster()});
  p.on('connection',conn=>attachHost(conn,p));
  p.on('disconnected',()=>{if(peer!==p)return;roomOnline=false;syncRoster();netLater(()=>{if(peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},800)});
@@ -1937,20 +1937,18 @@ async function hostRoom(){
 }
 function joinFailed(p,reason,retry=true){
  if(peer!==p||mode!=='guest')return;
- netCancel(joinConnectionTimer);joinConnectionTimer=null;
  // Ignore callbacks from old peers before closing them.
  const old=hostLink;hostLink=peer=null;closeLink(old);try{p.destroy()}catch{}
- if(!guestAccepted&&retry&&joinAttempt<JOIN_TRIES){netStatus('Connection interrupted · retrying '+joinTarget+'…');netLater(joinPeer,Math.min(5000,500*2**(joinAttempt-1)));return}
+ if(!guestAccepted&&retry&&joinAttempt<JOIN_TRIES){netStatus('Connection interrupted · retrying '+joinTarget+'…');netLater(joinPeer,900*joinAttempt);return}
  const wasRacing=racing;leaveNet();if(wasRacing)showGarage();netStatus(reason)
 }
 function joinPeer(){
  if(mode!=='guest')return;const attempt=++joinAttempt;
  netStatus('Joining '+joinTarget+' · attempt '+attempt+'/'+JOIN_TRIES+'…');
  let p;try{p=peer=newPeer()}catch{leaveNet();netStatus('Could not start networking. Try again.');return}
- let timeout=joinConnectionTimer=netLater(()=>joinFailed(p,'Room signaling timed out after repeated attempts. Check the code and that the host is waiting in the garage.'),NET_ATTEMPT_TIMEOUT);
+ const timeout=netLater(()=>joinFailed(p,'Could not reach room '+joinTarget+'. Check the code and that the host is waiting in the garage. If direct connections are blocked, try another network.'),18000);
  p.on('open',()=>{
-  if(peer!==p)return;netCancel(timeout);joinConnectionTimer=null;let conn;try{conn=hostLink=p.connect(APEX_ROOM_PREFIX+joinTarget,{reliable:true,metadata:{protocol:APEX_PROTOCOL}})}catch{joinFailed(p,'Connection failed. Try again.');return}
-  timeout=joinConnectionTimer=netLater(()=>joinFailed(p,'The host did not respond within 10 seconds. Retrying the same code.'),NET_ATTEMPT_TIMEOUT);
+  if(peer!==p)return;let conn;try{conn=hostLink=p.connect(APEX_ROOM_PREFIX+joinTarget,{reliable:true,metadata:{protocol:APEX_PROTOCOL}})}catch{joinFailed(p,'Connection failed. Try again.');return}
   let gotWelcome=false;
   function announce(){if(peer!==p||conn!==hostLink||guestAccepted)return;if(conn.open){if(gotWelcome)send(conn,{type:'car',car:+$('car').value,build:activeBuild()});else send(conn,{type:'hello',protocol:APEX_PROTOCOL})}netLater(announce,1200)}
   const opened=()=>{setupRealtime(conn,receiveGuestRealtime);netStatus('Connected · confirming room…');announce()};conn.on('open',opened);if(conn.open)opened();

@@ -53,14 +53,6 @@ class FakePeer extends EventEmitter {
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function waitFor(predicate) {
-  for (let i = 0; i < 30; i++) {
-    if (predicate()) return;
-    await delay(20);
-  }
-  assert.fail("Timed out waiting for a retry");
-}
-
 function makeAppPeerHarness() {
   let now = 0;
   let nextId = 0;
@@ -116,35 +108,23 @@ function makeAppPeerHarness() {
     clearTimeout,
     console
   };
-  const functions = ["reconnectPeer", "restartPeerManually", "startPeer"]
-    .map(name => {
-      const match = appSource.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, "m"));
-      assert.ok(match, `Expected app.js to define ${name}`);
-      return match[0];
-    })
-    .join("\n");
+  const match = appSource.match(/^function startPeer\(\) \{[\s\S]*?^\}/m);
+  assert.ok(match, "Expected app.js to define startPeer");
   vm.runInNewContext(`
     let peer = null;
     let peerBlocked = false;
     let state = { me: { id: "local-profile" } };
     let currentUser = { id: "local-profile" };
-    let peerSignalingConnected = false;
-    let peerReconnectAttempted = false;
-    let peerStartupRetryTimer = 0;
-    let peerStartupRetryUsed = false;
     function setNet() {}
     function checkNetworkConnection() {}
     function connectAll() {}
     function attach() {}
     function discardPeerConfig() { return {}; }
     const discardCalls = { incoming() {} };
-    ${functions}
+    ${match[0]}
     globalThis.api = {
       startPeer,
-      reconnectPeer,
-      restartPeerManually,
-      getPeer: () => peer,
-      isSignalingConnected: () => peerSignalingConnected
+      getPeer: () => peer
     };
   `, context);
   return {
@@ -154,7 +134,7 @@ function makeAppPeerHarness() {
   };
 }
 
-test("board lobby retries a closed connection with the same room code", async () => {
+test("board lobby ends a closed connection without creating another peer", () => {
   FakePeer.instances = [];
   const context = {
     window: {},
@@ -164,29 +144,30 @@ test("board lobby retries a closed connection with the same room code", async ()
     clearTimeout
   };
   vm.runInNewContext(fs.readFileSync(require.resolve("../arcade-board-lobby.js"), "utf8"), context);
+  let joined = false;
+  let failure = "";
   const lobby = context.window.makeDiscardBoardLobby({
     game: "chess",
     code: "ABCDE",
     host: false,
     ready() {},
-    joined() {},
+    joined() { joined = true; },
     received() {},
-    failed(message) { assert.fail(message); }
+    failed(message) { failure = message; }
   });
 
   const firstPeer = FakePeer.instances[0];
   firstPeer.emit("open");
   assert.equal(firstPeer.targetId, "discard-board-v1-ABCDE");
+  firstPeer.connection.emit("open");
+  assert.equal(joined, true);
   firstPeer.connection.emit("close");
-  await waitFor(() => FakePeer.instances.length === 2);
-
-  const secondPeer = FakePeer.instances[1];
-  secondPeer.emit("open");
-  assert.equal(secondPeer.targetId, "discard-board-v1-ABCDE");
-  lobby.close();
+  assert.equal(failure, "The other player left the lobby.");
+  assert.equal(firstPeer.destroyed, true);
+  assert.equal(FakePeer.instances.length, 1);
 });
 
-test("board lobby waits before retrying a peer-unavailable response", async () => {
+test("board lobby reports an unavailable room instead of retrying", () => {
   FakePeer.instances = [];
   const context = {
     window: {},
@@ -196,6 +177,7 @@ test("board lobby waits before retrying a peer-unavailable response", async () =
     clearTimeout
   };
   vm.runInNewContext(fs.readFileSync(require.resolve("../arcade-board-lobby.js"), "utf8"), context);
+  let failure = "";
   const lobby = context.window.makeDiscardBoardLobby({
     game: "chess",
     code: "ABCDE",
@@ -203,19 +185,20 @@ test("board lobby waits before retrying a peer-unavailable response", async () =
     ready() {},
     joined() {},
     received() {},
-    failed(message) { assert.fail(message); }
+    failed(message) { failure = message; }
   });
 
-  FakePeer.instances[0].emit("error", { type: "peer-unavailable" });
+  const peer = FakePeer.instances[0];
+  peer.emit("error", { type: "peer-unavailable" });
+  assert.equal(failure, "No open lobby has that code.");
+  assert.equal(peer.destroyed, true);
   assert.equal(FakePeer.instances.length, 1);
-  await delay(200);
-  assert.equal(FakePeer.instances.length, 1);
-  await waitFor(() => FakePeer.instances.length === 2);
   lobby.close();
 });
 
-test("Block Mystery retries a closed connection with the same room code", async () => {
+test("Block Mystery ends a closed connection without retrying", () => {
   FakePeer.instances = [];
+  let failure = "";
   const room = new Room({
     code: "ABCDE",
     host: false,
@@ -225,23 +208,21 @@ test("Block Mystery retries a closed connection with the same room code", async 
     onMessage() {},
     onJoin() {},
     onLeave() {},
-    onError(message) { assert.fail(message); }
+    onError(message) { failure = message; }
   });
 
   const firstPeer = FakePeer.instances[0];
   firstPeer.emit("open");
   assert.equal(firstPeer.targetId, "discard-block-mystery-v1-ABCDE");
   firstPeer.connection.emit("close");
-  await waitFor(() => FakePeer.instances.length === 2);
-
-  const secondPeer = FakePeer.instances[1];
-  secondPeer.emit("open");
-  assert.equal(secondPeer.targetId, "discard-block-mystery-v1-ABCDE");
-  room.close();
+  assert.equal(failure, "The connection to the host ended.");
+  assert.equal(firstPeer.destroyed, true);
+  assert.equal(FakePeer.instances.length, 1);
 });
 
-test("Block Mystery waits before retrying a peer-unavailable response", async () => {
+test("Block Mystery reports an unavailable room instead of retrying", () => {
   FakePeer.instances = [];
+  let failure = "";
   const room = new Room({
     code: "ABCDE",
     host: false,
@@ -251,18 +232,18 @@ test("Block Mystery waits before retrying a peer-unavailable response", async ()
     onMessage() {},
     onJoin() {},
     onLeave() {},
-    onError(message) { assert.fail(message); }
+    onError(message) { failure = message; }
   });
 
-  FakePeer.instances[0].emit("error", { type: "peer-unavailable" });
+  const peer = FakePeer.instances[0];
+  peer.emit("error", { type: "peer-unavailable" });
+  assert.equal(failure, "No Block Mystery lobby has that code.");
+  assert.equal(peer.destroyed, true);
   assert.equal(FakePeer.instances.length, 1);
-  await delay(200);
-  assert.equal(FakePeer.instances.length, 1);
-  await waitFor(() => FakePeer.instances.length === 2);
   room.close();
 });
 
-test("app signaling reconnects once in place per disconnect", () => {
+test("app signaling reconnects in place three seconds after a disconnect", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
   const peer = Peer.instances[0];
@@ -271,66 +252,29 @@ test("app signaling reconnects once in place per disconnect", () => {
   peer.disconnected = true;
   peer.emit("disconnected");
 
-  assert.equal(peer.reconnectCalls, 1);
-  assert.equal(peer.disconnected, false);
-  peer.disconnected = true;
-  peer.emit("disconnected");
-  advance(30000);
-  assert.equal(peer.reconnectCalls, 1);
-  assert.equal(peer.destroyed, false);
-  assert.equal(api.getPeer(), peer);
-  assert.equal(api.isSignalingConnected(), false);
-  peer.disconnected = false;
-  peer.open = true;
-  peer.emit("open");
-  peer.disconnected = true;
-  peer.emit("disconnected");
-  assert.equal(peer.reconnectCalls, 2);
-});
-
-test("app signaling retries a stalled initial peer once and then stops", () => {
-  const { api, Peer, advance } = makeAppPeerHarness();
-  api.startPeer();
-  const peer = Peer.instances[0];
-
-  advance(29999);
-  assert.equal(peer.destroyed, false);
+  assert.equal(peer.reconnectCalls, 0);
+  advance(2999);
+  assert.equal(peer.reconnectCalls, 0);
   advance(1);
-  assert.equal(peer.destroyed, true);
-  assert.equal(Peer.instances.length, 2);
-  const retryPeer = Peer.instances[1];
-  advance(30000);
-  assert.equal(retryPeer.destroyed, false);
-  assert.equal(Peer.instances.length, 2);
-  assert.equal(api.getPeer(), retryPeer);
+  assert.equal(peer.reconnectCalls, 1);
+  assert.equal(api.getPeer(), peer);
 });
 
-test("manual Retry connections can recreate a stalled signaling peer", () => {
-  const { api, Peer } = makeAppPeerHarness();
-  api.startPeer();
-  const previous = Peer.instances[0];
-
-  api.restartPeerManually();
-
-  assert.equal(previous.destroyed, true);
-  assert.equal(Peer.instances.length, 2);
-  assert.equal(api.getPeer(), Peer.instances[1]);
-});
-
-test("signaling errors wait for the bounded startup retry", () => {
+test("app signaling has no startup timeout and restarts after network errors", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
   const peer = Peer.instances[0];
+
+  advance(30000);
+  assert.equal(peer.destroyed, false);
   peer.emit("error", { type: "network" });
 
-  advance(29999);
-  assert.equal(peer.destroyed, false);
+  advance(5999);
+  assert.equal(peer.destroyed, true);
   assert.equal(Peer.instances.length, 1);
   advance(1);
-  assert.equal(peer.destroyed, true);
   assert.equal(Peer.instances.length, 2);
   assert.equal(api.getPeer(), Peer.instances[1]);
-  assert.equal(api.isSignalingConnected(), false);
 });
 
 test("Block Mystery rejects a kicked player reconnecting to the same lobby", async () => {

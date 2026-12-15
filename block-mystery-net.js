@@ -3,9 +3,6 @@
 
   const ROOM_PREFIX = 'discard-block-mystery-v1-';
   const codePattern = /^[A-Z]{5}$/;
-  const ATTEMPT_TIMEOUT_MS = 10000;
-  const MAX_ATTEMPTS = 6;
-  const retryDelay = attempts => Math.min(5000, 500 * 2 ** (attempts - 1));
   const packet = (connection, value, transient=false) => {
     if (!connection?.open || (transient && connection.dataChannel?.bufferedAmount > 8192)) return false;
     try { connection.send(value); return true; } catch { return false; }
@@ -21,47 +18,17 @@
       this.closingConnections = new Set();
       this.ready = false;
       this.closed = false;
-      this.Peer=Peer;
-      this.config=config;
-      this.attempts=0;
-      this.timer=null;
-      this.retryTimer=null;
-      this.startPeer();
-    }
-
-    startPeer() {
-      if (this.closed) return;
-      this.attempts++;
-      let currentPeer;
-      try {
-        currentPeer=this.peer=this.host
-          ? new this.Peer(ROOM_PREFIX+this.code,{config:this.config})
-          : new this.Peer({config:this.config});
-      } catch {
-        this.retry('Could not start the multiplayer service.');
-        return;
-      }
-      this.timer=setTimeout(()=>{
-        if(!this.closed&&currentPeer===this.peer)this.retry('The lobby signaling service timed out.');
-      },ATTEMPT_TIMEOUT_MS);
-      currentPeer.on('open',()=>{
-        if(this.closed||currentPeer!==this.peer)return;
-        clearTimeout(this.timer);
-        this.timer=null;
-        if(this.host){
-          this.attempts=0;
-          this.ready=true;
+      this.peer = host ? new Peer(ROOM_PREFIX+code,{config}) : new Peer({config});
+      this.timer = setTimeout(()=>this.fail('The lobby could not be reached. Check the code and your connection.'),45000);
+      this.peer.on('open',()=>{
+        if (this.closed) return;
+        if (host) {
+          clearTimeout(this.timer);
+          this.ready = true;
           this.onState();
-          return;
-        }
-        this.timer=setTimeout(()=>{
-          if(!this.closed&&currentPeer===this.peer&&!this.ready)this.retry('The host did not respond. Retrying this code failed.');
-        },ATTEMPT_TIMEOUT_MS);
-        try {
-          this.attach(currentPeer.connect(ROOM_PREFIX+this.code,{reliable:true,serialization:'json',metadata:{game:'block-mystery',version:1}}),currentPeer);
-        } catch { this.retry('Could not reach that lobby. Retrying this code failed.'); }
+        } else this.attach(this.peer.connect(ROOM_PREFIX+code,{reliable:true, serialization:'json',metadata:{game:'block-mystery',version:1}}));
       });
-      currentPeer.on('connection',connection=>{
+      this.peer.on('connection',connection=>{
         if(this.host&&this.kicked.has(connection.peer)){
           this.closingConnections.add(connection);
           connection.on('close',()=>this.closingConnections.delete(connection));
@@ -78,71 +45,29 @@
           connection.close();
           return;
         }
-        this.attach(connection,currentPeer);
+        this.attach(connection);
       });
-      currentPeer.on('disconnected',()=>{
-        if(this.closed||currentPeer!==this.peer)return;
-        try{currentPeer.reconnect();}
-        catch{this.retry('Lost the lobby signaling connection. Retrying this code failed.');return;}
-        clearTimeout(this.timer);
-        this.timer=setTimeout(()=>{
-          if(!this.closed&&currentPeer===this.peer&&currentPeer.disconnected)this.retry('Lobby signaling did not reconnect.');
-        },ATTEMPT_TIMEOUT_MS);
+      this.peer.on('disconnected',()=>{
+        if(!this.closed) {
+          try { this.peer.reconnect(); } catch { this.fail('Lost the lobby signaling connection.'); }
+        }
       });
-      currentPeer.on('error',error=>{
-        if(this.closed||currentPeer!==this.peer)return;
-        if(error.type==='peer-unavailable')this.retry('No Block Mystery lobby has that code. Retrying failed.');
-        else if(error.type==='unavailable-id')this.retry('That code is already in use. Retrying failed.',true);
-        else if(!this.ready||currentPeer.destroyed)this.retry('Could not connect to the multiplayer service.');
+      this.peer.on('error',error=>{
+        if (this.closed) return;
+        if (error.type==='peer-unavailable') this.fail('No Block Mystery lobby has that code.');
+        else if (error.type==='unavailable-id') this.fail('That code is already in use.',true);
+        else if (!this.ready) this.fail('Could not connect to the multiplayer service.');
+        else if (this.peer.destroyed) this.fail('Multiplayer connection ended.');
       });
     }
 
-    retry(message,collision=false) {
-      if(this.closed)return;
-      clearTimeout(this.timer);
-      clearTimeout(this.retryTimer);
-      this.timer=null;
-      const entries=[...this.connections.values()];
-      this.connections.clear();
-      for(const entry of entries){
-        clearInterval(entry.joinRetry);
-        clearTimeout(entry.openTimer);
-        try{entry.connection.close();}catch{}
-      }
-      const currentPeer=this.peer;
-      this.peer=null;
-      this.ready=false;
-      try{currentPeer?.destroy();}catch{}
-      if(this.attempts>=MAX_ATTEMPTS){this.fail(message,collision);return;}
-      this.retryTimer=setTimeout(()=>{
-        this.retryTimer=null;
-        this.startPeer();
-      },retryDelay(this.attempts));
-    }
-
-    attach(connection,currentPeer=this.peer) {
+    attach(connection) {
       if (this.closed || this.connections.has(connection.peer)) { connection.close(); return; }
       const id = connection.peer;
-      const entry = {connection, joined:false, seen:Date.now(), packets:0,opened:false};
+      const entry = {connection, joined:false, seen:Date.now(), packets:0};
       this.connections.set(id,entry);
-      entry.openTimer=setTimeout(()=>{
-        if(this.connections.get(id)!==entry||entry.opened)return;
-        if(this.host){
-          this.connections.delete(id);
-          try{connection.close();}catch{}
-          this.onLeave(id);
-        }else this.retry('The direct connection timed out. Retrying this code failed.');
-      },ATTEMPT_TIMEOUT_MS);
       connection.on('open',()=>{
-        if(this.closed||currentPeer!==this.peer||this.connections.get(id)!==entry)return;
-        entry.opened=true;
-        clearTimeout(entry.openTimer);
-        if(!this.host){
-          clearTimeout(this.timer);
-          this.timer=setTimeout(()=>{
-            if(!this.closed&&this.connections.get(id)===entry&&!this.ready)this.retry('The host did not accept the lobby. Retrying this code failed.');
-          },ATTEMPT_TIMEOUT_MS);
-        }
+        if (this.closed) return;
         if(!this.host) {
           this.onJoin(id);
           entry.joinRetry=setInterval(()=>{if(this.closed || this.ready || !connection.open){clearInterval(entry.joinRetry);return;} this.onJoin(id);},1500);
@@ -159,11 +84,9 @@
       const gone=()=>{
         if (this.connections.get(id)!==entry) return;
         clearInterval(entry.joinRetry);
-        clearTimeout(entry.openTimer);
         this.connections.delete(id);
         if(this.closed) return;
         if(this.host) this.onLeave(id);
-        else if(!this.ready)this.retry('The connection to the host ended. Retrying this code failed.');
         else this.fail('The connection to the host ended.');
       };
       connection.on('close',gone);
@@ -172,10 +95,8 @@
 
     accept() {
       this.ready = true;
-      this.attempts=0;
       for(const entry of this.connections.values()) clearInterval(entry.joinRetry);
       clearTimeout(this.timer);
-      this.timer=null;
       this.onState();
     }
 
@@ -188,7 +109,6 @@
       this.kicked.add(id);
       this.connections.delete(id);
       clearInterval(entry.joinRetry);
-      clearTimeout(entry.openTimer);
       packet(entry.connection,{type:'kicked'});
       this.closingConnections.add(entry.connection);
       setTimeout(()=>{this.closingConnections.delete(entry.connection);entry.connection.close();},100);
@@ -222,11 +142,10 @@
       clearTimeout(this.retryTimer);
       for(const entry of this.connections.values()){
         clearInterval(entry.joinRetry);
-        clearTimeout(entry.openTimer);
       }
       for(const connection of this.closingConnections)connection.close();
       this.closingConnections.clear();
-      this.peer?.destroy();
+      this.peer.destroy();
       this.connections.clear();
     }
   }
