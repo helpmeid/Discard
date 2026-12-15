@@ -236,6 +236,7 @@ test("Block Mystery retries the join handshake with backoff and stops after acce
   });
   const peer = FakePeer.instances[0];
   peer.emit("open");
+  peer.connection.open = true;
   peer.connection.emit("open");
   assert.equal(joins, 1, "the first join packet is sent immediately");
   const entry = room.connections.get("remote-peer");
