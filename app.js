@@ -522,8 +522,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.0.0";
+const APP_VERSION = "9.0.1";
 const UPDATE_LOG = [
+  { version: "9.0.1", notes: ["APEX Collision: new Three.js driving engine, four-wheel suspension, Meridian Bay, garage upgrades and friend rooms."] },
   { version: "9.0.0", notes: ["Uno: completely redesigned mode, lobby, room-code and host/join experience, with friend join support and pregame options.", "Fixed Uno lobby retries, room join validation and friend-only access."] },
   { version: "8.3.3", notes: ["Slipstream: Sunport Free Drive with tire grip, momentum, handbrake turns, jumps and two-player cruising."] },
   { version: "8.3.2", notes: ["Slipstream replaces Apex Collision with four detailed cars, three routes, solo and friend races, and adaptive Chromebook graphics."] },
@@ -2441,6 +2442,10 @@ function handleData(from, data) {
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
+  if (data.t === "apex-invite" && state?.friends?.[from] && /^[A-Z]{5}$/.test(data.code)) {
+    showToast("APEX Collision", (viewPerson(from)?.displayName || from) + " invited you. Join with code " + data.code, "apex-"+from);
+    return;
+  }
   if (data.t === "friend-hosting" || data.t === "friend-hosting-stop") {
     receiveFriendHosting(from, data);
     return;
@@ -6353,6 +6358,19 @@ const setGamesHub = open => {
   if (open) { updateDeadZoneHubPlaytime(); window.updateFreeDrawHubPlaytime?.(); window.updateMemeTDPlaytime?.(); }
   gamesHub.classList.toggle("hidden", !open);
   hubStatus.textContent = "";
+};
+window.apexAccount = {
+  friends() {
+    return Object.keys(state?.friends || {}).filter(id => isOnline(id) && officialTrusted(id))
+      .map(id => ({id, name:viewPerson(id)?.displayName || id}));
+  },
+  invite(id,code) {
+    if (!state?.friends?.[id] || !/^[A-Z]{5}$/.test(code)) return false;
+    return sendTo(id,{t:"apex-invite",code});
+  },
+  get id() { return currentUser?.id; },
+  get name() { return state?.me?.displayName || state?.me?.username || "Player"; },
+  peerConfig: discardPeerConfig
 };
 window.blockMysteryDiscard = {
   get id() { return currentUser?.id; },
