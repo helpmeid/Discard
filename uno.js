@@ -11,9 +11,17 @@ const unoColors = ["r", "y", "g", "b"];
 const unoColorNames = { r: "Red", y: "Yellow", g: "Green", b: "Blue" };
 const unoCardPattern = /^(?:[rygb](?:[0-9]|s|r|d)|w[wd])$/;
 const declinedUnoGames = new Set();
-const defaultUnoRules = { stack: "any", strictWild4: false, drawUntil: true, jumpIn: false, hand: 7 };
 const unoStackModes = { off: "No stacking", same: "+2 on +2, +4 on +4 only", any: "+2 and +4 on each other (no skips or reverses)" };
+const unoModePresets = {
+  classic: { name: "Classic", stack: "any", strictWild4: false, drawUntil: true, jumpIn: false, hand: 7 },
+  blitz: { name: "Blitz", stack: "off", strictWild4: false, drawUntil: false, jumpIn: true, hand: 5 },
+  stack: { name: "Stack Attack", stack: "any", strictWild4: true, drawUntil: true, jumpIn: false, hand: 7 },
+  marathon: { name: "Marathon", stack: "same", strictWild4: false, drawUntil: true, jumpIn: true, hand: 10 },
+  speed: { name: "Speed Duel", stack: "off", strictWild4: true, drawUntil: false, jumpIn: true, hand: 5 }
+};
+const defaultUnoRules = { mode: "classic", ...unoModePresets.classic };
 const cleanUnoRules = input => ({
+  mode: input?.mode === "custom" || Object.hasOwn(unoModePresets, input?.mode) ? input.mode : "classic",
   stack: Object.hasOwn(unoStackModes, input?.stack) ? input.stack : "any",
   strictWild4: input?.strictWild4 === true,
   drawUntil: input?.drawUntil !== false,
@@ -102,17 +110,35 @@ function unoInviteMissing() {
   });
 }
 
-function startUnoInvite(chat) {
+function startUnoInvite(chat, mode = "classic") {
   if (uno) {
     unoModal.classList.remove("hidden");
     renderUno();
     return;
   }
-  uno = { id: randomId(16), chatId: chat.id, hostId: state.me.id, players: [state.me.id], phase: "lobby", rules: { ...defaultUnoRules } };
+  const preset = unoModePresets[mode] || unoModePresets.classic;
+  uno = { id: randomId(16), chatId: chat.id, hostId: state.me.id, players: [state.me.id], phase: "lobby", rules: cleanUnoRules({ mode: unoModePresets[mode] ? mode : "classic", ...preset }) };
   unoInviteMissing();
   unoModal.classList.remove("hidden");
   renderUno();
 }
+
+window.launchUnoFromExperimental = (mode = "classic") => {
+  if (uno) {
+    unoModal.classList.remove("hidden");
+    renderUno();
+    return;
+  }
+  const chat = state?.chats.find(item => item.isGroup && (item.members?.length || 0) > 1)
+    || state?.chats.find(item => item.members?.some(id => id !== state.me.id));
+  if (!chat) {
+    unoSetNotice("Open or create a chat before launching Uno.");
+    unoModal.classList.remove("hidden");
+    unoCard.replaceChildren(unoHeader("Chat required"), gameElement("div", "game-body game-center", "Open or create a direct or group chat, then return to Experimental games and choose Uno."));
+    return;
+  }
+  startUnoInvite(chat, mode);
+};
 
 function unoLeave() {
   if (!uno) return unoClose();
@@ -168,6 +194,8 @@ function unoStartGame() {
   uno.hands = {};
   uno.pending = 0;
   uno.pendingKind = null;
+  uno.called = new Set();
+  uno.roundWins = uno.roundWins || Object.fromEntries(uno.players.map(id => [id, 0]));
   uno.players.forEach(id => { uno.hands[id] = unoTake(uno.rules.hand); });
   // The first face-up card must be a plain number so the opening turn has no special effect.
   let first = unoTake(1)[0];
@@ -194,6 +222,7 @@ function unoPublish() {
   uno.pileCount = uno.pile.length;
   uno.players.filter(id => id !== state.me.id).forEach(id => unoSend(id, {
     t: "uno-state", gameId: uno.id, phase: uno.phase, players: uno.players, counts: uno.counts, hand: uno.hands[id], rules: uno.rules,
+    called: [...uno.called].filter(calledId => uno.players.includes(calledId)), roundWins: uno.roundWins,
     pending: uno.pending, pendingKind: uno.pendingKind,
     top: uno.top, color: uno.color, dir: uno.dir, turn: uno.turn, pileCount: uno.pile.length, drew: uno.players[uno.turn] === id ? uno.drew : null, winner: uno.winner, msg: uno.msg
   }));
@@ -222,11 +251,17 @@ function unoHostPlay(player, card, color) {
   if (!hand.length) {
     uno.phase = "finished";
     uno.winner = player;
-    uno.msg = `${who} won the game! 🎉`;
+    uno.roundWins[player] = (uno.roundWins[player] || 0) + 1;
+    uno.msg = `${who} won the round! 🎉`;
     unoPublish();
     return;
   }
-  if (hand.length === 1) msg += ` ${who}: UNO!`;
+  if (hand.length === 1) {
+    uno.called.delete(player);
+    msg += ` ${who} has UNO! Call it or challenge another player.`;
+  } else {
+    uno.called.delete(player);
+  }
   const next = () => uno.players[(((uno.turn + uno.dir) % uno.players.length) + uno.players.length) % uno.players.length];
   if (card[1] === "r" && card[0] !== "w") {
     uno.dir *= -1;
@@ -292,6 +327,25 @@ function unoHostPass(player) {
   if (uno.phase !== "play" || uno.players[uno.turn] !== player || !uno.drew || uno.pending) return;
   uno.msg = `${unoName(player)} passes.`;
   unoAdvance();
+  unoPublish();
+}
+
+function unoHostCall(player) {
+  if (uno.phase !== "play" || uno.hands[player]?.length !== 1) return;
+  uno.called.add(player);
+  uno.msg = `${unoName(player)} called UNO!`;
+  unoPublish();
+}
+
+function unoHostChallenge(player, target) {
+  if (uno.phase !== "play" || !uno.players.includes(target) || uno.hands[target]?.length !== 1) return;
+  if (uno.called.has(target)) {
+    uno.hands[player].push(...unoTake(2));
+    uno.msg = `${unoName(player)} challenged ${unoName(target)}, but UNO was called. Two-card penalty!`;
+  } else {
+    uno.hands[target].push(...unoTake(2));
+    uno.msg = `${unoName(target)} forgot to call UNO. Two-card penalty!`;
+  }
   unoPublish();
 }
 
@@ -395,8 +449,12 @@ function unoHandle(from, data) {
       const counts = data.counts && typeof data.counts === "object" ? Object.fromEntries(players.map(id => [id, Number.isInteger(data.counts[id]) ? Math.min(Math.max(data.counts[id], 0), 108) : 0])) : null;
       if (!hand || !counts || !unoCardPattern.test(data.top) || !unoColors.includes(data.color) || !Number.isInteger(data.turn)
         || data.turn < 0 || data.turn >= players.length || ![1, -1].includes(data.dir)) return true;
+      const roundWins = data.roundWins && typeof data.roundWins === "object"
+        ? Object.fromEntries(players.map(id => [id, Number.isInteger(data.roundWins[id]) ? Math.max(data.roundWins[id], 0) : 0]))
+        : null;
       Object.assign(uno, {
-        players, hand, counts, phase: data.phase, top: data.top, color: data.color, dir: data.dir, turn: data.turn,
+        players, hand, counts, called: new Set(Array.isArray(data.called) ? data.called.filter(id => players.includes(id)) : []), roundWins,
+        phase: data.phase, top: data.top, color: data.color, dir: data.dir, turn: data.turn,
         rules: cleanUnoRules(data.rules),
         pileCount: Number.isInteger(data.pileCount) ? Math.min(Math.max(data.pileCount, 0), 108) : 0,
         pending: Number.isInteger(data.pending) ? Math.min(Math.max(data.pending, 0), 200) : 0,
@@ -417,6 +475,12 @@ function unoHandle(from, data) {
       return true;
     case "uno-pass":
       if (uno && unoHost() && uno.id === data.gameId) unoHostPass(from);
+      return true;
+    case "uno-call":
+      if (uno && unoHost() && uno.id === data.gameId) unoHostCall(from);
+      return true;
+    case "uno-challenge":
+      if (uno && unoHost() && uno.id === data.gameId && typeof data.target === "string") unoHostChallenge(from, data.target);
       return true;
     case "uno-end":
       if (uno && uno.hostId === from && uno.id === data.gameId) {
@@ -448,6 +512,16 @@ function unoDrawCard() {
 function unoPass() {
   if (unoHost()) unoHostPass(state.me.id);
   else unoSend(uno.hostId, { t: "uno-pass", gameId: uno.id });
+}
+
+function unoCall() {
+  if (unoHost()) unoHostCall(state.me.id);
+  else unoSend(uno.hostId, { t: "uno-call", gameId: uno.id });
+}
+
+function unoChallenge(target) {
+  if (unoHost()) unoHostChallenge(state.me.id, target);
+  else unoSend(uno.hostId, { t: "uno-challenge", gameId: uno.id, target });
 }
 
 // ---- rendering ----
@@ -522,13 +596,14 @@ function unoRulesView(host) {
   const box = gameElement("div", "game-settings");
   box.append(gameElement("div", "game-step-label", "House rules"));
   const change = patch => {
-    uno.rules = cleanUnoRules({ ...uno.rules, ...patch });
+    uno.rules = cleanUnoRules({ ...uno.rules, ...patch, mode: "custom" });
     unoBroadcast({ t: "uno-lobby", gameId: uno.id, players: uno.players, rules: uno.rules });
     renderUno();
   };
   if (!host) {
     const rules = uno.rules || defaultUnoRules;
-    [`Stacking: ${unoStackModes[rules.stack]}`, `Wild +4: ${rules.strictWild4 ? "only if you have no card of the current color" : "play any time"}`,
+    const modeName = unoModePresets[rules.mode]?.name || "Custom";
+    [`Mode: ${modeName}`, `Stacking: ${unoStackModes[rules.stack]}`, `Wild +4: ${rules.strictWild4 ? "only if you have no card of the current color" : "play any time"}`,
       `Drawing: ${rules.drawUntil ? "keep drawing until you can play" : "draw one card"}`, `Jump-in: ${rules.jumpIn ? "play an identical card out of turn" : "off"}`, `Starting hand: ${rules.hand} cards`]
       .forEach(line => box.append(gameElement("p", "game-hint", line)));
     return box;
@@ -538,6 +613,26 @@ function unoRulesView(host) {
     wrap.append(gameElement("span", "", label), control);
     box.append(wrap);
   };
+  const mode = gameElement("select", "game-number");
+  Object.entries(unoModePresets).forEach(([value, preset]) => {
+    const option = gameElement("option", "", preset.name);
+    option.value = value;
+    mode.append(option);
+  });
+  if (uno.rules.mode === "custom") {
+    const custom = gameElement("option", "", "Custom rules");
+    custom.value = "custom";
+    custom.disabled = true;
+    mode.append(custom);
+  }
+  mode.value = uno.rules.mode || "classic";
+  mode.addEventListener("change", () => {
+    uno.rules = cleanUnoRules({ mode: mode.value, ...unoModePresets[mode.value] });
+    unoBroadcast({ t: "uno-lobby", gameId: uno.id, players: uno.players, rules: uno.rules });
+    renderUno();
+  });
+  row("Game mode", mode);
+
   const stack = gameElement("select", "game-number");
   Object.entries(unoStackModes).forEach(([value, text]) => {
     const option = gameElement("option", "", text);
@@ -571,7 +666,8 @@ function unoRulesView(host) {
 function unoLobbyView() {
   const body = gameElement("div", "game-body game-center");
   const host = unoHost();
-  body.append(unoLogo("uno-logo-big"), gameElement("p", "game-text", host ? "Invite your chat to play" : "Waiting for the host to start"),
+  const modeName = unoModePresets[uno.rules?.mode]?.name || "Custom rules";
+  body.append(unoLogo("uno-logo-big"), gameElement("span", "uno-mode-badge", modeName), gameElement("p", "game-text", host ? "Invite your chat to play" : "Waiting for the host to start"),
     gameElement("p", "game-hint", "Play a card that matches the top card's color or number. Special cards skip, reverse, or make others draw. 2 to 8 players."));
   unoPlayerChips(body, false);
   body.append(unoRulesView(host));
@@ -601,9 +697,10 @@ function unoPlayView() {
     const person = id === state.me.id ? myProfile() : viewPerson(id);
     setAvatar(avatar, person.displayName, person.avatar);
     const count = uno.counts?.[id] ?? 0;
+    const roundWins = uno.roundWins?.[id] || 0;
     const chip = gameElement("div", "uno-seat-chip");
     if (id !== state.me.id && count > (unoSeenCounts[id] ?? Infinity)) chip.classList.add("uno-chip-draw");
-    chip.append(avatar, gameElement("span", "", `${unoName(id)}${id === uno.hostId ? " 👑" : ""}`));
+    chip.append(avatar, gameElement("span", "", `${unoName(id)}${id === uno.hostId ? " 👑" : ""}${roundWins ? ` · ${roundWins} win${roundWins === 1 ? "" : "s"}` : ""}${uno.called?.has(id) ? " · UNO!" : ""}`));
     wrap.append(chip);
     if (id !== state.me.id) {
       const backs = gameElement("div", "uno-backs");
@@ -699,6 +796,14 @@ function unoPlayView() {
     hand.append(element);
   });
   meSeat.append(hand);
+  if (!finished && uno.hand?.length === 1 && !uno.called?.has(state.me.id)) {
+    meSeat.append(gameButton("Call UNO!", unoCall, "profile-btn primary uno-call-button"));
+  }
+  if (!finished) {
+    uno.players.filter(id => id !== state.me.id && (uno.counts?.[id] || 0) === 1).forEach(id => {
+      meSeat.append(gameButton(`Challenge ${unoName(id)}`, () => unoChallenge(id), "profile-btn uno-challenge-button"));
+    });
+  }
   if (unoNotice) meSeat.append(gameElement("p", "uno-notice", unoNotice));
   if (unoPicking && mine) {
     const picker = gameElement("div", "game-actions");
@@ -729,9 +834,10 @@ function unoPlayView() {
 function renderUno() {
   if (!uno) return unoClose();
   autoFullscreenOnStart(unoModal, uno);
+  const modeName = unoModePresets[uno.rules?.mode]?.name || "Custom rules";
   const subtitle = ({
-    invited: "Card game", lobby: `Lobby · ${uno.players.length} / ${unoMaxPlayers} players`, play: "Match the top card",
-    finished: "Game over", ended: "Game ended"
+    invited: "Card game", lobby: `${modeName} · Lobby · ${uno.players.length} / ${unoMaxPlayers} players`, play: `${modeName} · Match the top card`,
+    finished: `${modeName} · Game over`, ended: "Game ended"
   })[uno.phase] || "Card game";
   let body;
   if (uno.phase === "invited") body = unoInviteView();

@@ -565,10 +565,16 @@
     .uno-seat-circle.small .uno-seat-chip { padding-right: 8px; }
     .uno-fly { position: absolute; z-index: 3; margin: 0; pointer-events: none; transform-origin: center; animation: unoFly .8s ease-in both; transform: none; }
     .uno-must { animation: unoPulse 1s infinite; }
+    .uno-call-button { border-color: #ffe36a !important; box-shadow: 0 0 18px #f2b70566; }
+    .uno-challenge-button { border-color: #ff7777 !important; color: #ffd2d2 !important; }
+    .uno-mode-badge { display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 6px; padding: 5px 12px; border: 1px solid #f2b70555; border-radius: 999px; background: #f2b70518; color: #ffe7a1; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+    .uno-mode-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 6px; }
+    .uno-mode-actions .profile-btn { min-width: 0; }
     .uno-pile, .uno-dir { font-size: 14px; font-weight: 700; opacity: .85; }
     .uno-dir { font-size: 22px; }
     .uno-swatch { padding: 4px 12px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 700; }
-    .uno-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0; }
+    .uno-hand { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; margin: 10px 0; padding: 4px 8px 10px; max-width: 100%; overflow-x: auto; overflow-y: visible; scrollbar-width: thin; }
+    @media (min-width: 700px) { .uno-hand { flex-wrap: wrap; justify-content: center; overflow: visible; } }
     .uno-card { display: inline-grid; place-items: center; width: 46px; height: 68px; padding: 0; border: 3px solid #fff; border-radius: 9px; color: #fff; font-size: 20px; font-weight: 800; box-shadow: 0 2px 8px #0005; text-shadow: 0 1px 2px #0006; cursor: default; }
     button.uno-card:not(:disabled) { cursor: pointer; transition: transform .12s; }
     button.uno-card:not(:disabled):hover { transform: translateY(-6px); }
