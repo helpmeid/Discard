@@ -522,8 +522,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.3.3";
+const APP_VERSION = "9.0.0";
 const UPDATE_LOG = [
+  { version: "9.0.0", notes: ["Uno: completely redesigned mode, lobby, room-code and host/join experience, with friend join support and pregame options.", "Fixed Uno lobby retries, room join validation and friend-only access."] },
   { version: "8.3.3", notes: ["Slipstream: Sunport Free Drive with tire grip, momentum, handbrake turns, jumps and two-player cruising."] },
   { version: "8.3.2", notes: ["Slipstream replaces Apex Collision with four detailed cars, three routes, solo and friend races, and adaptive Chromebook graphics."] },
   { version: "8.3.1", notes: ["Expanded the Friends page with live online presence, P2P status, ping, game activity, and server details."] },

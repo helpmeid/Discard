@@ -35,6 +35,7 @@ let unoSeenHand = null;
 let unoSeenCounts = {};
 let unoNotice = "";
 let unoNoticeTimer = null;
+let unoJoinTimeout = null;
 let unoScreen = "menu";
 let unoSelectedMode = "classic";
 
@@ -82,6 +83,7 @@ function unoClose() {
 }
 
 function unoEndLocal() {
+  window.clearTimeout(unoJoinTimeout);
   if (uno?.hostId === state.me.id && uno.sessionId) window.discardJoinFriend?.stop("uno", uno.sessionId);
   uno = null;
   unoPicking = null;
@@ -144,6 +146,14 @@ function unoJoinLobby(code) {
   unoModal.classList.remove("hidden");
   renderUno();
   Object.keys(state.friends || {}).forEach(id => unoSend(id, { t: "uno-code-lookup", code }));
+  window.clearTimeout(unoJoinTimeout);
+  unoJoinTimeout = window.setTimeout(() => {
+    if (uno?.phase === "joining") {
+      uno.message = `No host found for lobby ${uno.code}.`;
+      uno.phase = "ended";
+      renderUno();
+    }
+  }, 12000);
   return true;
 }
 
@@ -433,16 +443,18 @@ const cleanUnoPlayers = players => (Array.isArray(players) && players.length <= 
 function unoHandle(from, data) {
   switch (data.t) {
     case "uno-code-lookup": {
+      if (!state.friends[from]) return true;
       if (uno?.hostId === state.me.id && uno.phase === "lobby" && uno.code === data.code) {
         unoSend(from, { t: "uno-code-found", code: uno.code, gameId: uno.id, hostId: state.me.id, sessionId: uno.sessionId });
       }
       return true;
     }
     case "uno-code-found": {
-      if (uno?.phase !== "joining" || uno.code !== data.code || typeof data.gameId !== "string" || typeof data.hostId !== "string") return true;
+      if (!state.friends[from] || uno?.phase !== "joining" || uno.code !== data.code || typeof data.gameId !== "string" || typeof data.hostId !== "string" || data.hostId !== from) return true;
       uno.id = data.gameId;
       uno.hostId = data.hostId;
       uno.sessionId = data.sessionId;
+      window.clearTimeout(unoJoinTimeout);
       uno.phase = "lobby";
       uno.players = [state.me.id];
       unoSend(data.hostId, { t: "uno-code-join", code: data.code, gameId: data.gameId });
@@ -450,7 +462,7 @@ function unoHandle(from, data) {
       return true;
     }
     case "uno-code-join": {
-      if (!uno || !unoHost() || uno.phase !== "lobby" || data.code !== uno.code) return true;
+      if (!uno || !unoHost() || uno.phase !== "lobby" || data.code !== uno.code || !state.friends[from]) return true;
       if (uno.kicked?.has(from)) {
         unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "The host removed you from the lobby." });
         return true;
@@ -1044,6 +1056,10 @@ window.setInterval(() => {
   if (!state || !uno) return;
   const now = Date.now();
   if (now - unoLastRetry < 3000) return;
+  if (uno.phase === "joining") {
+    unoLastRetry = now;
+    Object.keys(state.friends || {}).forEach(id => unoSend(id, { t: "uno-code-lookup", code: uno.code }));
+  }
   if (!unoHost()) {
     if (uno.phase === "lobby" && !uno.confirmed) {
       unoLastRetry = now;
