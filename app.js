@@ -60,8 +60,9 @@ const discardCalls = (() => {
  if(d.t==="call-leave"&&(s.members.has(id)||s.pending.has(id))){remove(id);if(!s.members.size&&!s.pending.size)end();}
  }
  function incoming(call){const d=call.metadata,s=a,id=call.peer;if(!s||!s.joined||d?.discardCall!==2||d.cid!==s.cid||d.room!==s.room||!allowed(id,s.cid)||!s.members.has(id)||!["voice","camera","screen"].includes(d.kind)){call.close();return;}const kind=d.kind;const key=id+":"+kind+":in";if(s.links.has(key)){const old=s.links.get(key);if(old.call.peerConnection?.connectionState==="connected"){call.close();return;}closeLink(key);}attach(s,call,id,kind,false);try{if(kind==="voice")call.answer(s.media.voice);else call.answer();}catch{call.close();}}
+ function diagnostics(){if(!a)return{active:false};const s=a;return{active:true,host:s.host===currentUser?.id?"local":"remote",joined:s.joined,memberIds:[...s.members],pendingIds:[...s.pending],media:Object.fromEntries(Object.entries(s.media).map(([kind,stream])=>[kind,Boolean(stream)])),links:[...s.links].map(([key,link])=>({peerId:link.id,kind:key.split(":")[1],direction:key.endsWith(":out")?"outbound":"inbound",open:Boolean(link.call.open),createdAt:link.created,peerConnection:link.call.peerConnection}))};}
  window.addEventListener("pagehide",end);window.setInterval(()=>{if(!a)return;if(!currentUser||!ownsAccountSession()||!chat(a.cid)?.members.includes(currentUser.id)){end();return;}const s=a;for(const id of s.members)if(!allowed(id,s.cid))remove(id);if(!s.joined)return;const now=Date.now();for(const [key,l] of s.links){const pc=l.call.peerConnection;const state=pc?.connectionState;const ice=pc?.iceConnectionState;if(state==="failed"||state==="closed"||ice==="failed"||ice==="closed"||((state==="disconnected"||ice==="disconnected")&&now-(l.disconnectedSince??=now)>5000)||(!l.call.open&&now-l.created>12000&&state!=="connected"))closeLink(key);else if(state!=="disconnected"&&ice!=="disconnected")l.disconnectedSince=null;}if(s.host!==currentUser.id&&s.pending.has(s.host)&&!s.members.has(s.host)&&now-(s.lastAccept||0)>3000){s.lastAccept=now;send(s.host,"accept");}for(const id of s.members){if(currentUser.id<id)dial(s,id,"voice");dial(s,id,"camera");dial(s,id,"screen");}if(s.host===currentUser.id&&now-(s.lastRoster||0)>5000){s.lastRoster=now;for(const id of s.members)send(id,"roster",{ids:[...s.members].filter(other=>other!==id)});}},1000);
- return {start,incoming,receive,end};
+ return {start,incoming,receive,end,diagnostics};
 })();
 
 const authView = document.querySelector("#authView");
@@ -482,8 +483,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.6";
+const APP_VERSION = "8.2.7";
 const UPDATE_LOG = [
+  { version: "8.2.7", notes: ["Added a detailed, privacy-redacted diagnostics panel for internet health, peer signaling, WebRTC connections, sync, storage, and device state."] },
   { version: "8.2.6", notes: ["Restored v8.0.0 peer-connection behavior while preserving later app features."] },
   { version: "8.2.5", notes: ["Peer signaling now has one delayed startup retry and one in-place reconnect per disconnect, without an automatic retry loop. Game-joining retries remain enabled."] },
   { version: "8.2.4", notes: ["Peer signaling now makes one in-place reconnect attempt per disconnect; it never enters a destroy/recreate loop. Game-joining retries remain enabled."] },
@@ -1565,11 +1567,14 @@ function deliverFriendRequest(id, force = false) {
 }
 let peer = null;
 let peerBlocked = false;
+let peerLastError = null;
+let peerLastErrorAt = 0;
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
 let networkProbeRunning = false;
 let networkProbeTime = 0;
+let networkProbeLastError = null;
 let networkStatusText = "Disconnected — checking connection";
 let networkStatusGood = false;
 function setNet(text, good) {
@@ -1601,11 +1606,13 @@ async function checkNetworkConnection() {
     if (!response.ok) throw new Error("Network check failed");
     networkProbeOk = true;
     networkProbeTime = Date.now();
+    networkProbeLastError = null;
     setNet(peer?.open && !peer.disconnected ? "Connected" : "Disconnected — reconnecting...", Boolean(peer?.open && !peer.disconnected));
     if ((!peer || peer.destroyed) && currentUser) startPeer();
     else if (peer?.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {}
-  } catch {
+  } catch (error) {
     networkProbeOk = false;
+    networkProbeLastError = error?.message || "Network probe failed.";
     setNet("Disconnected — network unreachable", false);
   } finally {
     window.clearTimeout(timeout);
@@ -1636,6 +1643,323 @@ function isOnline(id) {
   if (serverMode && serverPresence.get(id) === true) return true;
   const entry = conns.get(id);
   return Boolean(entry?.conn.open && officialTrusted(id) && Date.now() - entry.lastSeen < onlineWindow);
+}
+
+function debugMaskIdentifier(value) {
+  if (typeof value !== "string" || !value) return null;
+  return value.length <= 8 ? `…${value.slice(-3)}` : `${value.slice(0, 3)}…${value.slice(-4)}`;
+}
+
+function summarizeNetworkResources(entries) {
+  const origins = new Map();
+  let unparsed = 0;
+  for (const entry of entries.slice(-500)) {
+    try {
+      const url = new URL(entry.name, location.href);
+      if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol)) continue;
+      const origin = `${url.protocol}//${url.host}`;
+      const item = origins.get(origin) || { origin, requests: 0, transferredBytes: 0, initiators: {} };
+      item.requests++;
+      item.transferredBytes += Number(entry.transferSize) || 0;
+      item.initiators[entry.initiatorType || "other"] = (item.initiators[entry.initiatorType || "other"] || 0) + 1;
+      origins.set(origin, item);
+    } catch {
+      unparsed++;
+    }
+  }
+  return { sampledEntries: Math.min(entries.length, 500), unparsedEntries: unparsed, origins: [...origins.values()].sort((a, b) => b.requests - a.requests) };
+}
+
+function friendHostingDiagnostics(sessions, now = Date.now()) {
+  return [...sessions.values()].filter(session => session.expiresAt > now).map(session => ({
+    hostId: debugMaskIdentifier(session.hostId),
+    gameId: session.gameId,
+    gameName: session.gameName,
+    sessionId: debugMaskIdentifier(session.sessionId),
+    status: session.status,
+    ageMs: Math.max(0, now - session.timestamp),
+    expiresInMs: Math.max(0, session.expiresAt - now),
+    joinCode: "[redacted]"
+  }));
+}
+
+function collectDebugSnapshot() {
+  const now = Date.now();
+  const network = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  const dataConnections = [...conns.entries()].map(([id, entry]) => {
+    const connection = entry.conn;
+    const pc = connection?.peerConnection;
+    return {
+      peerId: debugMaskIdentifier(id),
+      friend: Boolean(state?.friends?.[id]),
+      open: Boolean(connection?.open),
+      type: connection?.type || "data",
+      reliable: connection?.reliable ?? null,
+      serialization: connection?.serialization || null,
+      dataChannel: connection?.dataChannel ? {
+        readyState: connection.dataChannel.readyState,
+        bufferedAmount: connection.dataChannel.bufferedAmount
+      } : null,
+      lastSeenAgeMs: Number.isFinite(entry.lastSeen) ? Math.max(0, now - entry.lastSeen) : null,
+      pingMs: Number.isFinite(entry.pingMs) ? entry.pingMs : null,
+      verified: Boolean(entry.verified),
+      rtc: pc ? {
+        connectionState: pc.connectionState || "unknown",
+        iceConnectionState: pc.iceConnectionState || "unknown",
+        iceGatheringState: pc.iceGatheringState || "unknown",
+        signalingState: pc.signalingState || "unknown"
+      } : null
+    };
+  });
+  const signalingConnections = Object.entries(peer?.connections || {}).map(([id, values]) => {
+    const list = Array.isArray(values) ? values : [values];
+    return {
+      peerId: debugMaskIdentifier(id),
+      connectionCount: list.length,
+      connections: list.map(connection => ({
+        type: connection?.type || "unknown",
+        open: Boolean(connection?.open),
+        metadataPresent: Boolean(connection?.metadata)
+      }))
+    };
+  });
+  const attempts = [...lastAttempt.entries()].map(([id, attemptedAt]) => ({
+    peerId: debugMaskIdentifier(id),
+    ageMs: Math.max(0, now - attemptedAt),
+    nextAttemptAllowedInMs: Math.max(0, 9000 - (now - attemptedAt))
+  })).sort((a, b) => a.ageMs - b.ageMs);
+  const friends = Object.keys(state?.friends || {}).map(id => {
+    const entry = conns.get(id);
+    return {
+      peerId: debugMaskIdentifier(id),
+      online: isOnline(id),
+      p2pOpen: Boolean(entry?.conn?.open),
+      serverPresence: serverPresence.has(id) ? serverPresence.get(id) : "unknown",
+      lastSeenAgeMs: Number.isFinite(entry?.lastSeen) ? Math.max(0, now - entry.lastSeen) : null,
+      pingMs: Number.isFinite(entry?.pingMs) ? entry.pingMs : null
+    };
+  });
+  const call = discardCalls.diagnostics();
+  const calls = {
+    active: call.active,
+    host: call.host || null,
+    joined: call.joined || false,
+    memberIds: (call.memberIds || []).map(debugMaskIdentifier),
+    pendingIds: (call.pendingIds || []).map(debugMaskIdentifier),
+    media: call.media || { voice: false, camera: false, screen: false },
+    links: (call.links || []).map(link => ({
+      peerId: debugMaskIdentifier(link.peerId),
+      kind: link.kind,
+      direction: link.direction,
+      open: link.open,
+      createdAt: Number.isFinite(link.createdAt) ? new Date(link.createdAt).toISOString() : null,
+      rtc: link.peerConnection ? {
+        connectionState: link.peerConnection.connectionState || "unknown",
+        iceConnectionState: link.peerConnection.iceConnectionState || "unknown",
+        iceGatheringState: link.peerConnection.iceGatheringState || "unknown",
+        signalingState: link.peerConnection.signalingState || "unknown"
+      } : null
+    }))
+  };
+  const resources = summarizeNetworkResources(performance.getEntriesByType("resource"));
+  const supabaseConfig = (() => {
+    try {
+      const config = JSON.parse(localStorage.getItem("discard-supabase-config") || "null");
+      return {
+        configured: Boolean(config?.url),
+        projectOrigin: config?.url ? new URL(config.url).origin : null,
+        publishableKeyConfigured: Boolean(config?.anonKey)
+      };
+    } catch (error) {
+      return { configured: false, error: error?.message || "Could not read server configuration." };
+    }
+  })();
+  return {
+    generatedAt: new Date(now).toISOString(),
+    application: {
+      version: APP_VERSION,
+      page: document.querySelector("#chatView")?.dataset.discardPage || "unknown",
+      accountId: debugMaskIdentifier(currentUser?.id),
+      accountMode: serverMode ? "server sync + peer-to-peer" : "peer-to-peer",
+      friendsLoadStatus,
+      peerBlocked,
+      counts: {
+        friends: Object.keys(state?.friends || {}).length,
+        chats: state?.chats?.length || 0,
+        requests: state?.requests?.length || 0,
+        messages: (state?.chats || []).reduce((total, chat) => total + (chat.messages?.length || 0), 0)
+      }
+    },
+    device: {
+      online: navigator.onLine !== false,
+      userAgent: navigator.userAgent,
+      platform: navigator.platform || "unknown",
+      language: navigator.language || "unknown",
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown",
+      viewport: `${innerWidth}×${innerHeight}`,
+      pixelRatio: devicePixelRatio,
+      hardwareConcurrency: navigator.hardwareConcurrency || null,
+      deviceMemoryGiB: navigator.deviceMemory || null,
+      screen: globalThis.screen ? {
+        width: screen.width,
+        height: screen.height,
+        colorDepth: screen.colorDepth,
+        touchPoints: navigator.maxTouchPoints || 0
+      } : null,
+      browserApis: {
+        peerJsLoaded: typeof Peer === "function",
+        webRtcSupported: typeof RTCPeerConnection === "function",
+        mediaCapture: Boolean(navigator.mediaDevices?.getUserMedia),
+        screenCapture: Boolean(navigator.mediaDevices?.getDisplayMedia),
+        storageEstimate: Boolean(navigator.storage?.estimate),
+        indexedDb: Boolean(globalThis.indexedDB),
+        clipboard: Boolean(navigator.clipboard)
+      },
+      javascriptHeap: performance.memory ? {
+        usedBytes: performance.memory.usedJSHeapSize,
+        totalBytes: performance.memory.totalJSHeapSize,
+        limitBytes: performance.memory.jsHeapSizeLimit
+      } : "Memory metrics unavailable",
+      visibility: document.visibilityState,
+      hasFocus: document.hasFocus()
+    },
+    internet: {
+      onlineEventState: navigator.onLine !== false,
+      healthProbe: {
+        targetOrigin: "https://raw.githubusercontent.com",
+        running: networkProbeRunning,
+        reachable: networkProbeOk,
+        lastSuccessAt: networkProbeTime ? new Date(networkProbeTime).toISOString() : null,
+        lastSuccessAgeMs: networkProbeTime ? Math.max(0, now - networkProbeTime) : null,
+        lastError: networkProbeLastError,
+        displayedStatus: networkStatusText,
+        displayedAsHealthy: networkStatusGood
+      },
+      browserConnection: network ? {
+        type: network.type || "unknown",
+        effectiveType: network.effectiveType || "unknown",
+        downlinkMbps: Number.isFinite(network.downlink) ? network.downlink : null,
+        rttMs: Number.isFinite(network.rtt) ? network.rtt : null,
+        saveData: Boolean(network.saveData)
+      } : "Network Information API unavailable",
+      serverEndpoint: supabaseConfig,
+      recentResourceOrigins: resources
+    },
+    peerSignaling: {
+      present: Boolean(peer),
+      id: debugMaskIdentifier(peer?.id),
+      open: Boolean(peer?.open),
+      disconnected: Boolean(peer?.disconnected),
+      destroyed: Boolean(peer?.destroyed),
+      blocked: peerBlocked,
+      lastError: peerLastError,
+      lastErrorAt: peerLastErrorAt ? new Date(peerLastErrorAt).toISOString() : null,
+      peerJsSocket: (() => {
+        const socket = peer?.socket;
+        const webSocket = socket?._socket || socket?._ws || socket?.socket;
+        let origin = null;
+        try { if (webSocket?.url) origin = new URL(webSocket.url).origin; } catch {}
+        return { available: Boolean(socket), state: webSocket?.readyState ?? null, origin };
+      })(),
+      peerJsConnections: signalingConnections,
+      peerJsConnectionCount: signalingConnections.reduce((total, item) => total + item.connectionCount, 0)
+    },
+    p2p: {
+      establishedConnections: dataConnections.length,
+      openConnections: dataConnections.filter(connection => connection.open).length,
+      connections: dataConnections,
+      connectionAttempts: attempts
+    },
+    friends,
+    serverSync: {
+      enabled: serverMode,
+      realtimeSubscriptionActive: Boolean(serverRealtimeUnsubscribe),
+      friendsLoadStatus,
+      knownPresenceEntries: serverPresence.size,
+      onlinePresenceEntries: [...serverPresence.values()].filter(Boolean).length
+    },
+    activeCall: calls,
+    friendHosting: {
+      outbound: friendHostingDiagnostics(myHostingSessions, now),
+      acceptedFriends: friendHostingDiagnostics(friendHostingSessions, now),
+      joinCodes: "Redacted"
+    }
+  };
+}
+
+async function collectBrowserStorageDiagnostics() {
+  function describeStorage(storage) {
+    try {
+      return { available: true, keyCount: storage.length };
+    } catch (error) {
+      return { available: false, error: error?.message || "Storage could not be inspected." };
+    }
+  }
+  function inspectStorage(name) {
+    try { return describeStorage(globalThis[name]); }
+    catch (error) { return { available: false, error: error?.message || `${name} could not be inspected.` }; }
+  }
+  const result = {
+    localStorage: inspectStorage("localStorage"),
+    sessionStorage: inspectStorage("sessionStorage")
+  };
+  if (navigator.storage?.estimate) {
+    try {
+      const estimate = await navigator.storage.estimate();
+      result.quota = { usageBytes: estimate.usage ?? null, quotaBytes: estimate.quota ?? null };
+    } catch (error) {
+      result.quota = { error: error?.message || "Storage estimate unavailable." };
+    }
+  } else result.quota = "Storage estimate API unavailable";
+  if (navigator.storage?.persisted) {
+    try { result.persistent = await navigator.storage.persisted(); }
+    catch (error) { result.persistent = { error: error?.message || "Persistence state unavailable." }; }
+  } else result.persistent = "Persistence API unavailable";
+  if (globalThis.indexedDB?.databases) {
+    try { result.indexedDB = (await globalThis.indexedDB.databases()).map(database => ({ name: database.name, version: database.version })); }
+    catch (error) { result.indexedDB = { error: error?.message || "IndexedDB list unavailable." }; }
+  } else result.indexedDB = "Database listing API unavailable";
+  if (globalThis.caches?.keys) {
+    try { result.cacheStorage = await caches.keys(); }
+    catch (error) { result.cacheStorage = { error: error?.message || "Cache list unavailable." }; }
+  } else result.cacheStorage = "Cache Storage API unavailable";
+  return result;
+}
+
+async function collectRtcDiagnostics(connections) {
+  return Promise.all(connections.map(async ({ peerId, kind, pc }) => {
+    const result = {
+      peerId: debugMaskIdentifier(peerId),
+      kind,
+      available: Boolean(pc)
+    };
+    if (!pc?.getStats) return { ...result, stats: "RTCPeerConnection stats unavailable" };
+    try {
+      const stats = await pc.getStats();
+      const records = [];
+      stats.forEach(record => records.push(record));
+      const pairs = records.filter(record => record.type === "candidate-pair" && record.state === "succeeded");
+      const pair = pairs.find(record => record.selected || record.nominated) || pairs[0];
+      const local = pair && records.find(record => record.id === pair.localCandidateId);
+      const remote = pair && records.find(record => record.id === pair.remoteCandidateId);
+      return {
+        ...result,
+        stats: pair ? {
+          candidatePairState: pair.state,
+          nominated: Boolean(pair.nominated),
+          protocol: local?.protocol || null,
+          localCandidateType: local?.candidateType || null,
+          remoteCandidateType: remote?.candidateType || null,
+          roundTripTimeMs: Number.isFinite(pair.currentRoundTripTime) ? Math.round(pair.currentRoundTripTime * 1000) : null,
+          availableOutgoingBitrate: Number.isFinite(pair.availableOutgoingBitrate) ? Math.round(pair.availableOutgoingBitrate) : null,
+          bytesSent: pair.bytesSent ?? null,
+          bytesReceived: pair.bytesReceived ?? null
+        } : { candidatePair: "No succeeded candidate pair reported", reportCount: records.length }
+      };
+    } catch (error) {
+      return { ...result, statsError: error?.message || "WebRTC statistics could not be read." };
+    }
+  }));
 }
 
 const publicDeadZonePeers=new Set();
@@ -1769,6 +2093,8 @@ function startPeer() {
     window.setTimeout(startPeer, delay);
   };
   current.on("open", () => {
+    peerLastError = null;
+    peerLastErrorAt = 0;
     setNet("Connected", true);
     checkNetworkConnection();
     connectAll();
@@ -1780,6 +2106,10 @@ function startPeer() {
     window.setTimeout(() => { if (peer === current && !current.destroyed) try { current.reconnect(); } catch {} }, 3000);
   });
   current.on("error", error => {
+    if (error.type !== "peer-unavailable") {
+      peerLastError = error.type || error.message || "Peer signaling error";
+      peerLastErrorAt = Date.now();
+    }
     if (error.type === "peer-unavailable") { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
     if (error.type === "unavailable-id") {
       setNet("This profile looks open somewhere else. Retrying...", false);
@@ -6216,10 +6546,64 @@ function loadVersion() {
   function viewGamesDock(){document.querySelector("#chatView").append(gamesHub);style.textContent+=" #chatView[data-discard-page=games]>.conversation{display:none!important}#chatView>#gamesHub:not(.hidden){position:relative;inset:auto;z-index:1;min-width:0;min-height:0;overflow:auto;background:none;display:block;padding:0}#chatView>#gamesHub .games-hub{width:100%;max-width:100%;max-height:none;border-radius:0;box-shadow:none} @media(max-width:700px){#chatView[data-discard-page=games]{display:flex;flex-direction:column}#chatView[data-discard-page=games]>.sidebar{max-height:45%;flex:0 1 auto}#chatView>#gamesHub{flex:1}}";}
   
   const view=document.querySelector("#chatView");
-  function select(page){view.dataset.discardPage=page;home.hidden=page!=="home";for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));if(page==="home"){view.dataset.mobileChat="closed";draw();}if(page==="games"){view.dataset.mobileChat="closed";setGamesHub(true);}else setGamesHub(false);}
+  function select(page){if(page!=="home"&&debugDialog.open)debugDialog.close();view.dataset.discardPage=page;home.hidden=page!=="home";for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));if(page==="home"){view.dataset.mobileChat="closed";draw();}if(page==="games"){view.dataset.mobileChat="closed";setGamesHub(true);}else setGamesHub(false);}
   for(const [page,label] of [["home","⌂ Home"],["messages","✉ Messages"],["games","🎮 Games"]]){const b=document.createElement("button");b.type="button";b.dataset.page=page;b.textContent=label;b.setAttribute("aria-pressed",String(page==="home"));b.onclick=()=>select(page);nav.append(b);}
   style.textContent += `#discardHomeDashboard .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}#discardHomeDashboard .home-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--white)}#discardHomeDashboard .home-panel h3{margin:0 0 12px}#discardHomeDashboard .home-friend{margin:6px 0;padding:9px;min-width:0}#discardHomeDashboard .home-friend:hover,#discardHomeDashboard .home-friend:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--white))}#discardHomeDashboard .home-friend .avatar{flex:none;width:34px;height:34px}#discardHomeDashboard .friend-copy{flex:1;min-width:0;overflow-wrap:anywhere}#discardHomeDashboard .friend-copy small{display:block;margin:3px 0 0;color:var(--muted)}#discardHomeDashboard .network-row{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid var(--line)}#discardHomeDashboard .network-row strong{margin-left:auto;text-align:right;font-size:12px}#discardHomeDashboard .home-action{width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;cursor:pointer}#discardHomeDashboard .home-panel p{overflow-wrap:anywhere}@media(max-width:1050px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:1/-1}}@media(max-width:700px){#discardHomeDashboard .home-grid{grid-template-columns:minmax(0,1fr)}#discardHomeDashboard .home-friends{grid-column:auto}}`;
   const presenceStyle=document.createElement("style");presenceStyle.textContent="#discardHomeDashboard .home-friend .avatar,#chatView .chat-item .avatar{position:relative;overflow:visible}#discardHomeDashboard .home-friend .avatar .status-dot,#chatView .chat-item .avatar .status-dot{position:absolute;display:block;right:-2px;bottom:-2px;width:10px;height:10px;margin:0;border:2px solid var(--white);box-sizing:content-box;background:#80868b;z-index:2}#discardHomeDashboard .home-friend .avatar .status-dot.online,#chatView .chat-item .avatar .status-dot.online{background:#22c55e}";document.head.append(presenceStyle);
+  const debugStyle=document.createElement("style");debugStyle.textContent="#discardHomeDashboard .home-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}#discardHomeDashboard .home-head h2,#discardHomeDashboard .home-head p{margin:0 0 6px}#discardHomeDashboard .home-debug-button{flex:none;padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:inherit;font:inherit;cursor:pointer}#discardHomeDashboard .home-debug-button:hover{border-color:var(--accent)}#discardDebugDialog{width:min(1060px,calc(100vw - 24px));max-width:none;max-height:min(90dvh,900px);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--white);color:inherit;box-shadow:0 18px 70px #0007}#discardDebugDialog::backdrop{background:#08101bcc;backdrop-filter:blur(3px)}#discardDebugDialog .debug-shell{display:flex;max-height:min(90dvh,900px);flex-direction:column}#discardDebugDialog .debug-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}#discardDebugDialog .debug-header h2{margin:0;font-size:19px}#discardDebugDialog .debug-actions{display:flex;flex-wrap:wrap;gap:7px}#discardDebugDialog button{padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:inherit;font:inherit;cursor:pointer}#discardDebugDialog button:focus-visible,#discardHomeDashboard .home-debug-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}#discardDebugDialog .debug-content{overflow:auto;padding:12px 18px}#discardDebugDialog .debug-notice{margin:4px 0 10px;color:var(--muted);font-size:13px}#discardDebugDialog .debug-status{min-height:1.4em;margin:8px 0;color:var(--muted);font-size:13px}#discardDebugDialog details{margin:8px 0;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--white) 94%,var(--accent) 6%)}#discardDebugDialog summary{padding:10px 12px;font-weight:650;cursor:pointer}#discardDebugDialog pre{max-height:42vh;overflow:auto;margin:0;padding:12px;border-top:1px solid var(--line);font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:600px){#discardHomeDashboard .home-head{align-items:center}#discardHomeDashboard .home-debug-button{padding:8px;font-size:13px}#discardDebugDialog .debug-header{align-items:flex-start;flex-direction:column}#discardDebugDialog .debug-content{padding:10px}}";document.head.append(debugStyle);
+  const debugDialog=document.createElement("dialog");debugDialog.id="discardDebugDialog";debugDialog.setAttribute("aria-label","Detailed app and connection diagnostics");
+  const debugShell=document.createElement("div");debugShell.className="debug-shell";
+  const debugHeader=document.createElement("header");debugHeader.className="debug-header";
+  const debugHeading=document.createElement("h2");debugHeading.textContent="Connection & app diagnostics";
+  const debugActions=document.createElement("div");debugActions.className="debug-actions";
+  const debugRefresh=document.createElement("button");debugRefresh.type="button";debugRefresh.textContent="Refresh";
+  const debugCopy=document.createElement("button");debugCopy.type="button";debugCopy.textContent="Copy report";
+  const debugClose=document.createElement("button");debugClose.type="button";debugClose.textContent="Close";
+  debugActions.append(debugRefresh,debugCopy,debugClose);debugHeader.append(debugHeading,debugActions);
+  const debugContent=document.createElement("div");debugContent.className="debug-content";
+  const debugNotice=document.createElement("p");debugNotice.className="debug-notice";debugNotice.textContent="Live technical snapshot. Passwords, API keys, message contents, join codes, URL paths, and IP addresses are intentionally omitted.";
+  const debugStatus=document.createElement("p");debugStatus.className="debug-status";debugStatus.setAttribute("role","status");debugContent.append(debugNotice,debugStatus);
+  debugShell.append(debugHeader,debugContent);debugDialog.append(debugShell);document.body.append(debugDialog);
+  let debugRefreshTimer=0,debugRefreshRunning=false,latestDebugReport=null,debugOpener=null;
+  function renderDebugReport(report){
+    const sections=[
+      ["Application",report.application],["Device",report.device],["Internet and network resources",report.internet],
+      ["Peer signaling",report.peerSignaling],["P2P data connections",report.p2p],["Friends",report.friends],
+      ["Server sync",report.serverSync],["Active voice/video call",report.activeCall],
+      ["Friend hosting presence",report.friendHosting],["Browser storage",report.browserStorage],["WebRTC transport statistics",report.rtcStats||"Refresh to collect WebRTC statistics"]
+    ];
+    const nodes=sections.map(([label,value],index)=>{const details=document.createElement("details");details.open=index<5;const summary=document.createElement("summary");summary.textContent=label;const pre=document.createElement("pre");pre.textContent=JSON.stringify(value,null,2);details.append(summary,pre);return details;});
+    debugContent.replaceChildren(debugNotice,debugStatus,...nodes);
+  }
+  async function refreshDebugPanel(includeRtcStats=true){
+    if(debugRefreshRunning)return;debugRefreshRunning=true;debugStatus.textContent="Collecting diagnostics…";
+    try{
+      const report=collectDebugSnapshot();report.browserStorage=await collectBrowserStorageDiagnostics();
+      if(includeRtcStats){
+        const call=discardCalls.diagnostics();
+        const transports=[
+          ...[...conns.entries()].map(([peerId,entry])=>({peerId,kind:"data",pc:entry.conn?.peerConnection})),
+          ...(call.links||[]).map(link=>({peerId:link.peerId,kind:link.kind,pc:link.peerConnection}))
+        ];
+        report.rtcStats={collectedAt:new Date().toISOString(),connections:await collectRtcDiagnostics(transports)};
+      }else if(latestDebugReport?.rtcStats)report.rtcStats=latestDebugReport.rtcStats;
+      if(!debugDialog.open)return;
+      latestDebugReport=report;renderDebugReport(report);debugStatus.textContent=`Updated ${new Date().toLocaleTimeString()} · diagnostic data stays in this browser unless you copy it.`;
+    }catch(error){debugStatus.textContent=`Could not refresh diagnostics: ${error?.message||"unknown error"}`;}
+    finally{debugRefreshRunning=false;}
+  }
+  debugRefresh.addEventListener("click",()=>refreshDebugPanel(true));
+  debugClose.addEventListener("click",()=>debugDialog.close());
+  debugDialog.addEventListener("close",()=>{window.clearInterval(debugRefreshTimer);debugRefreshTimer=0;if(debugOpener?.isConnected)debugOpener.focus();});
+  debugCopy.addEventListener("click",async()=>{
+    if(!latestDebugReport){await refreshDebugPanel(true);if(!latestDebugReport)return;}
+    try{await navigator.clipboard.writeText(JSON.stringify(latestDebugReport,null,2));debugStatus.textContent="Redacted report copied to clipboard.";}
+    catch(error){debugStatus.textContent=`Could not copy report: ${error?.message||"clipboard unavailable"}`;}
+  });
+  function openDebugPanel(button){
+    debugOpener=button;debugDialog.showModal();void refreshDebugPanel(true);
+    window.clearInterval(debugRefreshTimer);debugRefreshTimer=window.setInterval(()=>refreshDebugPanel(false),5000);
+  }
   let lastHomeSignature="";
   function draw(){
     if(!state||!currentUser)return;
@@ -6237,7 +6621,7 @@ function loadVersion() {
     const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings,friends]);
     for(const dot of document.querySelectorAll("#chatView .status-dot[data-presence-friend]")) dot.classList.toggle("online",isOnline(dot.dataset.presenceFriend));
     if(sig===lastHomeSignature)return;lastHomeSignature=sig;
-    const title=document.createElement("h2");title.textContent="Home";const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);
+    const title=document.createElement("h2");title.textContent="Home";const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);const titleCopy=document.createElement("div");titleCopy.append(title,intro);const debugButton=document.createElement("button");debugButton.type="button";debugButton.className="home-debug-button";debugButton.textContent="⚙ Debug";debugButton.setAttribute("aria-label","Open detailed connection and app diagnostics");debugButton.onclick=()=>openDebugPanel(debugButton);const homeHeader=document.createElement("header");homeHeader.className="home-head";homeHeader.append(titleCopy,debugButton);
     const grid=document.createElement("div");grid.className="home-grid";
     const level=accountProgressCard(play);
     const center=document.createElement("section");center.className="home-panel";const nh=document.createElement("h3");nh.textContent="Connections";center.append(nh,...rows.map(r=>networkRow(...r)));
@@ -6247,7 +6631,7 @@ function loadVersion() {
     for(const f of friends){const b=document.createElement("button");b.type="button";b.className="home-friend";const name=f.person.displayName||f.person.username;b.setAttribute("aria-label","Open chat with "+name);const avatar=document.createElement("span");avatar.className="avatar";setAvatar(avatar,name,f.person.avatar);const dot=document.createElement("span");dot.className="status-dot"+(f.online?" online":"");avatar.append(dot);const copy=document.createElement("span");copy.className="friend-copy";const label=document.createElement("strong");label.textContent=(f.pinned?"📌 ":"")+name;const info=document.createElement("small");info.textContent=(f.game?"Playing "+f.game:f.online?"Online":"Offline")+(f.live?" · P2P"+(f.ping!==null?" "+f.ping+" ms":""):f.online?" · Server":"");copy.append(label,info);b.append(avatar,copy);if(f.unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=f.unread>99?"99+":String(f.unread);b.append(badge);}b.onclick=async()=>{try{const result=await api("/api/chats/direct",{method:"POST",body:{friendId:f.id}});stopTyping();clearReply();setPlusMenu(false);activeChatId=result.chat.id;select("messages");await refreshSnapshot();view.dataset.mobileChat="open";}catch(error){b.title=error.message;info.textContent="Could not open chat — tap to retry";}};right.append(b);}
     if(!friends.length){const empty=document.createElement("p");empty.textContent="No friends to show yet.";right.append(empty);}
     const add=document.createElement("button");add.type="button";add.className="home-action";add.textContent="+ Add friends";add.onclick=()=>{select("messages");friendsPanel.classList.remove("hidden");};right.append(add);
-    grid.append(level,center,right);home.replaceChildren(title,intro,grid);
+    grid.append(level,center,right);home.replaceChildren(homeHeader,grid);
   }
   chatList.addEventListener("click",e=>{if(e.target.closest("button.chat-item"))select("messages");},true);
   document.querySelector("#hubClose").addEventListener("click",()=>select("messages"));
