@@ -353,7 +353,7 @@
 
       let ability='';
       if(isKiller && p.armed) {
-        if(canEngage && targetDistance>5 && this.time >= (p.rushCooldown||0)) {
+        if(target && sees(target) && targetDistance>5 && this.time >= (p.rushCooldown||0)) {
           p.rushUntil=this.time+3;
           p.rushCooldown=this.time+18;
         }
