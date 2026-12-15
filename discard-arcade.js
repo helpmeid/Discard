@@ -30,6 +30,10 @@
 
     function leaveMatch() {
       const previous = match;
+      if (previous?.host) window.discardJoinFriend?.stop(
+        selectedGame === "four" ? "connect-four" : selectedGame,
+        `${selectedGame}-${previous.code}`
+      );
       match = ruleset = null;
       clearTimeout(previous?.ackTimer);
       previous?.room?.leave();
@@ -58,6 +62,12 @@
           input.focus();
         } else connect(false, code);
       };
+      window.discardJoinFriend?.attachInput({
+        gameId: selectedGame === "four" ? "connect-four" : selectedGame,
+        gameName: titles[selectedGame],
+        input,
+        join: session => join(session.joinCode)
+      });
       const form = document.createElement("form");
       form.className = "arcade-code-form";
       const submit = button("Join lobby", null);
@@ -80,7 +90,7 @@
     }
 
     function connect(host, code) {
-      const session = { host, role: host ? 0 : 1, round: 0, ply: 0, pending: false };
+      const session = { host, code, role: host ? 0 : 1, round: 0, ply: 0, pending: false };
       match = session;
       rules.textContent = "A two-player online match.";
       status.textContent = host ? "Opening lobby…" : "Joining " + code + "…";
@@ -140,10 +150,26 @@
       try {
         session.room = window.makeDiscardBoardLobby({
           game: selectedGame, code, host,
-          ready: () => { if (match === session) status.textContent = "Share the code. Waiting for a player…"; },
+          ready: () => {
+            if (match !== session) return;
+            status.textContent = "Share the code. Waiting for a player…";
+            if (host) window.discardJoinFriend?.host(
+              selectedGame === "four" ? "connect-four" : selectedGame,
+              titles[selectedGame],
+              `${selectedGame}-${code}`,
+              code,
+              "hosting"
+            );
+          },
           joined: () => {
             if (match !== session) return;
-            if (host) session.restart();
+            if (host) {
+              window.discardJoinFriend?.stop(
+                selectedGame === "four" ? "connect-four" : selectedGame,
+                `${selectedGame}-${code}`
+              );
+              session.restart();
+            }
             else if (!session.round) {
               status.textContent = "Connected. Waiting for the host…";
               session.ackTimer = setTimeout(() => fail("The host did not start the match."), 12000);

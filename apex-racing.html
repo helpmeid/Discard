@@ -1850,6 +1850,7 @@ function clearPeer(){
  for(const x of all)closeLink(x);closeLink(c);try{p?.destroy()}catch{}
 }
 function leaveNet(){
+ if(mode==='host'&&roomCode&&parent!==window)parent.postMessage({type:'discard:friend-hosting:stop',gameId:'apex-collision',sessionId:APEX_ROOM_PREFIX+roomCode},location.origin);
  netEpoch++;for(const t of netTimers)clearTimeout(t);netTimers.clear();roomOnline=guestAccepted=false;joinAttempt=0;joinTarget='';roomCode='';roster=[];remoteInputs.clear();readyPeers.clear();mode='solo';localId='p0';clearPeer();netUI()
 }
 function syncRoster(){
@@ -1908,7 +1909,7 @@ function hostPeer(retry=0){
  const epoch=netEpoch;let p;try{p=peer=newPeer(APEX_ROOM_PREFIX+roomCode)}catch{leaveNet();netStatus('Could not start networking. Try hosting again.');return}
  let opened=false;
  const timer=netLater(()=>{if(peer===p&&!opened){leaveNet();netStatus('Room registration timed out. Try again.')}},18000);
- p.on('open',()=>{if(peer!==p)return;opened=true;netCancel(timer);roomOnline=true;syncRoster()});
+ p.on('open',()=>{if(peer!==p)return;opened=true;netCancel(timer);roomOnline=true;if(parent!==window)parent.postMessage({type:'discard:friend-hosting:host',gameId:'apex-collision',gameName:'Apex Collision',sessionId:APEX_ROOM_PREFIX+roomCode,joinCode:roomCode,status:'hosting'},location.origin);syncRoster()});
  p.on('connection',conn=>attachHost(conn,p));
  p.on('disconnected',()=>{if(peer!==p)return;roomOnline=false;syncRoster();netLater(()=>{if(peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},800)});
  p.on('error',e=>{
@@ -1968,6 +1969,8 @@ async function joinRoom(){
 }
 $('host').onclick=hostRoom;$('join').onclick=joinRoom;
 $('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinRoom()}});
+const joinFriendButton=document.createElement('button');joinFriendButton.type='button';joinFriendButton.textContent='Join Friend';joinFriendButton.setAttribute('aria-label','Join a friend hosting Apex Collision');joinFriendButton.style.cssText='font-size:12px;padding:8px 10px';$('joinCode').after(joinFriendButton);joinFriendButton.addEventListener('click',()=>{if(parent!==window)parent.postMessage({type:'discard:friend-hosting:picker',gameId:'apex-collision',gameName:'Apex Collision'},location.origin)});
+addEventListener('message',e=>{const data=e.data;if(e.source!==parent||e.origin!==location.origin||!data||data.type!=='discard:friend-hosting:selected'||data.gameId!=='apex-collision'||typeof data.joinCode!=='string'||!/^[A-Z]{5}$/.test(data.joinCode))return;$('joinCode').value=data.joinCode;$('joinCode').dispatchEvent(new Event('input',{bubbles:true}));joinRoom()});
 $('launch').onclick=()=>{if(!canLaunch())return;if(roster[0]){roster[0].car=validCar(+$('car').value);roster[0].build=activeBuild();}let cfg={...config(),session:roomCode+'-'+(++sessionSerial)+'-'+Math.floor(performance.now())},entries=roster.map(p=>({...p,build:cfg.custom?p.build:null}));broadcast({type:'start',cfg,entries});start(cfg,entries)};
 $('leave').onclick=()=>{leaveNet();showGarage();netStatus('Left room.')};
 function pause(){if(!racing||finishShown)return;if(mode==='solo'){paused=!paused;$('pause').textContent=paused?'Resume':'Menu / Esc';if(paused){$('menu').hidden=false;$('solo').textContent='Restart race';$('room').textContent='Paused. Select Resume race to continue.'}else $('menu').hidden=true}else{paused=!paused;$('pause').textContent=paused?'Resume':'Menu / Esc';if(paused){$('menu').hidden=false;$('room').textContent='Online race continues while this menu is open. Your graphics settings affect only your device.'}else $('menu').hidden=true}clearInput();if(mode==='guest'&&paused)send(hostLink,{type:'input',session:sessionId,seq:++inputSeq,u:{t:0,b:0,s:0,h:0,r:0}});syncTouch();modelStatus();syncFreeControls()}

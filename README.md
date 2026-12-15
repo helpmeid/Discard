@@ -2,7 +2,7 @@
 
 A Discord-style chat app with local accounts by default and optional Supabase-backed accounts. Migrated accounts use the server for social data and chat; voice/video/screen sharing and live gameplay remain peer-to-peer.
 
-**Version 6.7.10**
+**Version 8.0.0**
 
 ## How to play
 
@@ -30,6 +30,8 @@ Enable **Message notifications** in Settings to see incoming message alerts whil
 3. They accept the request, then you can message, reply to messages, send files (up to 30 MB), images and GIFs, and make group chats. New accounts get a six-character friend code like `ab12cd` (the old `dsc-` prefix is hidden, and still accepted if pasted).
 4. Click anyone's picture or name to set a **nickname** that only you see. Group owners can set a group picture. Every message shows its sender's picture, name and @username.
 5. Settings has **Disguise tab as Minga**, which changes the browser tab's title and icon.
+
+For supported multiplayer games, use **Join Friend** beside the join-code field to see accepted friends who are online and hosting that game. Selecting a session fills the existing code field and continues through that game's normal join flow. Hosting announcements are sent only to accepted friends and expire automatically.
 
 Group owners can use **Manage group** to add friends, remove members, transfer ownership, or delete the group. Other members can leave. Cancel a pending outgoing friend request with **Delete** in the chat list or **Cancel** in Friends. Use **Unadd** in Friends to remove a friend; for migrated accounts it also removes the direct chat history from the server. You can delete your own messages.
 

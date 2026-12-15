@@ -321,6 +321,7 @@
     timer=null;
     if(room) {
       if(mode==='host') {
+        window.discardJoinFriend?.stop('block-mystery',room.peer?.id);
         for(const id of match.people.keys()) if(id!==me) room.send(id,{type:'end'});
       } else if(hostId) room.send(hostId,{type:'leave'});
       room.close();
@@ -372,7 +373,10 @@
     try {
       room=new Room({
         host:true,code:bridge().createCode(),config:bridge().peerConfig(),Peer:root.Peer,
-        onState:()=>paint(true), onJoin:()=>{},
+        onState:()=>{
+          if(room?.ready) window.discardJoinFriend?.host('block-mystery','Block Mystery',room.peer?.id,room.code,'hosting');
+          paint(true);
+        }, onJoin:()=>{},
         onMessage:fromGuest, onLeave:id=>match?.remove(id),
         onError:(message,collision)=>{
           home(message);
@@ -536,6 +540,12 @@
     const joinButton=element('button',{type:'submit'},'Join Lobby');
     joinButton.disabled=!renderer;
     const form=element('form',{class:'bm-actions',onsubmit:e=>{e.preventDefault();join(code.value);}},code,joinButton);
+    window.discardJoinFriend?.attachInput({
+      gameId:'block-mystery',
+      gameName:'Block Mystery',
+      input:code,
+      join:()=>join(code.value),
+    });
     const content=[heading,help,controls,form];
     if(loading) content.push(p('Loading 3D graphics…'));
     if(rendererError) content.push(p(rendererError),button('Retry 3D graphics',()=>{renderReady();paint(true);}));

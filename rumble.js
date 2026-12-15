@@ -239,11 +239,11 @@ function send(c,m){if(c?.open)try{c.send(m);}catch{}}
 function broadcast(m){for(const c of links.values())send(c,m);}
 function lobby(){menu.hidden=false;showPage(mode==="host"||mode==="guest"?"online":"main");$("rrHud").hidden=true;$("rrHelp").hidden=true;$("rrTouch").hidden=true;$("rrBanner").hidden=true;clearControls();}
 function roster(){const humans=members.filter(m=>!m.bot);$("rrRoom").hidden=!(mode==="host"||mode==="guest");$("rrCode").textContent=roomCode;$("rrStart").hidden=mode!=="host";$("rrCopy").hidden=!roomCode;$("rrMembers").textContent=humans.map(m=>m.name).join(" · ")+" ("+humans.length+"/6 players)";$("rrNet").textContent=mode==="host"?"Host · "+roomCode:mode==="guest"?"Guest · "+roomCode:"Offline";$("rrMap").disabled=mode==="guest";$("rrBots").disabled=mode==="guest";$("rrWins").disabled=mode==="guest";if(mode==="host")broadcast({type:"lobby",members:humans,map:$("rrMap").value});}
-function shutdown(){roomToken++;clearTimeout(networkTimer);clearTimeout(joinRetry);connecting=false;const p=peer,c=hostLink,all=[...links.values()];peer=null;hostLink=null;links.clear();try{c?.close();}catch{}for(const l of all)try{l.close();}catch{}try{p?.destroy();}catch{}members=[];roomCode="";mode="idle";match=null;remoteSeq=-1;remoteState=null;inputs.clear();clearControls();if(scene)arena("roof",false);lobby();roster();controlsReady(!!renderer);}
+function shutdown(){if(mode==="host"&&roomCode)window.discardJoinFriend?.stop("rumble-rooftops",peerID(roomCode));roomToken++;clearTimeout(networkTimer);clearTimeout(joinRetry);connecting=false;const p=peer,c=hostLink,all=[...links.values()];peer=null;hostLink=null;links.clear();try{c?.close();}catch{}for(const l of all)try{l.close();}catch{}try{p?.destroy();}catch{}members=[];roomCode="";mode="idle";match=null;remoteSeq=-1;remoteState=null;inputs.clear();clearControls();if(scene)arena("roof",false);lobby();roster();controlsReady(!!renderer);}
 function leave(message="Choose solo play or create a friend room."){shutdown();status(message);}
 function host(){if(!renderer||typeof Peer!=="function"){status("Multiplayer library unavailable. Check internet and reload.");return;}shutdown();mode="host";showPage("online");localID="host-"+freshID();members=[{id:localID,name:"Host",costume}];roomCode=code();const token=roomToken;connecting=true;controlsReady(false);status("Creating room…");
  const p=new Peer(peerID(roomCode),{config});peer=p;networkTimer=setTimeout(()=>{if(token===roomToken&&connecting)leave("Could not create room. Try again.");},15000);
- p.on("open",()=>{if(token!==roomToken)return;connecting=false;clearTimeout(networkTimer);controlsReady(true);roster();status("Share the code with friends, then start.");});
+ p.on("open",()=>{if(token!==roomToken)return;connecting=false;clearTimeout(networkTimer);controlsReady(true);roster();status("Share the code with friends, then start.");window.discardJoinFriend?.host("rumble-rooftops","Rumble Rooftops",peerID(roomCode),roomCode,"hosting");});
  p.on("connection",c=>{if(token!==roomToken||match||members.length>=6||c.metadata?.game!=="rumble-v4"){c.on("open",()=>{send(c,{type:"reject",reason:"Room full, already playing, or different game version."});setTimeout(()=>c.close(),350);});return;}
  let registered=false;const expiry=setTimeout(()=>{if(!registered)c.close();},5000);
  c.on("open",()=>{if(token!==roomToken)c.close();});
@@ -269,11 +269,12 @@ function join(){
  p.on("open",connect);p.on("error",e=>{if(token!==roomToken)return;if(e.type==="peer-unavailable"&&!joined)return;if(!joined)leave("Connection error: "+(e.type||"network"));});p.on("disconnected",()=>{if(token===roomToken)try{p.reconnect();}catch{}});networkTimer=setTimeout(()=>{if(token===roomToken&&!joined)leave("Joining timed out. Try again.");},22000);
 }
 $("rrSolo").onclick=()=>{if(!renderer)return;shutdown();mode="solo";localID="local";startMatch();};
-$("rrHost").onclick=host;$("rrJoin").onclick=join;$("rrStart").onclick=()=>{if(mode==="host"&&!connecting)startMatch();};
+$("rrHost").onclick=host;$("rrJoin").onclick=join;$("rrStart").onclick=()=>{if(mode==="host"&&!connecting){window.discardJoinFriend?.stop("rumble-rooftops",peerID(roomCode));startMatch();}};
 $("rrJoinCode").addEventListener("input",()=>{$("rrJoinCode").value=$("rrJoinCode").value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,5);});
+window.discardJoinFriend?.attachInput({gameId:"rumble-rooftops",gameName:"Rumble Rooftops",input:$("rrJoinCode"),join:()=>join()});
 $("rrJoinCode").addEventListener("keydown",e=>{if(e.key==="Enter")join();});
 $("rrCopy").onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);status("Room code copied.");}catch{status("Room code: "+roomCode);}};
-$("rrLeave").onclick=()=>{if(mode==="host"&&match){broadcast({type:"lobby-return"});match=null;members=members.filter(m=>!m.bot);arena("roof",false);lobby();roster();status("Start another match or invite friends.");}else leave();};
+$("rrLeave").onclick=()=>{if(mode==="host"&&match){broadcast({type:"lobby-return"});match=null;members=members.filter(m=>!m.bot);arena("roof",false);lobby();roster();status("Start another match or invite friends.");window.discardJoinFriend?.host("rumble-rooftops","Rumble Rooftops",peerID(roomCode),roomCode,"hosting");}else leave();};
 $("rrReturn").onclick=()=>{window.discardBrowserTabs?.activate("discard");};
 function pulse(k){pulses.set(k,performance.now()+125);}
 function hand(i,source,on,cancel=false){const set=hands[i];if(on){if(!set.size)handAt[i]=performance.now();set.add(source);}else if(set.delete(source)&&!set.size&&!cancel&&performance.now()-handAt[i]<155)pulse(i?"KeyK":"KeyJ");}

@@ -260,6 +260,194 @@ let serverRealtimeUnsubscribe = null;
 let serverPresenceTimer = null;
 let snapshot = { friends: [], requests: [], chats: [], user: null };
 const gameActivity = new Map();
+const friendHostingRegistry = new window.DiscardFriendHosting.Registry();
+const friendHostingSessions = friendHostingRegistry.sessions;
+const myHostingSessions = new Map();
+const FRIEND_HOSTING_LEASE_MS = window.DiscardFriendHosting.LEASE_MS;
+const FRIEND_HOSTING_REFRESH_MS = 30000;
+const friendHostingGames = window.DiscardFriendHosting.GAMES;
+let openFriendHostingPicker = null;
+function friendHostingKey(hostId, gameId, sessionId) {
+  return `${hostId}:${gameId}:${sessionId}`;
+}
+function validFriendHostingSession(session, hostId) {
+  return window.DiscardFriendHosting.validSession(session, hostId);
+}
+function activeFriendHostingSession(session) {
+  return !!session && state?.friends?.[session.hostId] && isOnline(session.hostId)
+    && friendHostingSessions.get(friendHostingKey(session.hostId, session.gameId, session.sessionId)) === session
+    && validFriendHostingSession(session, session.hostId);
+}
+function refreshFriendHostingPicker() {
+  const picker = openFriendHostingPicker;
+  if (!picker?.panel?.isConnected) { openFriendHostingPicker = null; return; }
+  const sessions = [...friendHostingSessions.values()]
+    .filter(session => session.gameId === picker.gameId && activeFriendHostingSession(session))
+    .sort((a, b) => a.hostName.localeCompare(b.hostName) || a.timestamp - b.timestamp);
+  picker.list.replaceChildren();
+  if (!sessions.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No accepted friends are online and hosting this game.";
+    empty.style.cssText = "margin:6px 0;color:#b9c9dc;font-size:12px";
+    picker.list.append(empty);
+    return;
+  }
+  for (const session of sessions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.style.cssText = "display:flex;width:100%;flex-direction:column;align-items:flex-start;gap:2px;margin:3px 0;padding:8px;border:1px solid #536a82;border-radius:8px;background:#1d2b3d;color:#eef6ff;text-align:left;cursor:pointer";
+    const title = document.createElement("strong");
+    title.textContent = session.hostName;
+    const detail = document.createElement("small");
+    detail.textContent = `Online · ${session.gameName} · ${session.status === "in-game" ? "In game" : "Hosting"}`;
+    detail.style.color = "#b9c9dc";
+    button.append(title, detail);
+    button.addEventListener("click", async () => {
+      const current = friendHostingSessions.get(friendHostingKey(session.hostId, session.gameId, session.sessionId));
+      if (!activeFriendHostingSession(current)) {
+        picker.status.textContent = "That session is no longer available. Choose another friend.";
+        refreshFriendHostingPicker();
+        return;
+      }
+      if (picker.input) {
+        picker.input.value = current.joinCode;
+        const EventType = picker.input.ownerDocument.defaultView?.Event || Event;
+        picker.input.dispatchEvent(new EventType("input", { bubbles: true }));
+      }
+      picker.status.textContent = `Joining ${current.hostName}…`;
+      try {
+        await picker.join(current);
+        picker.panel.remove();
+        openFriendHostingPicker = null;
+      } catch (error) {
+        picker.status.textContent = error?.message || "Could not join that session. Try again.";
+      }
+    });
+    picker.list.append(button);
+  }
+}
+function clearFriendHostingFor(hostId) {
+  friendHostingRegistry.clearHost(hostId);
+  refreshFriendHostingPicker();
+}
+function receiveFriendHosting(from, data) {
+  if (!state?.friends?.[from]) return;
+  if (friendHostingRegistry.receive(from, data)) refreshFriendHostingPicker();
+}
+function publishFriendHostingSession(session) {
+  if (!state || session.hostId !== state.me.id) return;
+  const packet = { t: "friend-hosting", ...session };
+  for (const friendId of Object.keys(state.friends)) {
+    if (friendId !== state.me.id) sendTo(friendId, packet);
+  }
+}
+function startFriendHosting(gameId, gameName, sessionId, joinCode, status = "hosting") {
+  if (!state?.me || !friendHostingGames.has(gameId)
+    || typeof gameName !== "string" || !gameName.trim() || gameName.length > 48
+    || typeof sessionId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(sessionId)
+    || typeof joinCode !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(joinCode)
+    || !["hosting", "in-game"].includes(status)) {
+    console.warn("Discard Join Friend: invalid hosting announcement details.");
+    return false;
+  }
+  const now = Date.now();
+  const session = {
+    hostId: state.me.id,
+    hostName: (viewPerson(state.me.id)?.displayName || state.me.displayName || state.me.username).slice(0, 32),
+    gameId,
+    gameName: gameName.trim(),
+    sessionId,
+    joinCode,
+    status,
+    timestamp: now,
+    expiresAt: now + FRIEND_HOSTING_LEASE_MS
+  };
+  myHostingSessions.set(friendHostingKey(session.hostId, gameId, sessionId), session);
+  publishFriendHostingSession(session);
+  return true;
+}
+function stopFriendHosting(gameId, sessionId) {
+  if (!state?.me || typeof gameId !== "string" || typeof sessionId !== "string") return;
+  const key = friendHostingKey(state.me.id, gameId, sessionId);
+  const session = myHostingSessions.get(key);
+  if (!session) return;
+  myHostingSessions.delete(key);
+  for (const friendId of Object.keys(state.friends || {})) {
+    if (friendId !== state.me.id) sendTo(friendId, {
+      t: "friend-hosting-stop", hostId: state.me.id, gameId, sessionId, timestamp: Date.now()
+    });
+  }
+}
+function stopAllFriendHosting() {
+  for (const session of [...myHostingSessions.values()]) {
+    stopFriendHosting(session.gameId, session.sessionId);
+  }
+}
+function showFriendHostingPicker({ gameId, gameName, input = null, join, anchor }) {
+  if (typeof join !== "function" || !friendHostingGames.has(gameId)
+    || !anchor || typeof anchor.getBoundingClientRect !== "function") {
+    console.warn("Discard Join Friend: picker requires a supported game and an anchor.");
+    return;
+  }
+  openFriendHostingPicker?.panel?.remove();
+  const panel = document.createElement("div");
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", `Friends hosting ${gameName}`);
+  panel.style.cssText = "position:fixed;z-index:100000;max-width:min(310px,calc(100vw - 24px));width:290px;max-height:min(65vh,420px);overflow:auto;padding:10px;border:1px solid #687f9b;border-radius:10px;background:#111b2a;color:#eef6ff;box-shadow:0 10px 32px #0009";
+  const heading = document.createElement("strong");
+  heading.textContent = `Friends hosting ${gameName}`;
+  const list = document.createElement("div");
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  status.style.cssText = "margin:6px 0 0;color:#ffd88b;font-size:12px";
+  panel.append(heading, list, status);
+  document.body.append(panel);
+  const bounds = anchor.getBoundingClientRect();
+  panel.style.left = `${Math.max(12, Math.min(bounds.left, innerWidth - 302))}px`;
+  panel.style.top = `${Math.max(12, Math.min(bounds.bottom + 5, innerHeight - 430))}px`;
+  openFriendHostingPicker = { gameId, gameName, input, join, panel, list, status };
+  refreshFriendHostingPicker();
+}
+function attachFriendHostingInput({ gameId, gameName, input, join }) {
+  if (!input || input.dataset.friendJoinAttached === "true") return;
+  if (!friendHostingGames.has(gameId) || typeof join !== "function") {
+    console.warn("Discard Join Friend: input requires a supported game and a join handler.");
+    return;
+  }
+  input.dataset.friendJoinAttached = "true";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Join Friend";
+  button.setAttribute("aria-label", `Join a friend hosting ${gameName}`);
+  button.style.cssText = "margin:4px;padding:7px 10px;border:1px solid #7189a4;border-radius:7px;background:#263a52;color:#f2f7ff;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer";
+  input.insertAdjacentElement("afterend", button);
+  button.addEventListener("click", () => {
+    showFriendHostingPicker({ gameId, gameName, input, join, anchor: button });
+  });
+}
+window.discardJoinFriend = {
+  host: startFriendHosting,
+  stop: stopFriendHosting,
+  attachInput: attachFriendHostingInput,
+  showPicker: showFriendHostingPicker
+};
+window.addEventListener("pagehide", stopAllFriendHosting);
+window.setInterval(() => {
+  const now = Date.now();
+  friendHostingRegistry.expire(now, hostId => !!state?.friends?.[hostId]);
+  for (const [key, session] of myHostingSessions) {
+    if (session.expiresAt <= now || session.hostId !== state?.me?.id) {
+      myHostingSessions.delete(key);
+      continue;
+    }
+    if (now - session.timestamp >= FRIEND_HOSTING_REFRESH_MS) {
+      session.timestamp = now;
+      session.expiresAt = now + FRIEND_HOSTING_LEASE_MS;
+      publishFriendHostingSession(session);
+    }
+  }
+  refreshFriendHostingPicker();
+}, 5000);
 let myGameActivity = '';
 window.setDiscardGameActivity = name => {
   myGameActivity = typeof name === 'string' ? name.slice(0,48) : '';
@@ -294,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "7.5.21";
+const APP_VERSION = "8.0.0";
 const UPDATE_LOG = [
+  { version: "8.0.0", notes: ["Join accepted friends' active multiplayer sessions directly from each game's join-code field."] },
   { version: "7.5.16", notes: ["Uniform game card sizes across the Games tab."] },
   { version: "7.5.15", notes: ["Improved monster hearing, memory, corner stalking and attack collision."] },
   { version: "7.5.14", notes: ["Online friends appear below pinned chats and above offline chats."] },
@@ -1621,7 +1810,13 @@ function connectAll() {
 
 function greet(id) {
   sendTo(id, { t: "hello", profile: myProfile(), serverAccount: serverMode });
-  if(state.friends[id]) { sendTo(id,{t:"activity",game:myGameActivity}); sendTo(id,{t:"friend-accept",profile:myProfile()}); }
+  if(state.friends[id]) {
+    sendTo(id,{t:"activity",game:myGameActivity});
+    sendTo(id,{t:"friend-accept",profile:myProfile()});
+    for (const session of myHostingSessions.values()) {
+      if (session.expiresAt > Date.now()) sendTo(id, { t: "friend-hosting", ...session });
+    }
+  }
   if (state.requests.some(request => request.id === id && request.direction === "outgoing")) {
     deliverFriendRequest(id, true);
   }
@@ -1648,7 +1843,7 @@ function attach(conn) {
     } catch {}
   });
   const gone = () => {
-    if (conns.get(id)?.conn === conn){deadZoneRealtime.close(id);conns.delete(id);gameActivity.delete(id);}
+    if (conns.get(id)?.conn === conn){deadZoneRealtime.close(id);conns.delete(id);gameActivity.delete(id);clearFriendHostingFor(id);}
     notify();
   };
   conn.on("close", gone);
@@ -1859,6 +2054,10 @@ function handleData(from, data) {
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
+  if (data.t === "friend-hosting" || data.t === "friend-hosting-stop") {
+    receiveFriendHosting(from, data);
+    return;
+  }
   if (data.t.startsWith("call-")) { discardCalls.receive(from,data); return; }
   if (data.t === "typing") { if (!serverMode) receiveTyping(from, data); return; }
   if (data.t.startsWith("dz-")) { if(state?.friends?.[from]||publicDeadZonePeers.has(from)||data.t==='dz-join')window.deadZoneHandle?.(from,data); return; }
@@ -1890,7 +2089,7 @@ function handleData(from, data) {
     if (entry && Number.isFinite(data.sentAt) && data.sentAt === entry.pingSentAt) entry.pingMs = Math.max(0, Date.now() - data.sentAt);
     return;
   }
-  if (serverMode && !["hello","msg","ack","read","activity"].includes(data.t)) return;
+  if (serverMode && !["hello","msg","ack","read","activity","friend-hosting","friend-hosting-stop"].includes(data.t)) return;
   if(serverMode && entry?.serverAccount===true && ["msg","ack"].includes(data.t))return;
   const profile = data.profile ? sanitizeProfile(data.profile, from) : null;
   switch (data.t) {
@@ -3745,6 +3944,7 @@ async function refreshSnapshot() {
 }
 
 function showAuth() {
+  stopAllFriendHosting();
   stopTyping(); typingPeers.clear(); paintTyping();
   stopServerRealtime();
   currentUser = null;
