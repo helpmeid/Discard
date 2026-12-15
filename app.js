@@ -532,8 +532,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.3";
+const APP_VERSION = "9.1.4";
 const UPDATE_LOG = [
+  { version: "9.1.4", notes: ["Upgraded Block Mystery bots with role-aware decisions, smarter pursuit and escape routes, better target awareness, and tactical Murderer abilities."] },
   { version: "9.1.3", notes: ["Improved Join Friend reliability with real connection confirmation, clearer retry feedback, and stronger Block Mystery lobby handling."] },
   { version: "9.1.2", notes: ["Added a local PeerJS 1.5.4 backup when unpkg.com cannot load."] },
   { version: "9.1.1", notes: ["Removed the standalone Uno entry from Experimental Games."] },
