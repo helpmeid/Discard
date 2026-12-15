@@ -220,6 +220,35 @@ test("Block Mystery ends a closed connection without retrying", () => {
   assert.equal(FakePeer.instances.length, 1);
 });
 
+test("Block Mystery retries the join handshake with backoff and stops after acceptance", async () => {
+  FakePeer.instances = [];
+  let joins = 0;
+  const room = new Room({
+    code: "ABCDE",
+    host: false,
+    config: {},
+    Peer: FakePeer,
+    onState() {},
+    onMessage() {},
+    onJoin() { joins++; },
+    onLeave() {},
+    onError(message) { assert.fail(message); }
+  });
+  const peer = FakePeer.instances[0];
+  peer.emit("open");
+  peer.connection.emit("open");
+  assert.equal(joins, 1, "the first join packet is sent immediately");
+  const entry = room.connections.get("remote-peer");
+  assert.ok(entry.joinRetry, "a bounded retry is scheduled");
+  await delay(1300);
+  assert.equal(joins, 2, "the first retry uses the short backoff");
+  room.accept();
+  assert.equal(entry.joinRetry, null, "acceptance clears the pending retry");
+  await delay(2500);
+  assert.equal(joins, 2, "an accepted room does not send duplicate join packets");
+  room.close();
+});
+
 test("Block Mystery reports an unavailable room instead of retrying", () => {
   FakePeer.instances = [];
   let failure = "";
