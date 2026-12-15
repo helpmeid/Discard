@@ -1836,9 +1836,9 @@ $('steerResponse').value=garage.steering;$('steerResponse').onchange=()=>{garage
 for(let id of ['ruleDamage','ruleCustom'])$(id).onchange=()=>{if(mode==='host')syncRoster()};
 $('solo').onclick=()=>{if(racing&&track.free)return;if(!garage.owned.includes(validCar(+$('car').value)))return;armCarAudio();const build=activeBuild();leaveNet();localId='p0';start(config(),[{id:localId,name:'You',car:+$('car').value,build}])};
 // Lobby lifecycle: explicit application handshake, per-attempt timeout, and isolated connections.
-const APEX_ROOM_PREFIX='discard-apex-v30-',APEX_PROTOCOL=30,JOIN_TRIES=3;
+const APEX_ROOM_PREFIX='discard-apex-v30-',APEX_PROTOCOL=30,JOIN_TRIES=6,NET_ATTEMPT_TIMEOUT=3500;
 let activeSessionConfig=null;
-let netEpoch=0,netTimers=new Set(),pendingLinks=new Map(),roomOnline=false,guestAccepted=false,joinAttempt=0,joinTarget='',peerLoad=null;
+let netEpoch=0,netTimers=new Set(),pendingLinks=new Map(),kickedConnections=new Set(),roomOnline=false,guestAccepted=false,joinAttempt=0,joinTarget='',peerLoad=null,joinConnectionTimer=null;
 function netLater(fn,ms){const epoch=netEpoch;const timer=setTimeout(()=>{netTimers.delete(timer);if(epoch===netEpoch)fn()},ms);netTimers.add(timer);return timer}
 function netCancel(t){clearTimeout(t);netTimers.delete(t)}
 function netStatus(s){$('room').textContent=s}
@@ -1846,18 +1846,29 @@ function canLaunch(){return !racing&&mode==='host'&&roomOnline&&(roster.length>=
 function netUI(){let online=mode!=='solo',owned=garage.owned.includes(validCar(+$('car').value));for(const id of ['quality','viewDistance','resolutionMode','aaMode','fpsLimit','mirrorMode','carAudio'])$(id).disabled=false;$('ruleDamage').disabled=$('ruleCustom').disabled=mode==='guest';$('host').disabled=online;$('join').disabled=online;$('joinCode').disabled=online;$('launch').hidden=mode!=='host'||racing;$('launch').disabled=!canLaunch();$('leave').hidden=!online;$('solo').disabled=online||!owned||!!(racing&&track.free);for(let id of ['laps','bots','difficulty'])$(id).disabled=mode==='guest'||(id==='laps'&&!!(maps[selected].open||maps[selected].free))}
 function closeLink(c){try{c?.close()}catch{}}
 function clearPeer(){
- const p=peer,c=hostLink,all=[...links.values(),...pendingLinks.keys()];peer=hostLink=null;links.clear();pendingLinks.clear();
+ const p=peer,c=hostLink,all=[...links.values(),...pendingLinks.keys(),...kickedConnections];peer=hostLink=null;links.clear();pendingLinks.clear();kickedConnections.clear();
  for(const x of all)closeLink(x);closeLink(c);try{p?.destroy()}catch{}
 }
 function leaveNet(){
  if(mode==='host'&&roomCode&&parent!==window)parent.postMessage({type:'discard:friend-hosting:stop',gameId:'apex-collision',sessionId:APEX_ROOM_PREFIX+roomCode},location.origin);
- netEpoch++;for(const t of netTimers)clearTimeout(t);netTimers.clear();roomOnline=guestAccepted=false;joinAttempt=0;joinTarget='';roomCode='';roster=[];remoteInputs.clear();readyPeers.clear();mode='solo';localId='p0';clearPeer();netUI()
+ netEpoch++;for(const t of netTimers)clearTimeout(t);netTimers.clear();joinConnectionTimer=null;roomOnline=guestAccepted=false;joinAttempt=0;joinTarget='';roomCode='';roster=[];remoteInputs.clear();readyPeers.clear();mode='solo';localId='p0';clearPeer();netUI()
 }
 function syncRoster(){
  if(mode!=='host')return;
  const joining=pendingLinks.size+roster.filter(r=>r.id!=='p0'&&!r.ready).length;
  netStatus(roomOnline?'ROOM '+roomCode+' · '+roster.length+'/4 drivers · '+roster.map(p=>p.name).join(', ')+(joining?' · '+joining+' connecting…':''):'Room signaling reconnecting… Keep this tab open.');
+ let list=document.querySelector('#apexLobbyPlayers');
+ if(!list){list=document.createElement('div');list.id='apexLobbyPlayers';list.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:6px 0';$('room').after(list)}
+ list.replaceChildren(...(!racing?roster.slice(1).map(driver=>{const row=document.createElement('span');row.style.cssText='display:inline-flex;align-items:center;gap:6px;padding:4px 7px;background:#1a2934;border-radius:8px';const name=document.createElement('span');name.textContent=driver.name;const kick=document.createElement('button');kick.type='button';kick.textContent='Kick';kick.setAttribute('aria-label','Remove '+driver.name+' from the lobby');kick.addEventListener('click',()=>kickApexPlayer(driver.id));row.append(name,kick);return row}):[]));
  broadcast({type:'roster',roster,code:roomCode,rules:{damage:$('ruleDamage').checked,custom:$('ruleCustom').checked}});netUI()
+}
+function kickApexPlayer(id){
+ if(mode!=='host'||racing||typeof id!=='string')return;
+ const conn=links.get(id);if(!conn)return;
+ send(conn,{type:'kicked'});
+ removeHostLink(conn);
+ kickedConnections.add(conn);
+ netLater(()=>{kickedConnections.delete(conn);closeLink(conn)},100);
 }
 function validCar(n){return Number.isInteger(n)&&n>=0&&n<specs.length?n:0}
 function validInput(u){return{t:clamp(Number(u?.t)||0,0,1),b:clamp(Number(u?.b)||0,0,1),s:clamp(Number(u?.s)||0,-1,1),h:u?.h?1:0,r:u?.r?1:0,n:u?.n?1:0,manual:u?.manual?1:0,shift:clamp(Math.floor(Number(u?.shift)||0),0,1e9),dir:Math.sign(Number(u?.dir)||0)}}
@@ -1908,7 +1919,7 @@ function attachHost(conn,p){
 function hostPeer(retry=0){
  const epoch=netEpoch;let p;try{p=peer=newPeer(APEX_ROOM_PREFIX+roomCode)}catch{leaveNet();netStatus('Could not start networking. Try hosting again.');return}
  let opened=false;
- const timer=netLater(()=>{if(peer===p&&!opened){leaveNet();netStatus('Room registration timed out. Try again.')}},18000);
+ const timer=netLater(()=>{if(peer!==p||opened)return;peer=null;try{p.destroy()}catch{}if(retry<5){netStatus('Room signaling interrupted · retrying…');hostPeer(retry+1)}else{leaveNet();netStatus('Room registration timed out after repeated attempts. Try again.')}},NET_ATTEMPT_TIMEOUT);
  p.on('open',()=>{if(peer!==p)return;opened=true;netCancel(timer);roomOnline=true;if(parent!==window)parent.postMessage({type:'discard:friend-hosting:host',gameId:'apex-collision',gameName:'Apex Collision',sessionId:APEX_ROOM_PREFIX+roomCode,joinCode:roomCode,status:'hosting'},location.origin);syncRoster()});
  p.on('connection',conn=>attachHost(conn,p));
  p.on('disconnected',()=>{if(peer!==p)return;roomOnline=false;syncRoster();netLater(()=>{if(peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},800)});
@@ -1926,23 +1937,26 @@ async function hostRoom(){
 }
 function joinFailed(p,reason,retry=true){
  if(peer!==p||mode!=='guest')return;
+ netCancel(joinConnectionTimer);joinConnectionTimer=null;
  // Ignore callbacks from old peers before closing them.
  const old=hostLink;hostLink=peer=null;closeLink(old);try{p.destroy()}catch{}
- if(!guestAccepted&&retry&&joinAttempt<JOIN_TRIES){netStatus('Connection interrupted · retrying '+joinTarget+'…');netLater(joinPeer,900*joinAttempt);return}
+ if(!guestAccepted&&retry&&joinAttempt<JOIN_TRIES){netStatus('Connection interrupted · retrying '+joinTarget+'…');netLater(joinPeer,100);return}
  const wasRacing=racing;leaveNet();if(wasRacing)showGarage();netStatus(reason)
 }
 function joinPeer(){
  if(mode!=='guest')return;const attempt=++joinAttempt;
  netStatus('Joining '+joinTarget+' · attempt '+attempt+'/'+JOIN_TRIES+'…');
  let p;try{p=peer=newPeer()}catch{leaveNet();netStatus('Could not start networking. Try again.');return}
- const timeout=netLater(()=>joinFailed(p,'Could not reach room '+joinTarget+'. Check the code and that the host is waiting in the garage. If direct connections are blocked, try another network.'),18000);
+ let timeout=joinConnectionTimer=netLater(()=>joinFailed(p,'Room signaling timed out after repeated attempts. Check the code and that the host is waiting in the garage.'),NET_ATTEMPT_TIMEOUT);
  p.on('open',()=>{
-  if(peer!==p)return;let conn;try{conn=hostLink=p.connect(APEX_ROOM_PREFIX+joinTarget,{reliable:true,metadata:{protocol:APEX_PROTOCOL}})}catch{joinFailed(p,'Connection failed. Try again.');return}
+  if(peer!==p)return;netCancel(timeout);joinConnectionTimer=null;let conn;try{conn=hostLink=p.connect(APEX_ROOM_PREFIX+joinTarget,{reliable:true,metadata:{protocol:APEX_PROTOCOL}})}catch{joinFailed(p,'Connection failed. Try again.');return}
+  timeout=joinConnectionTimer=netLater(()=>joinFailed(p,'The host did not respond within 3.5 seconds. Retrying the same code.'),NET_ATTEMPT_TIMEOUT);
   let gotWelcome=false;
   function announce(){if(peer!==p||conn!==hostLink||guestAccepted)return;if(conn.open){if(gotWelcome)send(conn,{type:'car',car:+$('car').value,build:activeBuild()});else send(conn,{type:'hello',protocol:APEX_PROTOCOL})}netLater(announce,1200)}
   const opened=()=>{setupRealtime(conn,receiveGuestRealtime);netStatus('Connected · confirming room…');announce()};conn.on('open',opened);if(conn.open)opened();
   conn.on('data',m=>{
    if(!m||conn!==hostLink||peer!==p)return;
+   if(m.type==='kicked'){joinFailed(p,'The host removed you from the lobby.',false);return}
    if(m.type==='reject'){netCancel(timeout);joinFailed(p,typeof m.reason==='string'?m.reason:'Room full or race already started.',false);return}
    if(m.type==='welcome'){if(m.protocol!==APEX_PROTOCOL||m.id!==p.id){joinFailed(p,'Room version mismatch. Update both players.',false);return}gotWelcome=true;localId=m.id;send(conn,{type:'car',car:validCar(+$('car').value),build:activeBuild()});return}
    if(m.type==='accepted'){guestAccepted=true;netCancel(timeout);netStatus('Joined ROOM '+joinTarget+' · waiting for host');return}

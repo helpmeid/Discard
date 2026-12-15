@@ -53,7 +53,7 @@ function hangBroadcast(payload) {
 function hangInviteMissing() {
   const chat = hangChat();
   if (!chat) return;
-  chat.members.filter(id => id !== state.me.id && !hang.players.includes(id)).forEach(id => {
+  chat.members.filter(id => id !== state.me.id && !hang.players.includes(id) && !hang.kicked?.has(id)).forEach(id => {
     hangSend(id, { t: "hang-invite", gameId: hang.id, chatId: chat.id });
   });
 }
@@ -72,6 +72,15 @@ function startHangmanInvite(chat) {
 
 function hangLobbyBroadcast() {
   hangBroadcast({ t: "hang-lobby", gameId: hang.id, players: hang.players, rounds: hang.rounds });
+}
+
+function hangKickPlayer(id) {
+  if (!hangHost() || hang.phase !== "lobby" || id === hang.hostId || !hang.players.includes(id)) return;
+  (hang.kicked ||= new Set()).add(id);
+  hangSend(id, { t: "hang-unavailable", gameId: hang.id, reason: "The host removed you from the lobby." });
+  hang.players = hang.players.filter(player => player !== id);
+  hangLobbyBroadcast();
+  renderHang();
 }
 
 function hangLeave() {
@@ -235,6 +244,10 @@ function hangHandle(from, data) {
     }
     case "hang-join": {
       if (!hang || !hangHost() || hang.id !== data.gameId) return true;
+      if (hang.kicked?.has(from)) {
+        hangSend(from, { t: "hang-unavailable", gameId: hang.id, reason: "The host removed you from the lobby." });
+        return true;
+      }
       if (hang.phase !== "lobby") {
         hangSend(from, { t: "hang-unavailable", gameId: hang.id, reason: "That game has already started." });
         return true;
@@ -372,6 +385,11 @@ function hangPlayerChips(parent, withScores) {
     const extra = withScores && hang.scores ? ` · ${hang.scores[id] || 0}` : "";
     const role = withScores && hang.phase !== "finished" && id === hang.setter ? " ✍️" : "";
     chip.append(avatar, gameElement("span", "", `${hangName(id)}${id === hang.hostId ? " 👑" : ""}${role}${extra}`));
+    if (!withScores && hang.phase === "lobby" && hangHost() && id !== hang.hostId) {
+      const kick = gameButton("Kick", () => hangKickPlayer(id));
+      kick.setAttribute("aria-label", `Remove ${hangName(id)} from the lobby`);
+      chip.append(kick);
+    }
     row.append(chip);
   });
   parent.append(row);

@@ -126,7 +126,7 @@ function startSketchInvite(chat) {
 function partyInviteMissing() {
   const chat = partyChat();
   if (!chat) return;
-  chat.members.filter(id => id !== state.me.id && !partyGame.players.includes(id)).forEach(id => {
+  chat.members.filter(id => id !== state.me.id && !partyGame.players.includes(id) && !partyGame.kicked?.has(id)).forEach(id => {
     partySend(id, { t: "party-invite", gameId: partyGame.id, chatId: chat.id, kind: partyGame.kind });
   });
 }
@@ -374,6 +374,15 @@ function partyHandleLeave(from) {
   renderPartyGame();
 }
 
+function partyKickPlayer(id) {
+  if (!partyHost() || partyGame.phase !== "lobby" || id === partyGame.hostId || !partyGame.players.includes(id)) return;
+  (partyGame.kicked ||= new Set()).add(id);
+  partySend(id, { t: "party-unavailable", gameId: partyGame.id, reason: "The host removed you from the lobby." });
+  partyGame.players = partyGame.players.filter(player => player !== id);
+  partyLobbyBroadcast();
+  renderPartyGame();
+}
+
 function partyGamesHandle(from, data) {
   switch (data.t) {
     case "party-invite": {
@@ -392,6 +401,10 @@ function partyGamesHandle(from, data) {
     }
     case "party-join": {
       if (!partyGame || !partyHost() || partyGame.id !== data.gameId) return true;
+      if (partyGame.kicked?.has(from)) {
+        partySend(from, { t: "party-unavailable", gameId: partyGame.id, reason: "The host removed you from the lobby." });
+        return true;
+      }
       const chat = partyChat();
       if (partyGame.phase !== "lobby") {
         partySend(from, { t: "party-unavailable", gameId: partyGame.id, reason: "That game has already started." });
@@ -564,6 +577,11 @@ function partyPlayers(parent) {
     const person = id === state.me.id ? myProfile() : viewPerson(id);
     setAvatar(avatar, person.displayName, person.avatar);
     chip.append(avatar, partyElement("span", "", `${partyName(id)}${id === partyGame.hostId ? " 👑" : ""}`));
+    if (partyGame.phase === "lobby" && partyHost() && id !== partyGame.hostId) {
+      const kick = partyButton("Kick", () => partyKickPlayer(id));
+      kick.setAttribute("aria-label", `Remove ${partyName(id)} from the lobby`);
+      chip.append(kick);
+    }
     row.append(chip);
   });
   parent.append(row);

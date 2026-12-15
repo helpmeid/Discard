@@ -102,7 +102,7 @@ function gameChat() {
 function inviteMissing() {
   const chat = gameChat();
   if (!chat) return;
-  chat.members.filter(id => id !== state.me.id && !game.players.includes(id)).forEach(id => {
+  chat.members.filter(id => id !== state.me.id && !game.players.includes(id) && !game.kicked?.has(id)).forEach(id => {
     gameSend(id, { t: "game-invite", gameId: game.id, chatId: chat.id });
   });
 }
@@ -222,6 +222,10 @@ function garlicHandle(from, data) {
     }
     case "game-join": {
       if (!game || game.hostId !== state.me.id || game.id !== data.gameId || game.phase !== "lobby") return true;
+      if (game.kicked?.has(from)) {
+        gameSend(from, { t: "game-kicked", gameId: game.id });
+        return true;
+      }
       const chat = gameChat();
       if (!chat?.members.includes(from) || game.players.includes(from) || game.players.length >= maxGamePlayers) return true;
       game.players.push(from);
@@ -240,6 +244,14 @@ function garlicHandle(from, data) {
         recordEntry(from, game.round, null);
         gameProgressUpdate();
         checkRoundDone();
+      }
+      return true;
+    }
+    case "game-kicked": {
+      if (game?.hostId === from && game.id === data.gameId && game.phase === "lobby") {
+        game.phase = "ended";
+        game.message = "The host removed you from the lobby.";
+        renderGame();
       }
       return true;
     }
@@ -329,9 +341,23 @@ function playerChips(parent) {
     const person = id === state.me.id ? myProfile() : viewPerson(id);
     setAvatar(avatar, person.displayName, person.avatar);
     chip.append(avatar, gameElement("span", "", `${gameName(id)}${id === game.hostId ? " 👑" : ""}`));
+    if (game.phase === "lobby" && game.hostId === state.me.id && id !== game.hostId) {
+      const kick = gameButton("Kick", () => kickGamePlayer(id));
+      kick.setAttribute("aria-label", `Remove ${gameName(id)} from the lobby`);
+      chip.append(kick);
+    }
     row.append(chip);
   });
   parent.append(row);
+}
+
+function kickGamePlayer(id) {
+  if (!game || game.hostId !== state.me.id || game.phase !== "lobby" || id === game.hostId || !game.players.includes(id)) return;
+  (game.kicked ||= new Set()).add(id);
+  gameSend(id, { t: "game-kicked", gameId: game.id });
+  game.players = game.players.filter(player => player !== id);
+  broadcastLobby();
+  renderGame();
 }
 
 function stepBar(current, total, label) {

@@ -482,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.0.0";
+const APP_VERSION = "8.1.0";
 const UPDATE_LOG = [
+  { version: "8.1.0", notes: ["Click the sidebar version to open the update history.", "Multiplayer connections retry after a 3.5-second stall using the same join code, including signaling.", "Hosts can kick players from supported multiplayer lobbies."] },
   { version: "8.0.0", notes: ["Join accepted friends' active multiplayer sessions directly from each game's join-code field."] },
   { version: "7.5.16", notes: ["Uniform game card sizes across the Games tab."] },
   { version: "7.5.15", notes: ["Improved monster hearing, memory, corner stalking and attack collision."] },
@@ -1542,7 +1543,11 @@ const serverPresence = new Map();
 const seenServerGameInvites = new Set();
 const serverGameInviteReplies = new Map();
 const sentServerGameInvites = new Map();
-const lastAttempt = new Map();
+const outgoingPeerConnections = new Map();
+const outboundPeerConnections = new WeakSet();
+const peerRetryTimers = new Map();
+const peerRetryCounts = new Map();
+const PEER_CONNECT_TIMEOUT_MS = 3500;
 const requestLastSend = new Map();
 const REQUEST_RETRY_MS = 3000;
 function requestStatus(request) { return request.delivered ? "Delivered · waiting for acceptance" : "Pending delivery · waiting for a connection"; }
@@ -1753,14 +1758,31 @@ function startPeer() {
     return;
   }
   setNet("Disconnected — connecting...", false);
-  const current = new Peer(state.me.id, {config: discardPeerConfig()});
+  let current;
+  try { current = new Peer(state.me.id, {config: discardPeerConfig()}); }
+  catch {
+    setNet("Signaling unavailable — retrying...", false);
+    window.setTimeout(startPeer, PEER_CONNECT_TIMEOUT_MS);
+    return;
+  }
   peer = current;
+  let openTimer = window.setTimeout(() => {
+    if (peer === current && !current.open && !current.destroyed) {
+      setNet("Signaling timed out — retrying...", false);
+      restart(100);
+    }
+  }, PEER_CONNECT_TIMEOUT_MS);
+  let reconnectTimer = null;
   const restart = delay => {
+    clearTimeout(openTimer);
+    clearTimeout(reconnectTimer);
     if (peer === current) peer = null;
     try { current.destroy(); } catch {}
     window.setTimeout(startPeer, delay);
   };
   current.on("open", () => {
+    clearTimeout(openTimer);
+    clearTimeout(reconnectTimer);
     setNet("Connected", true);
     checkNetworkConnection();
     connectAll();
@@ -1769,7 +1791,12 @@ function startPeer() {
   current.on("call", call => discardCalls.incoming(call));
   current.on("disconnected", () => {
     setNet("Disconnected — reconnecting...", false);
-    window.setTimeout(() => { if (peer === current && !current.destroyed) try { current.reconnect(); } catch {} }, 3000);
+    clearTimeout(reconnectTimer);
+    try { current.reconnect(); }
+    catch { restart(100); return; }
+    reconnectTimer = window.setTimeout(() => {
+      if (peer === current && current.disconnected && !current.destroyed) restart(100);
+    }, PEER_CONNECT_TIMEOUT_MS);
   });
   current.on("error", error => {
     if (error.type === "peer-unavailable") { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
@@ -1778,16 +1805,43 @@ function startPeer() {
       restart(15000);
     } else {
       setNet("Disconnected — retrying...", false);
-      restart(6000);
+      restart(100);
     }
   });
 }
 
+function schedulePeerReconnect(id) {
+  if (peerRetryTimers.has(id) || peerBlocked || !state || !ownsAccountSession()) return;
+  const attempts = (peerRetryCounts.get(id) || 0) + 1;
+  peerRetryCounts.set(id, attempts);
+  const delay = attempts <= 8 ? 100 : 3500;
+  const timer = window.setTimeout(() => {
+    peerRetryTimers.delete(id);
+    connectTo(id);
+  }, delay);
+  peerRetryTimers.set(id, timer);
+}
+
 function connectTo(id) {
-  if (!peer || !peer.open || conns.get(id)?.conn.open) return;
-  if (Date.now() - (lastAttempt.get(id) || 0) < 9000) return;
-  lastAttempt.set(id, Date.now());
-  try { attach(peer.connect(id, { reliable: true })); } catch {}
+  if (!state || peerBlocked || !peer || !peer.open || peer.disconnected
+    || conns.get(id)?.conn.open || outgoingPeerConnections.has(id)) return;
+  const retryTimer = peerRetryTimers.get(id);
+  if (retryTimer) { clearTimeout(retryTimer); peerRetryTimers.delete(id); }
+  try {
+    const conn = peer.connect(id, { reliable: true });
+    const outgoing = { conn, timeout: null };
+    outboundPeerConnections.add(conn);
+    outgoingPeerConnections.set(id, outgoing);
+    outgoing.timeout = window.setTimeout(() => {
+      if (outgoingPeerConnections.get(id) !== outgoing) return;
+      outgoingPeerConnections.delete(id);
+      try { conn.close(); } catch {}
+      schedulePeerReconnect(id);
+    }, PEER_CONNECT_TIMEOUT_MS);
+    attach(conn);
+  } catch {
+    schedulePeerReconnect(id);
+  }
 }
 
 function wantedPeers() {
@@ -1827,6 +1881,12 @@ function greet(id) {
 function attach(conn) {
   const id = conn.peer;
   conn.on("open", () => {
+    const outgoing = outgoingPeerConnections.get(id);
+    if (outgoing?.conn === conn) {
+      clearTimeout(outgoing.timeout);
+      outgoingPeerConnections.delete(id);
+      peerRetryCounts.delete(id);
+    }
     const entry = { conn, lastSeen: Date.now(), verified: false, nonce: null };
     conns.set(id, entry);
     if (id === OFFICIAL_ID && !isOfficialSelf()) {
@@ -1843,6 +1903,12 @@ function attach(conn) {
     } catch {}
   });
   const gone = () => {
+    const outgoing = outgoingPeerConnections.get(id);
+    if (outgoing?.conn === conn) {
+      clearTimeout(outgoing.timeout);
+      outgoingPeerConnections.delete(id);
+    }
+    if (outboundPeerConnections.has(conn)) schedulePeerReconnect(id);
     if (conns.get(id)?.conn === conn){deadZoneRealtime.close(id);conns.delete(id);gameActivity.delete(id);clearFriendHostingFor(id);}
     notify();
   };
@@ -5226,6 +5292,7 @@ document.querySelector("#updateLogList").replaceChildren(...UPDATE_LOG.map(entry
   return section;
 }));
 document.querySelector("#updateLogOpen").addEventListener("click", () => updateLogModal.classList.remove("hidden"));
+document.querySelector("#versionNote").addEventListener("click", () => updateLogModal.classList.remove("hidden"));
 document.querySelector("#authUpdateLog").addEventListener("click", () => updateLogModal.classList.remove("hidden"));
 document.querySelector("#updateLogClose").addEventListener("click", () => updateLogModal.classList.add("hidden"));
 updateLogModal.addEventListener("click", event => { if (event.target === updateLogModal) updateLogModal.classList.add("hidden"); });

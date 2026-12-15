@@ -438,6 +438,7 @@
     if(!room || id!==hostId) return;
     if(data.type==='end') return home('The host closed the lobby.');
     if(data.type==='reject') return home('This lobby is full.');
+    if(data.type==='kicked') return home('The host removed you from the lobby.');
     if(data.type==='joined' && typeof data.id==='string' && !room.ready) {
       me=data.id;
       room.accept();
@@ -641,7 +642,13 @@
       const signature=JSON.stringify([state.people,state.fill,room?.ready]);
       if(rosterKey!==signature) {
         rosterKey=signature;
-        nodes.roster.replaceChildren(...state.people.map(({id,name})=>element('li',{},name+(id===me?' (you)':''))));
+        nodes.roster.replaceChildren(...state.people.map(({id,name})=>{
+          const item=element('li',{},name+(id===me?' (you)':''));
+          if(mode==='host'&&id!==me) item.append(button('Kick',()=>{
+            if(room?.kick(id)) paint(true);
+          }));
+          return item;
+        }));
         nodes.rosterCount.textContent=state.people.length+'/'+MAX_PLAYERS+' players'+(state.fill?' · '+(MAX_PLAYERS-state.people.length)+' NPC seats':' · 3 players required');
         if(nodes.start) nodes.start.disabled=!room?.ready || (!state.fill && state.people.length<3);
       }

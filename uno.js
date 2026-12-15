@@ -85,10 +85,19 @@ function unoBroadcast(payload) {
   uno.players.filter(id => id !== state.me.id).forEach(id => unoSend(id, payload));
 }
 
+function unoKickPlayer(id) {
+  if (!unoHost() || uno.phase !== "lobby" || id === uno.hostId || !uno.players.includes(id)) return;
+  (uno.kicked ||= new Set()).add(id);
+  unoSend(id, { t: "uno-unavailable", gameId: uno.id, reason: "The host removed you from the lobby." });
+  uno.players = uno.players.filter(player => player !== id);
+  unoBroadcast({ t: "uno-lobby", gameId: uno.id, players: uno.players, rules: uno.rules });
+  renderUno();
+}
+
 function unoInviteMissing() {
   const chat = unoChat();
   if (!chat) return;
-  chat.members.filter(id => id !== state.me.id && !uno.players.includes(id)).forEach(id => {
+  chat.members.filter(id => id !== state.me.id && !uno.players.includes(id) && !uno.kicked?.has(id)).forEach(id => {
     unoSend(id, { t: "uno-invite", gameId: uno.id, chatId: chat.id });
   });
 }
@@ -338,6 +347,10 @@ function unoHandle(from, data) {
     }
     case "uno-join": {
       if (!uno || !unoHost() || uno.id !== data.gameId) return true;
+      if (uno.kicked?.has(from)) {
+        unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "The host removed you from the lobby." });
+        return true;
+      }
       if (uno.phase !== "lobby") {
         unoSend(from, { t: "uno-unavailable", gameId: uno.id, reason: "That game has already started." });
         return true;
@@ -477,6 +490,11 @@ function unoPlayerChips(parent, withCounts) {
     const count = withCounts && uno.counts ? ` · ${uno.counts[id] ?? 0} 🂠` : "";
     if (withCounts && uno.counts && id !== state.me.id && (uno.counts[id] ?? 0) > (unoSeenCounts[id] ?? Infinity)) chip.classList.add("uno-chip-draw");
     chip.append(avatar, gameElement("span", "", `${unoName(id)}${id === uno.hostId ? " 👑" : ""}${count}`));
+    if (!withCounts && uno.phase === "lobby" && unoHost() && id !== uno.hostId) {
+      const kick = gameButton("Kick", () => unoKickPlayer(id));
+      kick.setAttribute("aria-label", `Remove ${unoName(id)} from the lobby`);
+      chip.append(kick);
+    }
     row.append(chip);
   });
   parent.append(row);
