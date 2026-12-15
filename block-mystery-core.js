@@ -256,31 +256,132 @@
 
     botInput(p) {
       const others = this.players.filter(q => q !== p && q.alive);
-      const killer = others.find(q => q.role === ROLE.murderer);
-      const nearest = others.sort((a,b) => distance(p,a)-distance(p,b))[0];
-      const sees = q => q && (!this.lightsOut || p.role===ROLE.murderer || distance(p,q)<5) && clearLine(this.map,p,q);
+      const sees = q => !!q && (!this.lightsOut || p.role===ROLE.murderer || distance(p,q)<5) && clearLine(this.map,p,q);
+      const visible = others.filter(sees);
+      const murderer = others.find(q => q.role===ROLE.murderer);
+      const visibleKiller = visible.find(q => q.role===ROLE.murderer && q.drawn);
       const mayAttack = this.time >= this.armedAt;
-      const hunt = mayAttack && p.role === ROLE.murderer && nearest;
-      const arrest = mayAttack && p.armed && p.role !== ROLE.murderer && killer && (this.witnessed || (killer.drawn && sees(killer)));
-      const flee = killer && killer.drawn && distance(p,killer) < 7 && sees(killer);
-      const target = hunt && nearest || arrest && killer;
-      const direct = target && sees(target) && distance(p,target) < (hunt ? 2.1 : 14);
-      if (this.time >= p.think) {
-        p.think = this.time + 1.2 + this.random()*1.3;
-        let destination = (this.random()<.65 ? target : null) || this.gun || this.coins[Math.floor(this.random()*this.coins.length)];
-        if (flee && !arrest && !hunt) {
-          const choices = this.shuffled(this.map.open).slice(0,16);
-          destination = choices.sort((a,b) => distance(b,killer)-distance(a,killer))[0];
-        }
-        destination ||= this.map.open[Math.floor(this.random()*this.map.open.length)];
-        p.path = route(this.map,p,destination);
+      const isKiller = p.role === ROLE.murderer;
+      const knownKiller = p.knownKillerUntil > this.time && murderer;
+      if (visibleKiller) {
+        p.knownKillerId = visibleKiller.id;
+        p.knownKillerUntil = this.time + 9;
+        p.lastThreat = {x:visibleKiller.x,z:visibleKiller.z,at:this.time};
       }
-      if (p.path[0] && distance(p,p.path[0]) < .35) p.path.shift();
-      const goal = direct ? target : p.path[0];
-      const angle = goal ? Math.atan2(goal.x-p.x,goal.z-p.z) : p.yaw;
-      const attack = !!direct && this.time >= p.cooldown && this.random() < (hunt ? .035 : .025);
-      if (attack) p.drawn = true;
-      return {x:0,z:goal && !(direct && !hunt) ? 1 : 0,yaw:attack ? angle+(this.random()-.5)*(hunt ? 2.4 : .85) : angle,pitch:attack && !hunt ? (this.random()-.5)*.18 : 0,attack};
+      const killerKnown = !!(visibleKiller || knownKiller);
+      const threat = visibleKiller || (killerKnown ? murderer : null);
+      const threatDistance = threat ? distance(p,threat) : Infinity;
+      const flee = !isKiller && threat && threatDistance < (p.role===ROLE.sheriff && p.armed ? 5.5 : 9);
+      const target = isKiller
+        ? visible.filter(q => q.id !== p.id).sort((a,b)=>distance(p,a)-distance(p,b))[0]
+        : p.role===ROLE.sheriff && mayAttack && p.armed && visibleKiller ? visibleKiller : null;
+      const targetDistance = target ? distance(p,target) : Infinity;
+      const canEngage = !!target && targetDistance <= (isKiller ? 2.15 : 18) && sees(target);
+      const canShoot = canEngage && mayAttack && this.time >= p.cooldown;
+      let destination = null;
+      let movement = {x:0,z:1};
+      let urgency = false;
+
+      // A visible threat takes priority over loot. Pick a reachable position with
+      // distance, cover, and escape-room scoring instead of fleeing at random.
+      if (flee && !canShoot) {
+        urgency = true;
+        const candidates = this.shuffled(this.map.open).slice(0, Math.min(36,this.map.open.length));
+        let bestScore = -Infinity;
+        for (const spot of candidates) {
+          const path = route(this.map,p,spot);
+          if (!path.length) continue;
+          const separation = distance(spot,threat);
+          const exposed = clearLine(this.map,spot,threat) ? 1 : 0;
+          const nearbySpace = this.map.open.filter(cell=>distance(cell,spot)<5).length;
+          const score = separation*1.8 - exposed*3 + Math.min(nearbySpace,18)*.12 - path.length*.22;
+          if (score > bestScore) { bestScore=score; destination=spot; }
+        }
+      }
+
+      // Murderers pursue only targets they can currently see; civilians and the
+      // Sheriff do not receive the killer's location through hidden game state.
+      if (!destination && isKiller && target) destination=target;
+      if (!destination && p.role===ROLE.sheriff && !p.armed && this.gun) destination=this.gun;
+      if (!destination && p.role===ROLE.innocent && this.gun && !p.armed && visibleKiller===undefined) {
+        const nearbyThreat=visible.some(q=>q.role===ROLE.murderer);
+        if (!nearbyThreat) destination=this.gun;
+      }
+
+      // Choose reachable coins by path cost, with a small preference for safer routes.
+      if (!destination && !canShoot && this.coins.length) {
+        let best=null,bestCost=Infinity;
+        for (const coin of this.coins) {
+          const path=route(this.map,p,coin);
+          if (!path.length) continue;
+          const cost=path.length + (visible.some(q=>q.role===ROLE.murderer && distance(q,coin)<7)?8:0);
+          if(cost<bestCost){bestCost=cost;best=coin;}
+        }
+        destination=best;
+      }
+      if (!destination && !canShoot) {
+        const candidates=this.shuffled(this.map.open).slice(0,24);
+        destination=candidates.sort((a,b)=>distance(b,p)-distance(a,p))[0] || this.map.open[0];
+      }
+
+      const repath = this.time >= (p.think||0) || urgency || (destination && p.goalId!==destination.id && destination!==p.goal);
+      if (repath) {
+        p.think=this.time+(urgency?.35:.65)+this.random()*.35;
+        p.goal=destination;
+        p.path=destination ? route(this.map,p,destination) : [];
+      }
+      if (p.path?.[0] && distance(p,p.path[0])<.48) p.path.shift();
+
+      let goal = canShoot ? target : p.path?.[0];
+      let angle = goal ? Math.atan2(goal.x-p.x,goal.z-p.z) : p.yaw;
+      let x=0,z=goal?1:0;
+      if (flee && !canShoot && threat) {
+        // Keep the threat in view while backing toward the selected escape route.
+        angle=Math.atan2(threat.x-p.x,threat.z-p.z);
+        const escape=p.path?.[0];
+        if(escape) {
+          const escapeAngle=Math.atan2(escape.x-p.x,escape.z-p.z);
+          x=Math.sin(deltaAngle(angle,escapeAngle));
+          z=Math.cos(deltaAngle(angle,escapeAngle));
+        } else z=-1;
+      } else if (canShoot && !isKiller) {
+        // Sheriff holds a useful firing distance and retreats if the killer closes.
+        if(targetDistance<5.5) z=-1;
+        else if(targetDistance>11) z=1;
+        else z=0;
+      }
+
+      let ability='';
+      if(isKiller && p.armed) {
+        if(canEngage && targetDistance>5 && this.time >= (p.rushCooldown||0)) {
+          p.rushUntil=this.time+3;
+          p.rushCooldown=this.time+18;
+        }
+        if(!target && visible.length===0 && this.time >= (p.senseCooldown||0)) {
+          p.senseUntil=this.time+4;
+          p.senseCooldown=this.time+25;
+        }
+        const remaining=this.deadline-this.time;
+        if(!this.lightsOut && !this.oxygenOut && this.time >= (p.lightsCooldown||0) &&
+          (remaining<65 || others.filter(q=>q.role!==ROLE.murderer).length>=4)) {
+          this.lightsOut=true;
+          this.oxygenOut=false;
+          this.oxygenDeadline=0;
+          this.repair=null;
+          p.lightsCooldown=this.time+30;
+        }
+      }
+
+      let attack=false;
+      if(canShoot) {
+        const accuracy=isKiller ? (targetDistance<1.5?.9:.68) : (targetDistance<7?.88:.7);
+        attack=this.random()<accuracy;
+        if(attack) {
+          p.drawn=true;
+          angle += (this.random()-.5)*(isKiller?.28:.12);
+        }
+      }
+      return {x,z,yaw:angle,pitch:0,attack,ability};
     }
 
     attack(p, throwing=false) {
