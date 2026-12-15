@@ -482,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.4";
+const APP_VERSION = "8.2.5";
 const UPDATE_LOG = [
+  { version: "8.2.5", notes: ["Peer signaling now has one delayed startup retry and one in-place reconnect per disconnect, without an automatic retry loop. Game-joining retries remain enabled."] },
   { version: "8.2.4", notes: ["Peer signaling now makes one in-place reconnect attempt per disconnect; it never enters a destroy/recreate loop. Game-joining retries remain enabled."] },
   { version: "8.2.3", notes: ["Removed automatic retries for app-level Peer signaling. Use Retry connections to restart it manually; game-joining retries remain enabled."] },
   { version: "8.2.2", notes: ["Peer signaling no longer automatically destroys and recreates the shared peer. Use Retry connections for a manual reset; game-joining retries remain enabled."] },
@@ -1569,6 +1570,8 @@ let peer = null;
 let peerBlocked = false;
 let peerSignalingConnected = false;
 let peerReconnectAttempted = false;
+let peerStartupRetryTimer = 0;
+let peerStartupRetryUsed = false;
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
@@ -1588,12 +1591,17 @@ function setNet(text, good) {
     : connected ? networkStatusText : networkStatusText;
   if (dot) dot.classList.toggle("online", connected);
 }
-function restartPeerManually() {
+function restartPeerManually(automatic = false) {
   if (!state || peerBlocked) return false;
+  window.clearTimeout(peerStartupRetryTimer);
+  peerStartupRetryTimer = 0;
+  if (!automatic) {
+    peerStartupRetryUsed = false;
+    peerReconnectAttempted = false;
+  }
   const previous = peer;
   peer = null;
   peerSignalingConnected = false;
-  peerReconnectAttempted = false;
   try { previous?.destroy(); } catch {}
   startPeer();
   return true;
@@ -1799,9 +1807,23 @@ function startPeer() {
   peer = current;
   peerSignalingConnected = false;
   peerReconnectAttempted = false;
+  peerStartupRetryTimer = window.setTimeout(() => {
+    peerStartupRetryTimer = 0;
+    if (peer !== current || peerSignalingConnected) return;
+    if (peerStartupRetryUsed) {
+      setNet("Peer signaling is still disconnected — use Retry connections.", false);
+      return;
+    }
+    peerStartupRetryUsed = true;
+    setNet("Peer signaling is slow — retrying once...", false);
+    restartPeerManually(true);
+  }, 30000);
   current.on("open", () => {
     if (peer !== current) return;
+    window.clearTimeout(peerStartupRetryTimer);
+    peerStartupRetryTimer = 0;
     peerSignalingConnected = true;
+    peerStartupRetryUsed = false;
     peerReconnectAttempted = false;
     setNet("Connected", true);
     checkNetworkConnection();
@@ -3463,7 +3485,8 @@ async function signOutForTakeover() {
   document.querySelector("#updateLogModal")?.classList.add("hidden");
   peerBlocked = true;
   peerSignalingConnected = false;
-  peerReconnectAttempted = false;
+  window.clearTimeout(peerStartupRetryTimer);
+  peerStartupRetryTimer = 0;
   discardCalls.end();
   const retiringPeer = peer;
   peer = null;
@@ -3517,6 +3540,7 @@ async function enterApp() {
   leavingAccount = false;
   peerSignalingConnected = false;
   peerReconnectAttempted = false;
+  peerStartupRetryUsed = false;
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
