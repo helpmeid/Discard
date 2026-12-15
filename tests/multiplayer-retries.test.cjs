@@ -116,7 +116,7 @@ function makeAppPeerHarness() {
     clearTimeout,
     console
   };
-  const functions = ["restartPeerManually", "startPeer"]
+  const functions = ["reconnectPeer", "restartPeerManually", "startPeer"]
     .map(name => {
       const match = appSource.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, "m"));
       assert.ok(match, `Expected app.js to define ${name}`);
@@ -129,6 +129,7 @@ function makeAppPeerHarness() {
     let state = { me: { id: "local-profile" } };
     let currentUser = { id: "local-profile" };
     let peerSignalingConnected = false;
+    let peerReconnectAttempted = false;
     function setNet() {}
     function checkNetworkConnection() {}
     function connectAll() {}
@@ -138,6 +139,7 @@ function makeAppPeerHarness() {
     ${functions}
     globalThis.api = {
       startPeer,
+      reconnectPeer,
       restartPeerManually,
       getPeer: () => peer,
       isSignalingConnected: () => peerSignalingConnected
@@ -258,7 +260,7 @@ test("Block Mystery waits before retrying a peer-unavailable response", async ()
   room.close();
 });
 
-test("app signaling does not automatically retry after disconnection", () => {
+test("app signaling retries once in place per disconnect without recreating the peer", () => {
   const { api, Peer, advance } = makeAppPeerHarness();
   api.startPeer();
   const peer = Peer.instances[0];
@@ -267,11 +269,23 @@ test("app signaling does not automatically retry after disconnection", () => {
   peer.disconnected = true;
   peer.emit("disconnected");
 
+  assert.equal(peer.reconnectCalls, 1);
+  assert.equal(peer.disconnected, false);
+
+  peer.disconnected = true;
+  peer.emit("disconnected");
   advance(30000);
-  assert.equal(peer.reconnectCalls, 0);
+  assert.equal(peer.reconnectCalls, 1);
   assert.equal(peer.destroyed, false);
   assert.equal(api.getPeer(), peer);
   assert.equal(api.isSignalingConnected(), false);
+
+  peer.disconnected = false;
+  peer.open = true;
+  peer.emit("open");
+  peer.disconnected = true;
+  peer.emit("disconnected");
+  assert.equal(peer.reconnectCalls, 2);
 });
 
 test("app signaling leaves a slow initial peer alive", () => {

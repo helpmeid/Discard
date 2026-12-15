@@ -482,8 +482,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "8.2.3";
+const APP_VERSION = "8.2.4";
 const UPDATE_LOG = [
+  { version: "8.2.4", notes: ["Peer signaling now makes one in-place reconnect attempt per disconnect; it never enters a destroy/recreate loop. Game-joining retries remain enabled."] },
   { version: "8.2.3", notes: ["Removed automatic retries for app-level Peer signaling. Use Retry connections to restart it manually; game-joining retries remain enabled."] },
   { version: "8.2.2", notes: ["Peer signaling no longer automatically destroys and recreates the shared peer. Use Retry connections for a manual reset; game-joining retries remain enabled."] },
   { version: "8.2.1", notes: ["Slower peer connections now have up to 10 seconds to establish before retrying; retries back off so clients can reach hosts that are still coming online."] },
@@ -1567,6 +1568,7 @@ function deliverFriendRequest(id, force = false) {
 let peer = null;
 let peerBlocked = false;
 let peerSignalingConnected = false;
+let peerReconnectAttempted = false;
 const onlineWindow = 35000;
 
 let networkProbeOk = false;
@@ -1591,8 +1593,20 @@ function restartPeerManually() {
   const previous = peer;
   peer = null;
   peerSignalingConnected = false;
+  peerReconnectAttempted = false;
   try { previous?.destroy(); } catch {}
   startPeer();
+  return true;
+}
+function reconnectPeer(current = peer) {
+  if (!current || peer !== current || current.destroyed || !current.disconnected || peerReconnectAttempted) return false;
+  peerReconnectAttempted = true;
+  setNet("Disconnected — reconnecting...", false);
+  try { current.reconnect(); }
+  catch {
+    setNet("Peer signaling disconnected — use Retry connections.", false);
+    return false;
+  }
   return true;
 }
 async function checkNetworkConnection() {
@@ -1629,6 +1643,7 @@ window.addEventListener("online", () => {
   networkProbeOk = false;
   setNet("Disconnected — checking connection", false);
   if (!peer) startPeer();
+  else if (peer.disconnected) reconnectPeer(peer);
   checkNetworkConnection();
 });
 window.setInterval(() => {
@@ -1783,9 +1798,11 @@ function startPeer() {
   }
   peer = current;
   peerSignalingConnected = false;
+  peerReconnectAttempted = false;
   current.on("open", () => {
     if (peer !== current) return;
     peerSignalingConnected = true;
+    peerReconnectAttempted = false;
     setNet("Connected", true);
     checkNetworkConnection();
     connectAll();
@@ -1795,7 +1812,8 @@ function startPeer() {
   current.on("disconnected", () => {
     if (peer !== current) return;
     peerSignalingConnected = false;
-    setNet("Disconnected — use Retry connections.", false);
+    setNet("Disconnected — reconnecting...", false);
+    reconnectPeer(current);
   });
   current.on("error", error => {
     if (peer !== current) return;
@@ -3445,6 +3463,7 @@ async function signOutForTakeover() {
   document.querySelector("#updateLogModal")?.classList.add("hidden");
   peerBlocked = true;
   peerSignalingConnected = false;
+  peerReconnectAttempted = false;
   discardCalls.end();
   const retiringPeer = peer;
   peer = null;
@@ -3497,6 +3516,7 @@ function lockAccount(db, { force = false } = {}) {
 async function enterApp() {
   leavingAccount = false;
   peerSignalingConnected = false;
+  peerReconnectAttempted = false;
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
