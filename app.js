@@ -532,8 +532,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.4";
+const APP_VERSION = "9.1.5";
 const UPDATE_LOG = [
+  { version: "9.1.5", notes: ["The sidebar shows Connected only while a peer-to-peer connection is active."] },
   { version: "9.1.4", notes: ["Upgraded Block Mystery bots with role-aware decisions, smarter pursuit and escape routes, better target awareness, and tactical Murderer abilities."] },
   { version: "9.1.3", notes: ["Improved Join Friend reliability with real connection confirmation, clearer retry feedback, and stronger Block Mystery lobby handling."] },
   { version: "9.1.2", notes: ["Added a local PeerJS 1.5.4 backup when unpkg.com cannot load."] },
@@ -1638,23 +1639,44 @@ let networkProbeTime = 0;
 let networkProbeLastError = null;
 let networkStatusText = "Disconnected — checking connection";
 let networkStatusGood = false;
-function setNet(text, good) {
-  networkStatusText = text;
-  networkStatusGood = Boolean(good);
-  const connected = navigator.onLine !== false && networkProbeOk && networkStatusGood;
+let peerStatusText = "Disconnected — connecting...";
+let peerSignalingReady = false;
+
+function hasActivePeerConnection() {
+  for (const { conn } of conns.values()) {
+    if (!conn.open) continue;
+    const rtc = conn.peerConnection;
+    if (rtc?.connectionState && rtc.connectionState !== "connected") continue;
+    if (rtc?.iceConnectionState && !["connected", "completed"].includes(rtc.iceConnectionState)) continue;
+    return true;
+  }
+  return false;
+}
+
+function renderNetworkStatus() {
+  const online = navigator.onLine !== false;
+  const signaling = peerSignalingReady && peer?.open && !peer.disconnected && !peer.destroyed;
+  networkStatusGood = Boolean(online && signaling && hasActivePeerConnection());
+  if (!online) networkStatusText = "Disconnected — device offline";
+  else if (networkStatusGood) networkStatusText = peerStatusText;
+  else if (signaling) networkStatusText = "Disconnected — no peers connected";
+  else if (peerSignalingReady) networkStatusText = "Disconnected — reconnecting...";
+  else networkStatusText = peerStatusText;
   const label = document.querySelector("#netText");
   const dot = document.querySelector("#netDot");
-  if (label) label.textContent = navigator.onLine === false
-    ? "Disconnected — device offline"
-    : !networkProbeOk ? "Disconnected — checking connection"
-    : connected ? networkStatusText : networkStatusText;
-  if (dot) dot.classList.toggle("online", connected);
+  if (label) label.textContent = networkStatusText;
+  if (dot) dot.classList.toggle("online", networkStatusGood);
+}
+
+function setNet(text, signalingReady) {
+  peerStatusText = text;
+  peerSignalingReady = signalingReady;
+  renderNetworkStatus();
 }
 async function checkNetworkConnection() {
   if (networkProbeRunning) return;
   if (navigator.onLine === false) {
     networkProbeOk = false;
-    setNet("Disconnected — device offline", false);
     return;
   }
   networkProbeRunning = true;
@@ -1668,13 +1690,11 @@ async function checkNetworkConnection() {
     networkProbeOk = true;
     networkProbeTime = Date.now();
     networkProbeLastError = null;
-    setNet(peer?.open && !peer.disconnected ? "Connected" : "Disconnected — reconnecting...", Boolean(peer?.open && !peer.disconnected));
     if ((!peer || peer.destroyed) && currentUser) startPeer();
     else if (peer?.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {}
   } catch (error) {
     networkProbeOk = false;
     networkProbeLastError = error?.message || "Network probe failed.";
-    setNet("Disconnected — network unreachable", false);
   } finally {
     window.clearTimeout(timeout);
     networkProbeRunning = false;
@@ -1682,11 +1702,11 @@ async function checkNetworkConnection() {
 }
 window.addEventListener("offline", () => {
   networkProbeOk = false;
-  setNet("Disconnected — device offline", false);
+  renderNetworkStatus();
 });
 window.addEventListener("online", () => {
   networkProbeOk = false;
-  setNet("Disconnected — checking connection", false);
+  renderNetworkStatus();
   checkNetworkConnection();
 });
 window.setInterval(() => {
@@ -2158,6 +2178,7 @@ function startPeer() {
     window.setTimeout(startPeer, delay);
   };
   current.on("open", () => {
+    if (peer !== current) return;
     peerLastError = null;
     peerLastErrorAt = 0;
     setNet("Connected", true);
@@ -2166,11 +2187,16 @@ function startPeer() {
   });
   current.on("connection", attach);
   current.on("call", call => discardCalls.incoming(call));
+  current.on("close", () => {
+    if (peer === current) setNet("Disconnected — reconnecting...", false);
+  });
   current.on("disconnected", () => {
+    if (peer !== current) return;
     setNet("Disconnected — reconnecting...", false);
     window.setTimeout(() => { if (peer === current && !current.destroyed) try { current.reconnect(); } catch {} }, 3000);
   });
   current.on("error", error => {
+    if (peer !== current) return;
     if (error.type !== "peer-unavailable") {
       peerLastError = error.type || error.message || "Peer signaling error";
       peerLastErrorAt = Date.now();
@@ -2229,9 +2255,14 @@ function greet(id) {
 
 function attach(conn) {
   const id = conn.peer;
+  let rtc;
   conn.on("open", () => {
     const entry = { conn, lastSeen: Date.now(), verified: false, nonce: null };
     conns.set(id, entry);
+    rtc = conn.peerConnection;
+    rtc?.addEventListener("connectionstatechange", renderNetworkStatus);
+    rtc?.addEventListener("iceconnectionstatechange", renderNetworkStatus);
+    renderNetworkStatus();
     if (id === OFFICIAL_ID && !isOfficialSelf()) {
       entry.nonce = randomId(32);
       try { conn.send({ t: "challenge", nonce: entry.nonce }); } catch {}
@@ -2246,7 +2277,10 @@ function attach(conn) {
     } catch {}
   });
   const gone = () => {
+    rtc?.removeEventListener("connectionstatechange", renderNetworkStatus);
+    rtc?.removeEventListener("iceconnectionstatechange", renderNetworkStatus);
     if (conns.get(id)?.conn === conn){deadZoneRealtime.close(id);conns.delete(id);gameActivity.delete(id);clearFriendHostingFor(id);}
+    renderNetworkStatus();
     notify();
   };
   conn.on("close", gone);
