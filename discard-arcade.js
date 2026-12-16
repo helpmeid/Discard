@@ -45,6 +45,8 @@
     }
 
     function showModes(message = "") {
+      stop?.();
+      stop = null;
       leaveMatch();
       computer = false;
       clearTimeout(computerTimer);
@@ -53,7 +55,7 @@
       lobby.replaceChildren();
       actions.replaceChildren();
       play.replaceChildren();
-      rules.textContent = threePlayers ? "Host a game for three with a five-digit code, or share this device."
+      rules.textContent = threePlayers ? "Steer chess pieces in real time. Host online for three players or play on this device."
         : "Play against the computer, share a five-digit lobby code, or take turns on this device.";
       status.textContent = message;
       const input = document.createElement("input");
@@ -125,6 +127,13 @@
         return false;
       };
       const broadcast = message => [...guests].every(seat => send(message, seat));
+      if (threePlayers) {
+        session.sendControl = control => send({ type: "control", round: session.round, control }, 0);
+        session.sendState = state => {
+          const update = { type: "state", round: session.round, state };
+          for (const seat of guests) session.room.send(update, seat);
+        };
+      }
       const clearPending = () => {
         session.pending = false;
         clearTimeout(session.ackTimer);
@@ -138,17 +147,15 @@
         codeLabel.textContent = "Code " + code + " · You are " + colors[session.role];
         begin();
       };
-      const advance = (move, seat) => {
-        if (!ruleset.apply(move, seat)) return false;
+      const advance = move => {
+        if (!ruleset.apply(move)) return false;
         session.ply++;
         return true;
       };
-      const acceptMove = (move, seat) => {
+      const acceptMove = move => {
         const ply = session.ply;
-        if (!advance(move, seat)) return false;
-        const accepted = { type: "accepted", round: session.round, ply, move };
-        if (threePlayers) accepted.seat = seat;
-        broadcast(accepted);
+        if (!advance(move)) return false;
+        broadcast({ type: "accepted", round: session.round, ply, move });
         return true;
       };
       const showWaiting = count => { status.textContent = `${count} of 3 players joined. Waiting for ${3 - count} more…`; };
@@ -164,7 +171,7 @@
       session.submit = move => {
         if (!canAct()) return;
         if (host) {
-          acceptMove(move, session.role);
+          acceptMove(move);
         } else {
           session.pending = true;
           if (send({ type: "move", round: session.round, ply: session.ply, move })) {
@@ -176,7 +183,7 @@
 
       try {
         session.room = window.makeDiscardBoardLobby({
-          game: threePlayers ? `${game}-v2` : game, code, host, players: colors.length,
+          game: threePlayers ? `${game}-v3` : game, code, host, players: colors.length,
           accepting: () => match === session && !session.round,
           ready: () => {
             if (match !== session || session.round) return;
@@ -207,9 +214,7 @@
               return;
             }
             reset.hidden = true;
-            if (ruleset.forfeit(seat)) {
-              broadcast({ type: "forfeit", round: session.round, ply: session.ply++, seat });
-            }
+            ruleset.forfeit(seat);
           } : null,
           failed: fail,
           received: (message, seat) => {
@@ -234,24 +239,23 @@
               }
             }
             if (!ruleset || message.round !== session.round) return;
+            if (threePlayers) {
+              if (host && guests.has(seat) && message.type === "control") ruleset.control(seat, message.control);
+              if (!host && message.type === "state") ruleset.receiveState(message.state);
+              return;
+            }
+            if (message.ply !== session.ply) return;
             if (host && guests.has(seat) && message.type === "move") {
-              // Three-player proposals can cross other moves in flight. Validate them on the host's latest board.
-              if (!threePlayers && message.ply !== session.ply) return;
-              const proposed = message.move;
-              const move = threePlayers ? { from: proposed?.from, to: proposed?.to, promotion: proposed?.promotion } : proposed;
-              if ((threePlayers || ruleset.turn() === seat) && acceptMove(move, seat)) return;
+              if (ruleset.turn() === seat && acceptMove(message.move)) return;
               send({ type: "illegal", round: session.round, ply: session.ply }, seat);
-            } else if (!host && message.ply === session.ply) {
+            } else if (!host) {
               if (message.type === "accepted") {
-                if (!threePlayers || message.seat === session.role) clearPending();
-                if (!advance(message.move, message.seat)) fail("The boards lost sync. Open or join a new lobby.");
-              } else if (threePlayers && message.type === "forfeit") {
-                if (ruleset.forfeit(message.seat)) session.ply++;
-                else fail("The boards lost sync. Open or join a new lobby.");
+                clearPending();
+                if (!advance(message.move)) fail("The boards lost sync. Open or join a new lobby.");
               } else if (message.type === "illegal") {
                 clearPending();
                 ruleset.refresh?.();
-                if (!threePlayers || ruleset.canMove(session.role)) status.textContent = "That move was rejected. Try again.";
+                status.textContent = "That move was rejected. Try again.";
               }
             }
           }
@@ -263,8 +267,7 @@
 
     function canAct() {
       if (!match) return !computer || ruleset?.turn() === 0;
-      if (!ruleset || match.pending) return false;
-      return threePlayers ? ruleset.canMove(match.role) : ruleset.turn() === match.role;
+      return !match.pending && ruleset?.turn() === match.role;
     }
 
     function submit(move) {
@@ -603,149 +606,267 @@
     }
 
     function threePlayerChess() {
-      rules.textContent = "Pawns advance away from their home side. Checkmate knocks a player out. Last player standing wins.";
+      rules.textContent = "Select a piece. Hold WASD, the arrow keys, or the on-screen arrows to walk. Walk into an enemy piece to capture it. Protect your king.";
       const { ThreePlayerChess, WIDTH, HEIGHT, isSquare } = threeChess;
       const engine = new ThreePlayerChess();
-      const seat = match?.role ?? 0;
+      const session = match;
+      const remote = session && !session.host;
+      const seat = session?.role ?? 0;
       const columns = seat === 0 ? WIDTH : HEIGHT;
+      const rows = seat === 0 ? HEIGHT : WIDTH;
       const board = grid(columns, "arcade-three-chess", `3-player chessboard, ${colors[seat]} at the bottom`);
+      board.style.setProperty("--rows", rows);
+
+      function displayPosition(x, y) {
+        if (seat === 1) return [y, WIDTH - x];
+        if (seat === 2) return [HEIGHT - y, x];
+        return [x, y];
+      }
+
       const roster = document.createElement("ul");
       roster.className = "three-chess-roster";
       roster.setAttribute("aria-label", "Players");
       const badges = colors.map((color, index) => {
         const badge = document.createElement("li");
         badge.dataset.color = index;
-        badge.textContent = color;
-        badge.toggleAttribute("data-you", Boolean(match && index === seat));
+        badge.toggleAttribute("data-you", Boolean(session && index === seat));
         roster.append(badge);
         return badge;
       });
       play.prepend(roster);
 
-      const cells = new Map();
-      const visibleSquares = new Map();
+      for (let square = 0; square < WIDTH * HEIGHT; square++) {
+        if (!isSquare(square)) continue;
+        const [x, y] = displayPosition(square % WIDTH + 0.5, Math.floor(square / WIDTH) + 0.5);
+        const tile = document.createElement("div");
+        tile.className = (Math.floor(x) + Math.floor(y)) % 2 ? "arcade-dark" : "arcade-light";
+        tile.style.gridArea = `${Math.ceil(y)} / ${Math.ceil(x)}`;
+        tile.setAttribute("aria-hidden", "true");
+        board.append(tile);
+      }
+
+      let state = engine.snapshot();
       let selected = null;
-      let promotion = null;
-      let focusSquare = engine.position.findIndex(piece => piece?.color === seat && piece.type === "k");
+      const pressed = new Map();
+      const remoteInput = new Map();
+      let lastControlSent = 0;
+      let lastStateSent = 0;
+      const pieces = engine.pieces.map(({ id, color, type }) => {
+        const node = button(chessSymbols[type] + "\uFE0E", () => selectPiece(id), "three-chess-piece");
+        node.dataset.piece = id;
+        node.dataset.color = color;
+        node.setAttribute("aria-label", `${colors[color]} ${chessNames[type]}`);
+        if (session && color !== seat) {
+          node.tabIndex = -1;
+          node.setAttribute("aria-disabled", "true");
+        }
+        board.append(node);
+        return { node, color, type, x: null, y: null };
+      });
 
-      const layout = engine.position.flatMap((_, square) => {
-        if (!isSquare(square)) return [];
-        const x = square % WIDTH;
-        const y = Math.floor(square / WIDTH);
-        if (seat === 1) return [{ square, x: y, y: WIDTH - 1 - x }];
-        if (seat === 2) return [{ square, x: HEIGHT - 1 - y, y: x }];
-        return [{ square, x, y }];
-      }).sort((a, b) => a.y - b.y || a.x - b.x);
-
-      function focusCell(square) {
-        cells.get(focusSquare).node.tabIndex = -1;
-        focusSquare = square;
-        cells.get(square).node.tabIndex = 0;
-      }
-
-      function canSelect(square) {
-        const piece = engine.position[square];
-        return piece && (!match || piece.color === seat);
-      }
-
-      function select(square) {
-        if (!canAct() || engine.result || promotion !== null) return;
-        const options = selected === null ? [] : engine.legalMoves(selected).filter(move => move.to === square);
-        if (options.length > 1) {
-          promotion = square;
-          draw();
-          actions.replaceChildren(...options.map(move => button(`Promote to ${chessNames[move.promotion]}`, () => choose(move))));
-          actions.firstElementChild.focus();
-        } else if (options.length) {
-          choose(options[0]);
-        } else {
-          selected = canSelect(square) && selected !== square ? square : null;
-          draw();
+      function sendControl(control) {
+        if (remote) {
+          lastControlSent = performance.now();
+          session.sendControl(control);
+        } else if (selected !== null) {
+          engine.setControl(pieces[selected].color, control);
         }
       }
 
-      function choose({ from, to, promotion: piece }) {
-        if (!canAct()) return;
-        clearSelection();
-        submit({ from, to, promotion: piece });
+      function steer() {
+        if (selected === null) return;
+        let dx = 0;
+        let dy = 0;
+        for (const [x, y] of pressed.values()) {
+          dx += x;
+          dy += y;
+        }
+        dx = Math.sign(dx);
+        dy = Math.sign(dy);
+        if (seat === 1) [dx, dy] = [-dy, dx];
+        if (seat === 2) [dx, dy] = [dy, -dx];
+        sendControl(dx || dy ? { id: selected, dx, dy } : null);
       }
 
-      function clearSelection() {
-        if (promotion !== null && actions.contains(document.activeElement)) cells.get(focusSquare).node.focus();
-        selected = null;
-        promotion = null;
-        actions.replaceChildren();
+      function press(key, direction) {
+        if (selected === null || pressed.has(key)) return;
+        pressed.set(key, direction);
+        steer();
       }
 
-      for (const { square, x, y } of layout) {
-        const coordinate = "abcdefghijkl"[square % WIDTH] + (HEIGHT - Math.floor(square / WIDTH));
-        const node = cell(board, coordinate, () => select(square), (x + y) % 2 ? "arcade-dark" : "arcade-light");
-        node.dataset.square = coordinate;
-        node.style.gridArea = `${y + 1} / ${x + 1}`;
-        node.tabIndex = square === focusSquare ? 0 : -1;
-        const symbol = document.createElement("span");
-        symbol.setAttribute("aria-hidden", "true");
-        node.append(symbol);
-        node.onfocus = () => focusCell(square);
-        node.onkeydown = event => {
-          const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-          if (!direction) return;
+      function release(key) {
+        if (pressed.delete(key)) steer();
+      }
+
+      function releaseAll() {
+        if (!pressed.size) return;
+        pressed.clear();
+        steer();
+      }
+
+      function selectPiece(id) {
+        const piece = pieces[id];
+        if (!state.positions[id] || state.result || (session && piece.color !== seat)) return;
+        if (selected !== null && pressed.size) sendControl(null);
+        selected = selected === id ? null : id;
+        if (selected === null) pressed.clear();
+        else {
+          pieces[selected].node.focus({ preventScroll: true });
+          if (pressed.size) steer();
+        }
+        draw();
+      }
+
+      const directions = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
+      const keyDirections = { w: "up", a: "left", s: "down", d: "right", arrowup: "up", arrowleft: "left", arrowdown: "down", arrowright: "right" };
+      const pad = document.createElement("div");
+      pad.className = "three-chess-dpad";
+      pad.setAttribute("role", "group");
+      pad.setAttribute("aria-label", "Walk controls");
+      const arrows = Object.entries({ up: "↑", left: "←", down: "↓", right: "→" }).map(([name, arrow]) => {
+        const node = button(arrow, null);
+        node.dataset.direction = name;
+        node.setAttribute("aria-label", `Walk ${name}`);
+        node.onpointerdown = event => {
           event.preventDefault();
-          const next = visibleSquares.get(`${x + direction[0]},${y + direction[1]}`);
-          if (next !== undefined) cells.get(next).node.focus();
+          node.setPointerCapture(event.pointerId);
+          press(event.pointerId, directions[name]);
         };
-        cells.set(square, { node, symbol, coordinate });
-        visibleSquares.set(`${x},${y}`, square);
+        node.onpointerup = node.onpointercancel = node.onlostpointercapture = event => release(event.pointerId);
+        node.onkeydown = event => {
+          if (event.key !== " " && event.key !== "Enter") return;
+          event.preventDefault();
+          press(name, directions[name]);
+        };
+        node.onkeyup = event => {
+          if (event.key === " " || event.key === "Enter") release(name);
+        };
+        node.onblur = () => release(name);
+        pad.append(node);
+        return node;
+      });
+      play.append(pad);
+
+      function onKeyDown(event) {
+        const key = event.key.toLowerCase();
+        const direction = directions[keyDirections[key]];
+        if (!direction || selected === null || event.ctrlKey || event.altKey || event.metaKey) return;
+        event.preventDefault();
+        press(key, direction);
+      }
+
+      function onKeyUp(event) {
+        release(event.key.toLowerCase());
+      }
+
+      function onFocusOut(event) {
+        if (!dialog.contains(event.relatedTarget)) releaseAll();
+      }
+
+      function onVisibilityChange() {
+        if (document.hidden) releaseAll();
       }
 
       function draw() {
-        const { result, lastMove } = engine;
-        if (selected !== null && (result || !canSelect(selected))) clearSelection();
-        const options = selected === null ? [] : engine.legalMoves(selected);
-        if (promotion !== null && !options.some(move => move.to === promotion)) clearSelection();
-        const targets = new Set(selected === null ? [] : options.map(move => move.to));
-        const checked = colors.map((_, color) => engine.inCheck(color));
-        let message = "Move anytime";
-        if (match && checked[seat]) message = "Your king is in check.";
-        if (match && engine.eliminated[seat]) message = "Watch the remaining players.";
-        if (promotion !== null) message = `Choose a promotion for ${colors[engine.position[selected].color]}.`;
-        if (match?.pending) message = "Sending move…";
-        if (result) message = result.draw ? `Draw · ${result.draw}` : `${colors[result.winner]} wins!`;
-        status.textContent = message;
-
+        const { positions, eliminated, result } = state;
+        if (selected !== null && (!positions[selected] || result)) {
+          selected = null;
+          pressed.clear();
+        }
+        let message = "Select a piece to control.";
+        if (selected !== null) {
+          const { color, type } = pieces[selected];
+          message = `Controlling ${colors[color]} ${chessNames[type]}`;
+        }
+        if (session && eliminated[seat]) message = "Watch the remaining players.";
+        if (result) message = result.winner === null ? "Draw" : `${colors[result.winner]} wins!`;
+        if (status.textContent !== message) status.textContent = message;
         badges.forEach((badge, color) => {
-          const reason = engine.eliminated[color];
-          const state = reason || (checked[color] ? "Check" : "");
-          badge.textContent = state ? `${colors[color]} · ${state}` : colors[color];
-          badge.toggleAttribute("data-out", !!reason);
+          const reason = eliminated[color];
+          const label = reason ? `${colors[color]} · ${reason}` : colors[color];
+          if (badge.textContent !== label) badge.textContent = label;
+          badge.toggleAttribute("data-out", Boolean(reason));
         });
-        cells.forEach(({ node, symbol, coordinate }, square) => {
-          const piece = engine.position[square];
-          const glyph = piece ? chessSymbols[piece.type] + "\uFE0E" : "";
-          if (symbol.textContent !== glyph) symbol.textContent = glyph;
-          if (piece) node.dataset.color = piece.color;
-          else delete node.dataset.color;
-          node.setAttribute("aria-label", `${coordinate}, ${piece ? `${colors[piece.color]} ${chessNames[piece.type]}` : "empty"}`);
-          node.setAttribute("aria-pressed", String(selected === square));
-          node.classList.toggle("arcade-target", targets.has(square));
-          node.classList.toggle("arcade-last-move", lastMove?.from === square || lastMove?.to === square);
-          node.classList.toggle("arcade-in-check", piece?.type === "k" && checked[piece.color]);
-        });
+        for (const [id, piece] of pieces.entries()) {
+          const position = positions[id];
+          piece.node.hidden = position === null;
+          if (!position) continue;
+          const [x, y] = position;
+          if (x !== piece.x || y !== piece.y) {
+            const [screenX, screenY] = displayPosition(x / 100, y / 100);
+            piece.node.style.transform = `translate3d(${(screenX - 0.5) * 100}%, ${(screenY - 0.5) * 100}%, 0)`;
+            piece.x = x;
+            piece.y = y;
+          }
+          const active = String(id === selected);
+          if (piece.node.getAttribute("aria-pressed") !== active) piece.node.setAttribute("aria-pressed", active);
+        }
+        for (const arrow of arrows) arrow.disabled = selected === null;
+      }
+
+      function publish() {
+        lastStateSent = performance.now();
+        session?.sendState(state);
       }
 
       ruleset = {
-        canMove: color => !engine.result && !engine.eliminated[color],
-        refresh: draw,
-        apply(move, seat) {
-          if (!engine.move(move, seat)) return false;
-          draw();
-          return true;
+        control(color, input) {
+          if (!engine.setControl(color, input)) return;
+          if (input === null) remoteInput.delete(color);
+          else remoteInput.set(color, performance.now());
         },
-        forfeit(seat) {
-          if (!engine.forfeit(seat)) return false;
+        receiveState(next) {
+          if (!next || !Number.isSafeInteger(next.revision) || next.revision <= state.revision ||
+            next.eliminated?.length !== colors.length || !Array.isArray(next.positions) || next.positions.length !== pieces.length ||
+            next.positions.some(position => position !== null &&
+              (!Array.isArray(position) || position.length !== 2 || !position.every(Number.isInteger)))) return;
+          state = next;
           draw();
-          return true;
+        },
+        forfeit(color) {
+          if (!engine.forfeit(color)) return;
+          remoteInput.delete(color);
+          state = engine.snapshot();
+          draw();
+          publish();
         }
+      };
+
+      let lastTick = performance.now();
+      const timer = setInterval(() => {
+        const now = performance.now();
+        const elapsed = (now - lastTick) / 1000;
+        lastTick = now;
+        if (dialog.classList.contains("db-away")) releaseAll();
+        if (remote) {
+          if (pressed.size && now - lastControlSent >= 180) steer();
+          return;
+        }
+        for (const [color, time] of remoteInput) {
+          if (now - time < 750) continue;
+          engine.setControl(color, null);
+          remoteInput.delete(color);
+        }
+        const changed = engine.step(elapsed);
+        if (changed) {
+          state = engine.snapshot();
+          draw();
+        }
+        if (session && (changed || now - lastStateSent >= 1000)) publish();
+      }, 1000 / 30);
+
+      dialog.addEventListener("keydown", onKeyDown);
+      dialog.addEventListener("keyup", onKeyUp);
+      dialog.addEventListener("focusout", onFocusOut);
+      window.addEventListener("blur", releaseAll);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      stop = () => {
+        clearInterval(timer);
+        dialog.removeEventListener("keydown", onKeyDown);
+        dialog.removeEventListener("keyup", onKeyUp);
+        dialog.removeEventListener("focusout", onFocusOut);
+        window.removeEventListener("blur", releaseAll);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
       };
       draw();
     }

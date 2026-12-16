@@ -2,111 +2,116 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ThreePlayerChess, WIDTH, HEIGHT, isSquare } = require('../arcade-three-player-chess.js');
 
-const square = name => (HEIGHT - Number(name.slice(1))) * WIDTH + name.charCodeAt(0) - 97;
-const move = (game, from, to, promotion) => game.move({ from: square(from), to: square(to), promotion });
+const piece = (game, color, type) => game.pieces.find(actor => actor?.color === color && actor.type === type);
+const walk = (game, actor, dx, dy) => game.setControl(actor.color, { id: actor.id, dx, dy });
 
-function position(entries) {
+function arrange(...entries) {
   const game = new ThreePlayerChess();
-  game.position.fill(null);
-  game.castling.fill(0);
-  game.repetitions.clear();
-  for (const [name, color, type] of entries) game.position[square(name)] = { color, type };
-  return game;
+  const active = entries.map(([color, type, x, y]) => Object.assign(piece(game, color, type), { x, y }));
+  game.pieces = game.pieces.map(actor => active.includes(actor) ? actor : null);
+  return { game, active };
 }
 
-test('three complete sets can move in any order, including consecutive moves', () => {
+function tick(game, count) {
+  for (let step = 0; step < count; step++) game.step(1 / 30);
+}
+
+test('three full sets start on the three sides of the clipped board', () => {
   const game = new ThreePlayerChess();
-  assert.equal(game.position.filter((_, index) => isSquare(index)).length, 112);
+  assert.equal(Array.from({ length: WIDTH * HEIGHT }, (_, index) => isSquare(index)).filter(Boolean).length, 112);
   for (const color of [0, 1, 2]) {
-    const pieces = game.position.filter(piece => piece?.color === color);
-    assert.equal(pieces.map(piece => piece.type).sort().join(''), 'bbknnppppppppqrr');
-    assert.equal(game.inCheck(color), false);
+    const set = game.pieces.filter(actor => actor.color === color);
+    assert.equal(set.map(actor => actor.type).sort().join(''), 'bbknnppppppppqrr');
+    assert.equal(new Set(set.map(actor => actor.id)).size, 16);
+    for (const { x, y } of set) assert.equal(isSquare(Math.floor(y) * WIDTH + Math.floor(x)), true);
   }
-  assert.equal(move(game, 'c1', 'a1'), false);
-  assert.equal(move(game, 'k7', 'i7'), true);
-  assert.equal(move(game, 'i7', 'h7'), true);
-  assert.equal(move(game, 'b9', 'd9'), true);
-  assert.equal(move(game, 'c2', 'c4'), true);
 });
 
-test('an online seat can move only its own pieces', () => {
+test('the three players steer their own pieces independently and release stops movement', () => {
   const game = new ThreePlayerChess();
-  const redPawn = { from: square('b9'), to: square('d9') };
-  assert.equal(game.move(redPawn, 2), false);
-  assert.equal(game.move(redPawn, 1), true);
+  const white = piece(game, 0, 'p');
+  const red = piece(game, 1, 'p');
+  const blue = piece(game, 2, 'p');
+  assert.equal(game.setControl(1, { id: blue.id, dx: -1, dy: 0 }), false);
+  assert.equal(game.setControl(2, { id: blue.id, dx: 8, dy: 0 }), false);
+  walk(game, white, 0, -1);
+  walk(game, red, 1, 0);
+  walk(game, blue, -1, 0);
+  tick(game, 5);
+  assert.ok(white.y < 8.5);
+  assert.ok(red.x > 1.5);
+  assert.ok(blue.x < 10.5);
+  const previous = white.y;
+  game.setControl(0, null);
+  tick(game, 5);
+  assert.equal(white.y, previous);
+  assert.ok(red.x > 2);
 });
 
-test('castling moves both pieces and requires a safe transit square', () => {
-  const entries = [['g1', 0, 'k'], ['j1', 0, 'r'], ['a4', 1, 'k'], ['l7', 2, 'k']];
-  const game = position(entries);
-  game.castling[0] = 2;
-  assert.equal(move(game, 'g1', 'i1'), true);
-  assert.equal(game.position[square('i1')].type, 'k');
-  assert.equal(game.position[square('h1')].type, 'r');
-  assert.equal(game.position[square('j1')], null);
-  assert.equal(game.castling[0], 0);
+test('diagonal walks have the same speed and friendly pieces block movement', () => {
+  const { game, active: [white, red] } = arrange([0, 'p', 5, 5], [1, 'p', 8, 5]);
+  walk(game, white, 1, -1);
+  walk(game, red, 0, -1);
+  tick(game, 5);
+  assert.ok(Math.abs(Math.hypot(white.x - 5, white.y - 5) - (5 - red.y)) < 0.0001);
 
-  const unsafe = position([...entries, ['h8', 2, 'r']]);
-  unsafe.castling[0] = 2;
-  assert.equal(unsafe.inCheck(0), false);
-  assert.equal(move(unsafe, 'g1', 'i1'), false);
+  const blocked = arrange([0, 'p', 5, 5], [0, 'n', 5, 4]);
+  walk(blocked.game, blocked.active[0], 0, -1);
+  tick(blocked.game, 20);
+  assert.ok(blocked.active[0].y >= 4.66);
+  assert.equal(blocked.active[1].y, 4);
 });
 
-test('en passant stays available until the pawn owner moves again', () => {
-  const entries = [['g1', 0, 'k'], ['b5', 0, 'p'], ['a3', 1, 'k'], ['b6', 1, 'p'], ['l8', 2, 'k']];
-  const game = position(entries);
-  assert.equal(move(game, 'b6', 'd6'), true);
-  assert.equal(move(game, 'l8', 'l9'), true);
-  assert.equal(move(game, 'l9', 'l8'), true);
-  assert.equal(move(game, 'b5', 'c6'), true);
-  assert.equal(game.position[square('d6')], null);
-
-  const expired = position(entries);
-  assert.equal(move(expired, 'b6', 'd6'), true);
-  assert.equal(move(expired, 'a3', 'a4'), true);
-  assert.equal(move(expired, 'b5', 'c6'), false);
+test('pieces stop at the edge of the board and its cut-out corners', () => {
+  const { game, active: [actor] } = arrange([0, 'p', 1.5, 7.2]);
+  walk(game, actor, 0, 1);
+  tick(game, 30);
+  assert.ok(actor.y <= 8 - 0.33);
+  walk(game, actor, -1, 0);
+  tick(game, 30);
+  assert.ok(actor.x >= 0.33);
 });
 
-test('each pawn direction requires a promotion choice at its far edge', () => {
-  const kings = [['g1', 0, 'k'], ['a3', 1, 'k'], ['l8', 2, 'k']];
-  for (const [color, from, to] of [[0, 'g9', 'g10'], [1, 'k6', 'l6'], [2, 'b6', 'a6']]) {
-    const game = position([...kings, [from, color, 'p']]);
-    assert.equal(move(game, from, to), false);
-    assert.equal(move(game, from, to, 'k'), false);
-    assert.equal(move(game, from, to, 'n'), true);
-    assert.deepEqual(game.position[square(to)], { color, type: 'n' });
-  }
+test('walking into a stationary enemy captures it and leaves friendly pieces intact', () => {
+  const { game, active: [white, red, blue] } = arrange([0, 'p', 5, 5], [1, 'n', 6, 5], [2, 'p', 9, 5]);
+  walk(game, white, 1, 0);
+  tick(game, 8);
+  assert.equal(game.pieces[red.id], null);
+  assert.equal(game.pieces[white.id], white);
+  assert.equal(game.pieces[blue.id], blue);
+  const snapshot = game.snapshot();
+  assert.equal(snapshot.positions[red.id], null);
+  assert.equal(snapshot.positions[white.id][0], Math.round(white.x * 100));
+  assert.equal(snapshot.revision, 8);
 });
 
-test('checkmate removes that set immediately and the last active player wins', () => {
-  const game = position([
-    ['c1', 0, 'k'], ['e1', 0, 'b'], ['a4', 1, 'k'],
-    ['e2', 1, 'r'], ['c3', 1, 'r'], ['d3', 1, 'r'], ['l7', 2, 'k']
-  ]);
-  assert.equal(game.inCheck(0), true);
-  assert.ok(game.legalMoves(square('e1')).length);
-  assert.equal(move(game, 'e2', 'c2'), true);
-  assert.equal(game.eliminated[0], 'Checkmated');
-  assert.equal(game.position.some(piece => piece?.color === 0), false);
+test('head-on collisions resolve both pieces together', () => {
+  const { game, active: [white, blue] } = arrange([0, 'p', 5, 5], [2, 'p', 6, 5]);
+  walk(game, white, 1, 0);
+  walk(game, blue, -1, 0);
+  tick(game, 3);
+  assert.equal(game.pieces[white.id], null);
+  assert.equal(game.pieces[blue.id], null);
+});
+
+test('a king capture knocks out that whole color and the last king wins', () => {
+  const { game, active: [white, red, redPawn] } = arrange([0, 'k', 5, 5], [1, 'k', 6, 5], [1, 'p', 7, 6], [2, 'k', 10, 4]);
+  walk(game, white, 1, 0);
+  tick(game, 7);
+  assert.equal(game.pieces[red.id], null);
+  assert.equal(game.pieces[redPawn.id], null);
+  assert.equal(game.eliminated[1], 'King captured');
   assert.equal(game.result, null);
   assert.equal(game.forfeit(2), true);
-  assert.deepEqual(game.result, { winner: 1 });
+  assert.deepEqual(game.result, { winner: 0 });
+  assert.equal(game.step(1 / 30), false);
 });
 
-test('the other players can keep moving while one color is stalemated', () => {
-  const game = position([['c1', 0, 'k'], ['a4', 1, 'k'], ['d3', 1, 'q'], ['l7', 2, 'k']]);
-  assert.equal(game.inCheck(0), false);
-  assert.deepEqual(game.legalMoves(square('c1')), []);
-  assert.equal(move(game, 'l7', 'l8'), true);
-  assert.equal(game.result, null);
-  assert.equal(move(game, 'd3', 'f5'), true);
-  assert.ok(game.legalMoves(square('c1')).length);
-});
-
-test('a position repeated three times is a draw without a turn order', () => {
-  const game = position([['g1', 0, 'k'], ['g3', 0, 'p'], ['a4', 1, 'k'], ['l7', 2, 'k']]);
-  game.updateResult();
-  const cycle = [['g1', 'h1'], ['h1', 'g1']];
-  for (const [from, to] of [...cycle, ...cycle]) assert.equal(move(game, from, to), true);
-  assert.deepEqual(game.result, { draw: 'threefold repetition' });
+test('a head-on collision between the final kings is a draw', () => {
+  const { game, active: [white, blue] } = arrange([0, 'k', 5, 5], [2, 'k', 6, 5]);
+  game.forfeit(1);
+  walk(game, white, 1, 0);
+  walk(game, blue, -1, 0);
+  tick(game, 3);
+  assert.deepEqual(game.result, { winner: null });
 });
