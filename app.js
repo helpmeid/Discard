@@ -532,8 +532,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.5";
+const APP_VERSION = "9.1.6";
 const UPDATE_LOG = [
+  { version: "9.1.6", notes: ["The sidebar connection status follows PeerJS signaling, including when no friends are connected."] },
   { version: "9.1.5", notes: ["The sidebar shows Connected only while a peer-to-peer connection is active."] },
   { version: "9.1.4", notes: ["Upgraded Block Mystery bots with role-aware decisions, smarter pursuit and escape routes, better target awareness, and tactical Murderer abilities."] },
   { version: "9.1.3", notes: ["Improved Join Friend reliability with real connection confirmation, clearer retry feedback, and stronger Block Mystery lobby handling."] },
@@ -1642,24 +1643,12 @@ let networkStatusGood = false;
 let peerStatusText = "Disconnected — connecting...";
 let peerSignalingReady = false;
 
-function hasActivePeerConnection() {
-  for (const { conn } of conns.values()) {
-    if (!conn.open) continue;
-    const rtc = conn.peerConnection;
-    if (rtc?.connectionState && rtc.connectionState !== "connected") continue;
-    if (rtc?.iceConnectionState && !["connected", "completed"].includes(rtc.iceConnectionState)) continue;
-    return true;
-  }
-  return false;
-}
-
 function renderNetworkStatus() {
   const online = navigator.onLine !== false;
   const signaling = peerSignalingReady && peer?.open && !peer.disconnected && !peer.destroyed;
-  networkStatusGood = Boolean(online && signaling && hasActivePeerConnection());
+  networkStatusGood = Boolean(online && signaling);
   if (!online) networkStatusText = "Disconnected — device offline";
   else if (networkStatusGood) networkStatusText = peerStatusText;
-  else if (signaling) networkStatusText = "Disconnected — no peers connected";
   else if (peerSignalingReady) networkStatusText = "Disconnected — reconnecting...";
   else networkStatusText = peerStatusText;
   const label = document.querySelector("#netText");
@@ -2203,7 +2192,7 @@ function startPeer() {
     }
     if (error.type === "peer-unavailable") { setNet(peer?.open ? "Connected · Friend unavailable" : "Disconnected — reconnecting...", !!peer?.open); return; }
     if (error.type === "unavailable-id") {
-      setNet("This profile looks open somewhere else. Retrying...", false);
+      setNet("Disconnected — profile open elsewhere. Retrying...", false);
       restart(15000);
     } else {
       setNet("Disconnected — retrying...", false);
@@ -2255,14 +2244,9 @@ function greet(id) {
 
 function attach(conn) {
   const id = conn.peer;
-  let rtc;
   conn.on("open", () => {
     const entry = { conn, lastSeen: Date.now(), verified: false, nonce: null };
     conns.set(id, entry);
-    rtc = conn.peerConnection;
-    rtc?.addEventListener("connectionstatechange", renderNetworkStatus);
-    rtc?.addEventListener("iceconnectionstatechange", renderNetworkStatus);
-    renderNetworkStatus();
     if (id === OFFICIAL_ID && !isOfficialSelf()) {
       entry.nonce = randomId(32);
       try { conn.send({ t: "challenge", nonce: entry.nonce }); } catch {}
@@ -2277,10 +2261,7 @@ function attach(conn) {
     } catch {}
   });
   const gone = () => {
-    rtc?.removeEventListener("connectionstatechange", renderNetworkStatus);
-    rtc?.removeEventListener("iceconnectionstatechange", renderNetworkStatus);
     if (conns.get(id)?.conn === conn){deadZoneRealtime.close(id);conns.delete(id);gameActivity.delete(id);clearFriendHostingFor(id);}
-    renderNetworkStatus();
     notify();
   };
   conn.on("close", gone);
