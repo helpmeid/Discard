@@ -2,7 +2,7 @@
   'use strict';
 
   const ROOM_PREFIX = 'discard-block-mystery-v1-';
-  const codePattern = /^[A-Z]{5}$/;
+  const codePattern = /^[0-9]{5}$/;
   const packet = (connection, value, transient=false) => {
     if (!connection?.open || (transient && connection.dataChannel?.bufferedAmount > 8192)) return false;
     try { connection.send(value); return true; } catch { return false; }
@@ -10,7 +10,7 @@
 
   class Room {
     constructor({code, host, config, Peer, onState, onMessage, onJoin, onLeave, onError}) {
-      if (!codePattern.test(code)) throw new Error('Enter exactly five letters.');
+      if (!codePattern.test(code)) throw new Error('Enter exactly five digits.');
       if (!Peer) throw new Error('Multiplayer signaling is unavailable.');
       Object.assign(this,{code,host,onState,onMessage,onJoin,onLeave,onError});
       this.connections = new Map();

@@ -24,10 +24,10 @@ function disconnect(note=''){
 }
 function connectRoom(host,code){
  if(peer)return;
- if(!host&&!/^[A-Z]{5}$/.test(code))return $('network').textContent='Enter five letters.';
+ if(!host&&!/^[0-9]{5}$/.test(code))return $('network').textContent='Enter five digits.';
  let Peer;try{Peer=parent.Peer}catch{}
  if(!Peer)return $('network').textContent='Friend rooms need the Discard Peer service.';
- room=host?Array.from({length:5},()=>String.fromCharCode(65+Math.random()*26)).join(''):code;
+ room=host?String(Math.floor(Math.random()*100000)).padStart(5,'0'):code;
  hosting=host;
  const options={config:parent.apexAccount?.peerConfig?.()};
  const client=peer=host?new Peer('apex3-'+room,options):new Peer(options);

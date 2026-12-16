@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Slipstream</title><meta name="apex-build" content="3.1.0">
+<title>Slipstream</title><meta name="apex-build" content="3.1.1">
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:manipulation}
 body{margin:0;color:white;background:#0c0a20;font:600 14px system-ui;overflow:hidden}
@@ -78,7 +78,7 @@ a{color:#fff9;font:11px system-ui}
 <p id="record"></p>
 </fieldset>
 <button id="play">Drive ↗</button>
-<div class="row"><button id="host">Host</button><input id="code" maxlength="5" placeholder="CODE" aria-label="Room code"><button id="join">Join</button><button id="friends">Friends</button></div>
+<div class="row"><button id="host">Host</button><input id="code" maxlength="5" inputmode="numeric" placeholder="12345" aria-label="Five-digit room code"><button id="join">Join</button><button id="friends">Friends</button></div>
 <div id="invites" hidden><select id="inviteList" aria-label="Online friends"></select><button id="invite">Invite</button></div><small id="network"></small>
 <details><summary>Controls & audio</summary>
 <p>W gas · S brake / reverse · A D steer · Space handbrake · Shift nitrous · Q E gears · F nearby service · C camera · V rear view · R recover · H horn · L lights · M map · Esc pause<br>Gamepad: left stick, triggers, A handbrake, B boost, Y camera, X reset.</p>
@@ -1128,10 +1128,10 @@ function disconnect(note=''){
 }
 function connectRoom(host,code){
  if(peer)return;
- if(!host&&!/^[A-Z]{5}$/.test(code))return $('network').textContent='Enter five letters.';
+ if(!host&&!/^[0-9]{5}$/.test(code))return $('network').textContent='Enter five digits.';
  let Peer;try{Peer=parent.Peer}catch{}
  if(!Peer)return $('network').textContent='Friend rooms need the Discard Peer service.';
- room=host?Array.from({length:5},()=>String.fromCharCode(65+Math.random()*26)).join(''):code;
+ room=host?String(Math.floor(Math.random()*100000)).padStart(5,'0'):code;
  hosting=host;
  const options={config:parent.apexAccount?.peerConfig?.()};
  const client=peer=host?new Peer('apex3-'+room,options):new Peer(options);
@@ -1454,7 +1454,7 @@ function bind(){
  $('play').onclick=start;$('retry').onclick=start;$('home').onclick=garage;$('resume').onclick=resume;
  $('cam').onclick=()=>action('c');$('pause').onclick=pause;$('mapBtn').onclick=()=>action('m');$('recover').onclick=reset;
  $('host').onclick=()=>peer?disconnect():connectRoom(true);
- $('join').onclick=()=>connectRoom(false,$('code').value.trim().toUpperCase());
+ $('join').onclick=()=>connectRoom(false,$('code').value.trim());
  $('friends').onclick=()=>presence('picker');
  $('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'Enable audio':'Mute audio'};
  canvas.onpointerdown=e=>{drag=true;canvas.setPointerCapture(e.pointerId)};
@@ -1711,7 +1711,7 @@ async function boot(){
  software=!!ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
  scene=new T.Scene();camera=new T.PerspectiveCamera(60,1,.055,950);
  await Promise.all(models.map(decode));setupDisplay();world=makeWorld(scene);fx();bind();garage();
- post({type:'apex-ready',build:'3.1.0'});requestAnimationFrame(frame);
+ post({type:'apex-ready',build:'3.1.1'});requestAnimationFrame(frame);
 }
 boot().catch(reportError);
 

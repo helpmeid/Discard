@@ -162,7 +162,7 @@ async function openGame(page,mobile) {
 }
 
 async function seat(page, code) {
-  await page.getByRole('textbox',{name:'Five-letter lobby code'}).fill(code.toLowerCase());
+  await page.getByRole('textbox',{name:'Five-digit lobby code'}).fill(code);
   await page.getByRole('button',{name:'Join Lobby'}).click();
 }
 
@@ -250,7 +250,7 @@ async function touchMovement(page) {
     await host.getByRole('button',{name:'Host Lobby'}).click();
     await host.getByRole('button',{name:'Copy Code'}).waitFor({timeout:18000});
     const code=await host.locator('.bm-room-code').innerText();
-    assert.match(code,/^[A-Z]{5}$/);
+    assert.match(code,/^[0-9]{5}$/);
     await seat(guest,code);
     await host.getByText('2/12 players',{exact:false}).waitFor({timeout:18000});
     await guest.getByText('Host',{exact:true}).waitFor();

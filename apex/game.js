@@ -230,7 +230,7 @@ function bind(){
  $('play').onclick=start;$('retry').onclick=start;$('home').onclick=garage;$('resume').onclick=resume;
  $('cam').onclick=()=>action('c');$('pause').onclick=pause;$('mapBtn').onclick=()=>action('m');$('recover').onclick=reset;
  $('host').onclick=()=>peer?disconnect():connectRoom(true);
- $('join').onclick=()=>connectRoom(false,$('code').value.trim().toUpperCase());
+ $('join').onclick=()=>connectRoom(false,$('code').value.trim());
  $('friends').onclick=()=>presence('picker');
  $('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'Enable audio':'Mute audio'};
  canvas.onpointerdown=e=>{drag=true;canvas.setPointerCapture(e.pointerId)};
@@ -487,6 +487,6 @@ async function boot(){
  software=!!ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
  scene=new T.Scene();camera=new T.PerspectiveCamera(60,1,.055,950);
  await Promise.all(models.map(decode));setupDisplay();world=makeWorld(scene);fx();bind();garage();
- post({type:'apex-ready',build:'3.1.0'});requestAnimationFrame(frame);
+ post({type:'apex-ready',build:'3.1.1'});requestAnimationFrame(frame);
 }
 boot().catch(reportError);

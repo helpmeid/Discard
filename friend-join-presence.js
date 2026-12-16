@@ -19,7 +19,7 @@
       && typeof session.gameName === "string" && session.gameName.length <= 48
       && !!session.gameName.trim()
       && typeof session.sessionId === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(session.sessionId)
-      && typeof session.joinCode === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(session.joinCode)
+      && typeof session.joinCode === "string" && /^[0-9]{5}$/.test(session.joinCode)
       && typeof session.status === "string" && ["hosting", "in-game"].includes(session.status)
       && Number.isFinite(session.timestamp) && session.timestamp <= now + 30000
       && Number.isFinite(session.expiresAt) && session.expiresAt > now

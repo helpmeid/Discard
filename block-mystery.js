@@ -399,9 +399,9 @@
   }
 
   function join(code) {
-    code=String(code||'').trim().toUpperCase();
+    code=String(code||'').trim();
     if(!codePattern.test(code)) {
-      const error=new Error('Enter exactly five letters.');
+      const error=new Error('Enter exactly five digits.');
       setStatus(error.message);
       return Promise.reject(error);
     }
@@ -578,8 +578,8 @@
       button('Map Catalog',()=>{screen='catalog';paint(true);}));
     controls.firstChild.disabled=!renderer;
     controls.children[1].disabled=!renderer;
-    const code=element('input',{maxlength:'5',placeholder:'ABCDE','aria-label':'Five-letter lobby code',autocomplete:'off',autocapitalize:'characters',spellcheck:'false'});
-    code.addEventListener('input',()=>{code.value=code.value.replace(/[^a-z]/gi,'').toUpperCase();});
+    const code=element('input',{maxlength:'5',placeholder:'12345','aria-label':'Five-digit lobby code',autocomplete:'off',inputmode:'numeric',spellcheck:'false'});
+    code.addEventListener('input',()=>{code.value=code.value.replace(/\D/g,'');});
     const joinButton=element('button',{type:'submit'},'Join Lobby');
     joinButton.disabled=!renderer;
     const form=element('form',{class:'bm-actions',onsubmit:e=>{e.preventDefault();join(code.value).catch(error=>setStatus(error?.message||'Could not join the lobby.'));}},code,joinButton);
@@ -623,7 +623,7 @@
     const count=element('p');
     nodes.roster=roster; nodes.rosterCount=count; rosterKey='';
     const preview=mode==='host'
-      ? [element('div',{class:'bm-room-code'},room?.code || '·····'),p(room?.ready?'Share this five-letter code with players.':'Registering your lobby code…')]
+      ? [element('div',{class:'bm-room-code'},room?.code || '·····'),p(room?.ready?'Share this five-digit code with players.':'Registering your lobby code…')]
       : [element('div',{class:'bm-room-code'},room?.code||''),p('The host starts the match. Maps are selected automatically.')];
     const controls=element('div',{class:'bm-actions'});
     if(mode==='host') {

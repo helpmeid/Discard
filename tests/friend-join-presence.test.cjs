@@ -47,7 +47,7 @@ function announcement(overrides = {}, now = 100000) {
     gameId: "chess",
     gameName: "Chess",
     sessionId: "chess-123",
-    joinCode: "ABCD12",
+    joinCode: "01234",
     status: "hosting",
     timestamp: now,
     expiresAt: now + LEASE_MS,
@@ -60,7 +60,7 @@ test("validates the authenticated host and bounded active lease", () => {
   assert.equal(validSession(session, HOST, session.timestamp), true);
   assert.equal(validSession(session, OTHER, session.timestamp), false);
   assert.equal(validSession({ ...session, expiresAt: session.timestamp + LEASE_MS + 1 }, HOST, session.timestamp), false);
-  assert.equal(validSession({ ...session, joinCode: "bad code" }, HOST, session.timestamp), false);
+  assert.equal(validSession({ ...session, joinCode: "ABCDE" }, HOST, session.timestamp), false);
   assert.equal(validSession({ ...session, gameId: "unknown-game" }, HOST, session.timestamp), false);
 });
 

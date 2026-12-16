@@ -385,7 +385,7 @@ function startFriendHosting(gameId, gameName, sessionId, joinCode, status = "hos
   if (!state?.me || !friendHostingGames.has(gameId)
     || typeof gameName !== "string" || !gameName.trim() || gameName.length > 48
     || typeof sessionId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(sessionId)
-    || typeof joinCode !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(joinCode)
+    || typeof joinCode !== "string" || !/^[0-9]{5}$/.test(joinCode)
     || !["hosting", "in-game"].includes(status)) {
     console.warn("Discard Join Friend: invalid hosting announcement details.");
     return false;
@@ -532,8 +532,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.6";
+const APP_VERSION = "9.1.7";
 const UPDATE_LOG = [
+  { version: "9.1.7", notes: ["Get notified when a friend comes online. Multiplayer room codes now use five digits."] },
   { version: "9.1.6", notes: ["The sidebar connection status follows PeerJS signaling, including when no friends are connected."] },
   { version: "9.1.5", notes: ["The sidebar shows Connected only while a peer-to-peer connection is active."] },
   { version: "9.1.4", notes: ["Upgraded Block Mystery bots with role-aware decisions, smarter pursuit and escape routes, better target awareness, and tactical Murderer abilities."] },
@@ -2472,7 +2473,7 @@ function handleData(from, data) {
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
-  if (data.t === "apex-invite" && state?.friends?.[from] && /^[A-Z]{5}$/.test(data.code)) {
+  if (data.t === "apex-invite" && state?.friends?.[from] && /^[0-9]{5}$/.test(data.code)) {
     showToast("Slipstream", (viewPerson(from)?.displayName || from) + " invited you. Join with code " + data.code, "apex-"+from);
     return;
   }
@@ -2837,11 +2838,29 @@ function showMessageNotification(chat, from, text, image, file) {
   const title = chat.isGroup ? `${sender} in ${chat.name}` : sender;
   const person = viewPerson(from);
   showToast(title, body, chat.id, person.displayName, person.avatar);
-  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try {
-      const popup = new Notification(title, { body, tag: chat.id, icon: BRAND_IMAGE });
-      popup.onclick = () => { window.focus(); window.discardBrowserTabs?.activate?.("discard"); popup.close(); };
-    } catch {}
+  showDesktopNotification(title, body, chat.id);
+}
+
+function showDesktopNotification(title, body, tag) {
+  if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const popup = new Notification(title, { body, tag, icon: BRAND_IMAGE });
+    popup.onclick = () => { window.focus(); window.discardBrowserTabs?.activate?.("discard"); popup.close(); };
+  } catch {}
+}
+
+let previousFriendPresence = null;
+function notifyFriendsComingOnline(friends) {
+  const previous = previousFriendPresence;
+  previousFriendPresence = new Map(friends.map(friend => [friend.id, friend.online === true]));
+  if (!previous || !state.me.preferences?.notifications) return;
+  for (const friend of friends) {
+    if (friend.online !== true || previous.get(friend.id) !== false || isMuted(friend.id)) continue;
+    const title = friend.displayName || friend.username;
+    const body = "Is now online";
+    const tag = `friend-online:${friend.id}`;
+    showToast(title, body, tag, title, friend.avatar);
+    showDesktopNotification(title, body, tag);
   }
 }
 
@@ -2874,7 +2893,7 @@ function showToast(title, body, chatId, name, avatarUrl) {
   toast.addEventListener("click", async () => {
     window.discardBrowserTabs?.activate?.("discard");
     dismiss();
-    if (!state.chats.some(chat => chat.id === chatId)) return;
+    if (!state?.chats.some(chat => chat.id === chatId)) return;
     activeChatId = chatId;
     renderedKeys = {};
     await refreshSnapshot();
@@ -2982,7 +3001,9 @@ function applyServerSnapshot(remote) {
     if (typeof person?.id === "string") serverPresence.set(person.id, person.online === true);
   });
   remote.chats.forEach(chat => (chat.members || []).forEach(person => {
-    if (person && typeof person === "object" && typeof person.id === "string") serverPresence.set(person.id, person.online === true);
+    if (person && typeof person === "object" && typeof person.id === "string" && !serverPresence.has(person.id)) {
+      serverPresence.set(person.id, person.online === true);
+    }
   }));
   remote.chats.forEach(chat => {
     const typers = Array.isArray(chat.typing) ? chat.typing : (chat.members || []).filter(member => member?.typing === true);
@@ -4293,6 +4314,7 @@ document.getElementById("connectionModeToggle").addEventListener("click", async 
 });
 document.getElementById("friendLoadingContinue").addEventListener("click",hideFriendLoading);
 async function openChatView() {
+  previousFriendPresence = null;
   authView.classList.add("hidden");
   document.querySelector("#authVersion").classList.add("hidden");
   chatView.classList.remove("hidden");
@@ -4317,7 +4339,11 @@ async function refreshSnapshot() {
   try {
     const previousSnapshot = snapshot;
     if (serverMode && !snapshot.friends.length) { friendsLoadStatus = "loading"; renderFriends(); }
-    snapshot = await api("/api/snapshot");
+    const accountId = currentUser.id;
+    const nextSnapshot = await api("/api/snapshot");
+    if (currentUser?.id !== accountId) return;
+    snapshot = nextSnapshot;
+    notifyFriendsComingOnline(snapshot.friends);
     friendsLoadStatus = "ready";
     hideFriendLoading();
     receiveServerGameInvites(snapshot.gameInvites);
@@ -4368,6 +4394,7 @@ async function refreshSnapshot() {
 }
 
 function showAuth() {
+  previousFriendPresence = null;
   stopAllFriendHosting();
   stopTyping(); typingPeers.clear(); paintTyping();
   stopServerRealtime();
@@ -6395,7 +6422,7 @@ window.apexAccount = {
       .map(id => ({id, name:viewPerson(id)?.displayName || id}));
   },
   invite(id,code) {
-    if (!state?.friends?.[id] || !/^[A-Z]{5}$/.test(code)) return false;
+    if (!state?.friends?.[id] || !/^[0-9]{5}$/.test(code)) return false;
     return sendTo(id,{t:"apex-invite",code});
   },
   get id() { return currentUser?.id; },

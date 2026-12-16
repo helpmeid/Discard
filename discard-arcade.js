@@ -48,17 +48,17 @@
       lobby.replaceChildren();
       actions.replaceChildren();
       play.replaceChildren();
-      rules.textContent = "Play against the computer, share a five-letter lobby code, or take turns on this device.";
+      rules.textContent = "Play against the computer, share a five-digit lobby code, or take turns on this device.";
       status.textContent = message;
       const input = document.createElement("input");
-      input.placeholder = "ABCDE";
+      input.placeholder = "12345";
       input.maxLength = 5;
       input.autocomplete = "off";
-      input.autocapitalize = "characters";
-      input.setAttribute("aria-label", "Five-letter join code");
+      input.inputMode = "numeric";
+      input.setAttribute("aria-label", "Five-digit join code");
       const join = code => {
-        if (!/^[A-Z]{5}$/.test(code)) {
-          status.textContent = "Enter a five-letter join code.";
+        if (!/^[0-9]{5}$/.test(code)) {
+          status.textContent = "Enter a five-digit join code.";
           input.focus();
         } else connect(false, code);
       };
@@ -75,7 +75,7 @@
       form.append(input, submit);
       form.onsubmit = event => {
         event.preventDefault();
-        join(input.value.trim().toUpperCase());
+        join(input.value.trim());
       };
       function startLocal(withComputer) {
         computer = withComputer;

@@ -50,7 +50,7 @@ Open any chat, press the **+** at the left of the message bar and choose **🧄 
 
 ### Block Mystery
 
-Launch **Games → Play Block Mystery**. Play solo with NPCs, or host a lobby and share its five-letter code with up to 11 other players. Hosts can fill vacant seats with NPCs or start with three or more human players. Keep the host tab open while the lobby is active. Players who join an active round spectate until the next vote.
+Launch **Games → Play Block Mystery**. Play solo with NPCs, or host a lobby and share its five-digit code with up to 11 other players. Hosts can fill vacant seats with NPCs or start with three or more human players. Keep the host tab open while the lobby is active. Players who join an active round spectate until the next vote.
 
 The Murderer tries to eliminate everyone. The Sheriff can stop the Murderer, but is eliminated for shooting an Innocent. Innocents win by surviving the timer or by recovering the dropped gun and stopping the Murderer. Between rounds, vote for one of three original arenas. The catalog includes 42 arenas inspired by the regular, retired, and seasonal settings in the [community roster](https://rblxguide.com/games/murder-mystery-2/maps).
 

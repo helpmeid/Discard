@@ -150,7 +150,7 @@ test('walls block movement and attacks; friendly fire eliminates the gun holder'
   assert.ok(target.alive);
 });
 
-test('coin credit, bounded sanitized equipment, and five-letter codes',()=>{
+test('coin credit, bounded sanitized equipment, and five-digit codes',()=>{
   const {game,sheriff}=combat();
   game.coins=[{x:sheriff.x,z:sheriff.z,id:17}];
   game.step(1/30);
@@ -160,7 +160,7 @@ test('coin credit, bounded sanitized equipment, and five-letter codes',()=>{
     assert.equal(cleanLook({[name]:Infinity})[name],0);
     assert.equal(cleanLook({[name]:1000})[name],items.length-1);
   }
-  for(let i=0;i<16;i++) assert.match(createJoinCode(),/^[A-Z]{5}$/);
+  for(let i=0;i<16;i++) assert.match(createJoinCode(),/^[0-9]{5}$/);
 });
 
 test('NPCs navigate, collect coins, fight, and finish without human input',()=>{

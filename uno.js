@@ -116,7 +116,7 @@ function unoInviteMissing() {
   });
 }
 
-const unoMakeCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
+const unoMakeCode = () => window.DeadZoneNet.createJoinCode();
 
 function unoHostLobby(mode = "classic") {
   if (uno) {
@@ -135,8 +135,8 @@ function unoHostLobby(mode = "classic") {
 }
 
 function unoJoinLobby(code) {
-  code = String(code || "").trim().toUpperCase();
-  if (!/^[A-Z]{5}$/.test(code)) return false;
+  code = String(code || "").trim();
+  if (!/^[0-9]{5}$/.test(code)) return false;
   if (uno) {
     unoModal.classList.remove("hidden");
     renderUno();
@@ -938,7 +938,7 @@ function unoMenuView() {
   body.append(unoLogo("uno-logo-big"));
   body.append(gameElement("p", "uno-menu-eyebrow", "DISCARD CARD ROOM"));
   body.append(gameElement("h2", "uno-menu-title", "Ready to play Uno?"));
-  body.append(gameElement("p", "game-hint", "Choose a game mode, host a room, or join friends with a five-letter code."));
+  body.append(gameElement("p", "game-hint", "Choose a game mode, host a room, or join friends with a five-digit code."));
   const actions = gameElement("div", "uno-menu-actions");
   actions.append(gameButton("Choose a game mode", () => { unoScreen = "modes"; renderUno(); }, "uno-menu-primary"),
     gameButton("Host or join", () => { unoScreen = "hostjoin"; renderUno(); }, "uno-menu-secondary"),
@@ -975,23 +975,24 @@ function unoHostJoinView() {
   const body = gameElement("div", "game-body uno-hostjoin-view game-center");
   body.append(gameElement("p", "uno-menu-eyebrow", unoModePresets[unoSelectedMode]?.name || "Uno"));
   body.append(gameElement("h2", "uno-menu-title", "Multiplayer lobby"));
-  body.append(gameElement("p", "game-hint", "Host a private room or enter a friend’s five-letter code."));
+  body.append(gameElement("p", "game-hint", "Host a private room or enter a friend’s five-digit code."));
   const host = gameButton("Host room", () => { unoHostLobby(unoSelectedMode); }, "uno-menu-primary uno-host-button");
   body.append(host);
   body.append(gameElement("p", "uno-or-divider", "OR JOIN"));
   const form = gameElement("form", "uno-code-form");
   const input = gameElement("input", "uno-code-input");
   input.maxLength = 5;
-  input.placeholder = "ABCDE";
+  input.inputMode = "numeric";
+  input.placeholder = "12345";
   input.autocomplete = "off";
-  input.setAttribute("aria-label", "Five-letter Uno lobby code");
+  input.setAttribute("aria-label", "Five-digit Uno lobby code");
   const join = gameElement("button", "uno-menu-primary", "Join room");
   join.type = "submit";
   form.append(input, join);
   form.onsubmit = event => {
     event.preventDefault();
-    if (!unoJoinLobby(input.value.toUpperCase())) {
-      unoSetNotice("Enter a five-letter lobby code.");
+    if (!unoJoinLobby(input.value)) {
+      unoSetNotice("Enter a five-digit lobby code.");
     }
   };
   window.discardJoinFriend?.attachInput({ gameId: "uno", gameName: "Uno", input, join: session => unoJoinLobby(session.joinCode) });

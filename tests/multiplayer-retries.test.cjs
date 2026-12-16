@@ -148,7 +148,7 @@ test("board lobby ends a closed connection without creating another peer", () =>
   let failure = "";
   const lobby = context.window.makeDiscardBoardLobby({
     game: "chess",
-    code: "ABCDE",
+    code: "12345",
     host: false,
     ready() {},
     joined() { joined = true; },
@@ -158,7 +158,7 @@ test("board lobby ends a closed connection without creating another peer", () =>
 
   const firstPeer = FakePeer.instances[0];
   firstPeer.emit("open");
-  assert.equal(firstPeer.targetId, "discard-board-v1-ABCDE");
+  assert.equal(firstPeer.targetId, "discard-board-v1-12345");
   firstPeer.connection.emit("open");
   assert.equal(joined, true);
   firstPeer.connection.emit("close");
@@ -180,7 +180,7 @@ test("board lobby reports an unavailable room instead of retrying", () => {
   let failure = "";
   const lobby = context.window.makeDiscardBoardLobby({
     game: "chess",
-    code: "ABCDE",
+    code: "12345",
     host: false,
     ready() {},
     joined() {},
@@ -200,7 +200,7 @@ test("Block Mystery ends a closed connection without retrying", () => {
   FakePeer.instances = [];
   let failure = "";
   const room = new Room({
-    code: "ABCDE",
+    code: "12345",
     host: false,
     config: {},
     Peer: FakePeer,
@@ -213,7 +213,7 @@ test("Block Mystery ends a closed connection without retrying", () => {
 
   const firstPeer = FakePeer.instances[0];
   firstPeer.emit("open");
-  assert.equal(firstPeer.targetId, "discard-block-mystery-v1-ABCDE");
+  assert.equal(firstPeer.targetId, "discard-block-mystery-v1-12345");
   firstPeer.connection.emit("close");
   assert.equal(failure, "The connection to the host ended.");
   assert.equal(firstPeer.destroyed, true);
@@ -224,7 +224,7 @@ test("Block Mystery retries the join handshake with backoff and stops after acce
   FakePeer.instances = [];
   let joins = 0;
   const room = new Room({
-    code: "ABCDE",
+    code: "12345",
     host: false,
     config: {},
     Peer: FakePeer,
@@ -254,7 +254,7 @@ test("Block Mystery reports an unavailable room instead of retrying", () => {
   FakePeer.instances = [];
   let failure = "";
   const room = new Room({
-    code: "ABCDE",
+    code: "12345",
     host: false,
     config: {},
     Peer: FakePeer,
@@ -311,7 +311,7 @@ test("Block Mystery rejects a kicked player reconnecting to the same lobby", asy
   FakePeer.instances = [];
   let left = "";
   const room = new Room({
-    code: "ABCDE",
+    code: "12345",
     host: true,
     config: {},
     Peer: FakePeer,
