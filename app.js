@@ -532,8 +532,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.8";
+const APP_VERSION = "9.1.9";
 const UPDATE_LOG = [
+  { version: "9.1.9", notes: ["Move any time in 3-Player Chess, both on one device and in online rooms."] },
   { version: "9.1.8", notes: ["Added 3-Player Chess with White, Red, and Blue sets, local turns, and five-digit online rooms."] },
   { version: "9.1.7", notes: ["Get notified when a friend comes online. Multiplayer room codes now use five digits."] },
   { version: "9.1.6", notes: ["The sidebar connection status follows PeerJS signaling, including when no friends are connected."] },

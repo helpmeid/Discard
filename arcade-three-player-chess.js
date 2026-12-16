@@ -71,7 +71,6 @@
   class ThreePlayerChess {
     constructor() {
       this.position = Array(WIDTH * HEIGHT).fill(null);
-      this.turn = 0;
       this.eliminated = COLORS.map(() => null);
       this.castling = COLORS.map(() => 3);
       this.enPassant = [];
@@ -84,7 +83,7 @@
           this.position[pawnRanks[color][file]] = { color, type: "p" };
         });
       }
-      this.updateTurn();
+      this.updateResult();
     }
 
     inCheck(color, board = this.position) {
@@ -144,7 +143,7 @@
 
     legalMoves(from) {
       const piece = this.position[from];
-      if (this.result || !isSquare(from) || piece?.color !== this.turn) return [];
+      if (this.result || !isSquare(from) || !piece || this.eliminated[piece.color]) return [];
       const { color, type } = piece;
       const moves = type === "p" ? this.pawnMoves(from, color) : [];
       for (const [dx, dy] of directions[type] || []) {
@@ -165,35 +164,30 @@
       });
     }
 
-    move(option) {
+    move(option, seat) {
       if (!isSquare(option?.from) || !isSquare(option.to)) return false;
+      const piece = this.position[option.from];
+      if (!piece || (seat !== undefined && piece.color !== seat)) return false;
       const move = this.legalMoves(option.from).find(choice => choice.to === option.to && choice.promotion === option.promotion);
       if (!move) return false;
       const { from, to, passed } = move;
-      const { color, type } = this.position[from];
+      const { color, type } = piece;
       const captured = move.enPassant ?? to;
       const victim = this.position[captured];
       if (type === "k") this.castling[color] = 0;
       if (type === "r") this.loseRookRight(color, from);
       if (victim?.type === "r") this.loseRookRight(victim.color, captured);
-      this.enPassant = this.enPassant.filter(entry => entry.pawn !== captured);
+      this.enPassant = this.enPassant.filter(entry => entry.color !== color && entry.pawn !== captured);
       if (passed !== undefined) this.enPassant.unshift({ color, pawn: to, square: passed });
       movePieces(this.position, move);
       this.lastMove = move;
-      this.nextTurn();
-      this.updateTurn();
+      this.updateResult();
       return true;
     }
 
     loseRookRight(color, square) {
       if (square === homeRanks[color][0]) this.castling[color] &= ~1;
       if (square === homeRanks[color][7]) this.castling[color] &= ~2;
-    }
-
-    nextTurn() {
-      do {
-        this.turn = (this.turn + 1) % COLORS.length;
-      } while (this.eliminated[this.turn]);
     }
 
     eliminate(color, reason) {
@@ -204,39 +198,42 @@
       this.castling[color] = 0;
       this.enPassant = this.enPassant.filter(entry => entry.color !== color);
       this.repetitions.clear();
-      const remaining = this.eliminated.flatMap((out, seat) => out ? [] : [seat]);
-      if (remaining.length === 1) this.result = { winner: remaining[0] };
     }
 
     forfeit(color) {
       if (this.result || this.eliminated[color] !== null) return false;
       this.eliminate(color, "Left match");
-      if (!this.result) {
-        if (color === this.turn) this.nextTurn();
-        this.updateTurn();
-      }
+      this.updateResult();
       return true;
     }
 
-    updateTurn() {
-      while (!this.result) {
-        this.enPassant = this.enPassant.filter(entry => entry.color !== this.turn);
-        if (this.position.some((piece, square) => piece?.color === this.turn && this.legalMoves(square).length)) break;
-        if (!this.inCheck(this.turn)) {
-          this.result = { draw: "stalemate" };
-          return;
+    updateResult() {
+      let remaining = this.eliminated.flatMap((out, seat) => out ? [] : [seat]);
+      while (remaining.length > 1) {
+        const blocked = remaining.filter(color => !this.position.some((piece, square) =>
+          piece?.color === color && this.legalMoves(square).length));
+        const mated = blocked.filter(color => this.inCheck(color));
+        if (!mated.length) {
+          if (blocked.length === remaining.length) {
+            this.result = { draw: "stalemate" };
+            return;
+          }
+          break;
         }
-        this.eliminate(this.turn, "Checkmated");
-        if (!this.result) this.nextTurn();
+        for (const color of mated) this.eliminate(color, "Checkmated");
+        remaining = remaining.filter(color => !this.eliminated[color]);
       }
-      if (this.result) return;
+      if (remaining.length <= 1) {
+        this.result = remaining.length ? { winner: remaining[0] } : { draw: "mutual checkmate" };
+        return;
+      }
       if (this.position.every(piece => !piece || piece.type === "k")) {
         this.result = { draw: "only kings remain" };
         return;
       }
       const position = this.position.map(piece => piece ? `${piece.color}${piece.type}` : "--").join("");
       const passing = this.enPassant.map(({ pawn, square }) => `${pawn}:${square}`).join(",");
-      const key = `${position}/${this.turn}/${this.castling.join("")}/${passing}`;
+      const key = `${position}/${this.castling.join("")}/${passing}`;
       const count = (this.repetitions.get(key) || 0) + 1;
       this.repetitions.set(key, count);
       if (count === 3) this.result = { draw: "threefold repetition" };

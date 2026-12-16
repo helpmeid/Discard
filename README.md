@@ -2,7 +2,7 @@
 
 A Discord-style chat app with local accounts by default and optional Supabase-backed accounts. Migrated accounts use the server for social data and chat; voice/video/screen sharing and live gameplay remain peer-to-peer.
 
-**Version 9.1.8**
+**Version 9.1.9**
 
 ## How to play
 
@@ -49,9 +49,9 @@ Open any chat, press the **+** at the left of the message bar and choose **🧄 
 
 ### 3-Player Chess
 
-Choose **Games → Chess → 3-Player Chess**. Play on one device or host online and share the five-digit code with two friends. The online match starts when all three players join. White, Red, and Blue each have 16 pieces and take turns in that order.
+Choose **Games → Chess → 3-Player Chess**. Play on one device or host online and share the five-digit code with two friends. Once all three players join, each can move their own pieces whenever they are ready. On a shared device, any color can move at any time. The online host applies moves in the order they arrive and checks each move against the current board.
 
-Pawns move away from their starting side and promote at the far edge. A pawn that moves two squares can be captured en passant until its owner's next turn. Checkmate removes that side's pieces when its turn comes up. The last player standing wins. If a guest leaves, their side forfeits and the remaining players can finish while the host stays online.
+Pawns move away from their starting side and promote at the far edge. A pawn that moves two squares can be captured en passant until its owner makes another move. Checkmate immediately removes that side's pieces. The last player standing wins. If a guest leaves, their side forfeits and the remaining players can finish while the host stays online.
 
 ### Block Mystery
 

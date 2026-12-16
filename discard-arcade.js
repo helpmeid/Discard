@@ -53,7 +53,7 @@
       lobby.replaceChildren();
       actions.replaceChildren();
       play.replaceChildren();
-      rules.textContent = threePlayers ? "Host a game for three with a five-digit code, or take turns on this device."
+      rules.textContent = threePlayers ? "Host a game for three with a five-digit code, or share this device."
         : "Play against the computer, share a five-digit lobby code, or take turns on this device.";
       status.textContent = message;
       const input = document.createElement("input");
@@ -138,9 +138,17 @@
         codeLabel.textContent = "Code " + code + " · You are " + colors[session.role];
         begin();
       };
-      const advance = move => {
-        if (!ruleset.apply(move)) return false;
+      const advance = (move, seat) => {
+        if (!ruleset.apply(move, seat)) return false;
         session.ply++;
+        return true;
+      };
+      const acceptMove = (move, seat) => {
+        const ply = session.ply;
+        if (!advance(move, seat)) return false;
+        const accepted = { type: "accepted", round: session.round, ply, move };
+        if (threePlayers) accepted.seat = seat;
+        broadcast(accepted);
         return true;
       };
       const showWaiting = count => { status.textContent = `${count} of 3 players joined. Waiting for ${3 - count} more…`; };
@@ -156,8 +164,7 @@
       session.submit = move => {
         if (!canAct()) return;
         if (host) {
-          const ply = session.ply;
-          if (advance(move)) broadcast({ type: "accepted", round: session.round, ply, move });
+          acceptMove(move, session.role);
         } else {
           session.pending = true;
           if (send({ type: "move", round: session.round, ply: session.ply, move })) {
@@ -169,7 +176,7 @@
 
       try {
         session.room = window.makeDiscardBoardLobby({
-          game, code, host, players: colors.length,
+          game: threePlayers ? `${game}-v2` : game, code, host, players: colors.length,
           accepting: () => match === session && !session.round,
           ready: () => {
             if (match !== session || session.round) return;
@@ -208,7 +215,10 @@
           received: (message, seat) => {
             if (match !== session) return;
             if (!host) {
-              if (message.type === "rejected") return fail("That lobby is full or is hosting a different game.");
+              if (message.type === "rejected") {
+                return fail(threePlayers ? "That lobby is full, is hosting another game, or uses a different Discard version."
+                  : "That lobby is full or is hosting a different game.");
+              }
               if (threePlayers && !session.round && message.type === "waiting" && message.count === 2) {
                 session.waiting = true;
                 showWaiting(message.count);
@@ -223,26 +233,26 @@
                 return;
               }
             }
-            if (!ruleset || message.round !== session.round || message.ply !== session.ply) return;
+            if (!ruleset || message.round !== session.round) return;
             if (host && guests.has(seat) && message.type === "move") {
+              // Three-player proposals can cross other moves in flight. Validate them on the host's latest board.
+              if (!threePlayers && message.ply !== session.ply) return;
               const proposed = message.move;
               const move = threePlayers ? { from: proposed?.from, to: proposed?.to, promotion: proposed?.promotion } : proposed;
-              if (ruleset.turn() === seat && advance(move)) {
-                broadcast({ type: "accepted", round: session.round, ply: message.ply, move });
-              } else {
-                send({ type: "illegal", round: session.round, ply: message.ply }, seat);
+              if ((threePlayers || ruleset.turn() === seat) && acceptMove(move, seat)) return;
+              send({ type: "illegal", round: session.round, ply: session.ply }, seat);
+            } else if (!host && message.ply === session.ply) {
+              if (message.type === "accepted") {
+                if (!threePlayers || message.seat === session.role) clearPending();
+                if (!advance(message.move, message.seat)) fail("The boards lost sync. Open or join a new lobby.");
+              } else if (threePlayers && message.type === "forfeit") {
+                if (ruleset.forfeit(message.seat)) session.ply++;
+                else fail("The boards lost sync. Open or join a new lobby.");
+              } else if (message.type === "illegal") {
+                clearPending();
+                ruleset.refresh?.();
+                if (!threePlayers || ruleset.canMove(session.role)) status.textContent = "That move was rejected. Try again.";
               }
-            } else if (!host && message.type === "accepted") {
-              clearPending();
-              if (!advance(message.move)) fail("The boards lost sync. Open or join a new lobby.");
-            } else if (!host && threePlayers && message.type === "forfeit") {
-              clearPending();
-              if (ruleset.forfeit(message.seat)) session.ply++;
-              else fail("The boards lost sync. Open or join a new lobby.");
-            } else if (!host && message.type === "illegal") {
-              clearPending();
-              ruleset.refresh?.();
-              status.textContent = "That move was rejected. Try again.";
             }
           }
         });
@@ -252,7 +262,9 @@
     }
 
     function canAct() {
-      return match ? !match.pending && ruleset?.turn() === match.role : !computer || ruleset?.turn() === 0;
+      if (!match) return !computer || ruleset?.turn() === 0;
+      if (!ruleset || match.pending) return false;
+      return threePlayers ? ruleset.canMove(match.role) : ruleset.turn() === match.role;
     }
 
     function submit(move) {
@@ -591,7 +603,7 @@
     }
 
     function threePlayerChess() {
-      rules.textContent = "White goes first, then Red and Blue. Pawns advance away from their home side. Checkmate knocks a player out. Last player standing wins.";
+      rules.textContent = "Pawns advance away from their home side. Checkmate knocks a player out. Last player standing wins.";
       const { ThreePlayerChess, WIDTH, HEIGHT, isSquare } = threeChess;
       const engine = new ThreePlayerChess();
       const seat = match?.role ?? 0;
@@ -604,6 +616,7 @@
         const badge = document.createElement("li");
         badge.dataset.color = index;
         badge.textContent = color;
+        badge.toggleAttribute("data-you", Boolean(match && index === seat));
         roster.append(badge);
         return badge;
       });
@@ -612,7 +625,7 @@
       const cells = new Map();
       const visibleSquares = new Map();
       let selected = null;
-      let promotion = false;
+      let promotion = null;
       let focusSquare = engine.position.findIndex(piece => piece?.color === seat && piece.type === "k");
 
       const layout = engine.position.flatMap((_, square) => {
@@ -630,18 +643,23 @@
         cells.get(square).node.tabIndex = 0;
       }
 
+      function canSelect(square) {
+        const piece = engine.position[square];
+        return piece && (!match || piece.color === seat);
+      }
+
       function select(square) {
-        if (!canAct() || engine.result || promotion) return;
+        if (!canAct() || engine.result || promotion !== null) return;
         const options = selected === null ? [] : engine.legalMoves(selected).filter(move => move.to === square);
         if (options.length > 1) {
-          promotion = true;
+          promotion = square;
           draw();
           actions.replaceChildren(...options.map(move => button(`Promote to ${chessNames[move.promotion]}`, () => choose(move))));
           actions.firstElementChild.focus();
         } else if (options.length) {
           choose(options[0]);
         } else {
-          selected = engine.position[square]?.color === engine.turn && selected !== square ? square : null;
+          selected = canSelect(square) && selected !== square ? square : null;
           draw();
         }
       }
@@ -653,9 +671,9 @@
       }
 
       function clearSelection() {
-        if (promotion && actions.contains(document.activeElement)) cells.get(focusSquare).node.focus();
+        if (promotion !== null && actions.contains(document.activeElement)) cells.get(focusSquare).node.focus();
         selected = null;
-        promotion = false;
+        promotion = null;
         actions.replaceChildren();
       }
 
@@ -681,22 +699,25 @@
       }
 
       function draw() {
-        const moving = colors[engine.turn];
-        const checked = colors.map((_, color) => engine.inCheck(color));
-        const targets = new Set(selected === null ? [] : engine.legalMoves(selected).map(move => move.to));
         const { result, lastMove } = engine;
-        let message = match?.role === engine.turn ? `Your turn · ${moving}` : `${moving} to move`;
-        if (checked[engine.turn]) message += " · Check";
-        if (promotion) message = `${moving}: choose a promotion.`;
+        if (selected !== null && (result || !canSelect(selected))) clearSelection();
+        const options = selected === null ? [] : engine.legalMoves(selected);
+        if (promotion !== null && !options.some(move => move.to === promotion)) clearSelection();
+        const targets = new Set(selected === null ? [] : options.map(move => move.to));
+        const checked = colors.map((_, color) => engine.inCheck(color));
+        let message = "Move anytime";
+        if (match && checked[seat]) message = "Your king is in check.";
+        if (match && engine.eliminated[seat]) message = "Watch the remaining players.";
+        if (promotion !== null) message = `Choose a promotion for ${colors[engine.position[selected].color]}.`;
         if (match?.pending) message = "Sending move…";
         if (result) message = result.draw ? `Draw · ${result.draw}` : `${colors[result.winner]} wins!`;
         status.textContent = message;
 
         badges.forEach((badge, color) => {
           const reason = engine.eliminated[color];
-          badge.textContent = reason ? `${colors[color]} · ${reason}` : colors[color];
+          const state = reason || (checked[color] ? "Check" : "");
+          badge.textContent = state ? `${colors[color]} · ${state}` : colors[color];
           badge.toggleAttribute("data-out", !!reason);
-          badge.setAttribute("aria-current", String(!result && color === engine.turn));
         });
         cells.forEach(({ node, symbol, coordinate }, square) => {
           const piece = engine.position[square];
@@ -713,18 +734,15 @@
       }
 
       ruleset = {
-        turn: () => engine.turn,
-        over: () => Boolean(engine.result),
+        canMove: color => !engine.result && !engine.eliminated[color],
         refresh: draw,
-        apply(move) {
-          if (!engine.move(move)) return false;
-          clearSelection();
+        apply(move, seat) {
+          if (!engine.move(move, seat)) return false;
           draw();
           return true;
         },
         forfeit(seat) {
           if (!engine.forfeit(seat)) return false;
-          clearSelection();
           draw();
           return true;
         }
