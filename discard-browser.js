@@ -16,6 +16,7 @@
     ["blockmystery","Block Mystery","🔍","hubPlayBlockMystery","blockMysteryRoot"],
     ["deadzone","Dead Zone","🧟","hubPlayDeadZone","deadZoneRoot"],
     ["arcade-chess","Chess","♞","arcade-launch-chess","discard-arcade-chess"],
+    ["arcade-three-player-chess","3-Player Chess","♟","arcade-launch-three-player-chess","discard-arcade-three-player-chess"],
     ["arcade-checkers","Checkers","⛀","arcade-launch-checkers","discard-arcade-checkers"],
     ["arcade-four","Connect 4","🔴","arcade-launch-four","discard-arcade-four"],
     ["arcade-cat","Cat Courtyards","🐈","arcade-launch-cat","discard-arcade-cat"],

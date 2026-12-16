@@ -5,7 +5,7 @@
   const GAMES = new Set([
     "block-mystery", "dead-zone", "block-blast", "meme-tower-defense",
     "rumble-rooftops", "oakhaven", "apex-collision", "shifting-worlds",
-    "chess", "checkers", "connect-four", "uno"
+    "chess", "three-player-chess", "checkers", "connect-four", "uno"
   ]);
   const sessionKey = (hostId, gameId, sessionId) => `${hostId}:${gameId}:${sessionId}`;
 

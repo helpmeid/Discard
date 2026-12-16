@@ -2,9 +2,16 @@
   "use strict";
 
   const titles = {
-    chess: "Chess", checkers: "Checkers", four: "Connect 4",
+    chess: "Chess", "three-player-chess": "3-Player Chess", checkers: "Checkers", four: "Connect 4",
     cat: "Cat Courtyards", toss: "Brick Toss"
   };
+  const threeChess = window.DiscardThreePlayerChess;
+  const boardGames = {
+    chess: ["White", "Black"], "three-player-chess": threeChess.COLORS,
+    checkers: ["Red", "Black"], four: ["Red", "Yellow"]
+  };
+  const chessSymbols = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  const chessNames = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
   const template = document.querySelector("#discardArcadeTemplate");
   const hub = document.querySelector("#gamesHub");
   const panels = new Map();
@@ -24,16 +31,14 @@
     const reset = dialog.querySelector(".arcade-reset");
     const lobby = dialog.querySelector(".arcade-lobby");
     const modes = dialog.querySelector(".arcade-modes");
-    const boardGames = { chess: ["White", "Black"], checkers: ["Red", "Black"], four: ["Red", "Yellow"] };
-    const selectedGame = game;
+    const colors = boardGames[game];
+    const threePlayers = colors?.length === 3;
+    const friendGameId = game === "four" ? "connect-four" : game;
     let start, stop, match, ruleset, computer = false, computerTimer;
 
     function leaveMatch() {
       const previous = match;
-      if (previous?.host) window.discardJoinFriend?.stop(
-        selectedGame === "four" ? "connect-four" : selectedGame,
-        `${selectedGame}-${previous.code}`
-      );
+      if (previous?.host) window.discardJoinFriend?.stop(friendGameId, `${game}-${previous.code}`);
       match = ruleset = null;
       clearTimeout(previous?.ackTimer);
       previous?.room?.leave();
@@ -48,7 +53,8 @@
       lobby.replaceChildren();
       actions.replaceChildren();
       play.replaceChildren();
-      rules.textContent = "Play against the computer, share a five-digit lobby code, or take turns on this device.";
+      rules.textContent = threePlayers ? "Host a game for three with a five-digit code, or take turns on this device."
+        : "Play against the computer, share a five-digit lobby code, or take turns on this device.";
       status.textContent = message;
       const input = document.createElement("input");
       input.placeholder = "12345";
@@ -63,8 +69,8 @@
         } else connect(false, code);
       };
       window.discardJoinFriend?.attachInput({
-        gameId: selectedGame === "four" ? "connect-four" : selectedGame,
-        gameName: titles[selectedGame],
+        gameId: friendGameId,
+        gameName: titles[game],
         input,
         join: session => join(session.joinCode)
       });
@@ -84,15 +90,18 @@
         reset.hidden = false;
         begin();
       }
-      lobby.append(button("Play computer", () => startLocal(true)),
-        button("Host online", () => connect(true, window.DeadZoneNet.createJoinCode())),
+      if (!threePlayers) lobby.append(button("Play computer", () => startLocal(true)));
+      lobby.append(button("Host online", () => connect(true, window.DeadZoneNet.createJoinCode())),
         button("Play on this device", () => startLocal(false)), form);
     }
 
     function connect(host, code) {
       const session = { host, code, role: host ? 0 : 1, round: 0, ply: 0, pending: false };
+      const guests = new Set();
+      const sessionId = `${game}-${code}`;
       match = session;
-      rules.textContent = "A two-player online match.";
+      rules.textContent = threePlayers ? "Share one code with both players. The match starts when all three seats are filled."
+        : "A two-player online match.";
       status.textContent = host ? "Opening lobby…" : "Joining " + code + "…";
       modes.hidden = false;
       lobby.replaceChildren();
@@ -110,19 +119,23 @@
       const fail = message => {
         if (match === session) showModes(message);
       };
-      const send = message => {
-        if (session.room.send(message)) return true;
-        fail("Your move could not be sent. Open or join a new lobby.");
+      const send = (message, seat) => {
+        if (session.room.send(message, seat)) return true;
+        fail("The match lost its connection. Open or join a new lobby.");
         return false;
+      };
+      const broadcast = message => [...guests].every(seat => send(message, seat));
+      const clearPending = () => {
+        session.pending = false;
+        clearTimeout(session.ackTimer);
       };
       const startRound = round => {
         session.round = round;
         session.ply = 0;
-        session.pending = false;
-        clearTimeout(session.ackTimer);
+        clearPending();
         reset.hidden = !host;
         reset.textContent = "Restart match";
-        codeLabel.textContent = "Code " + code + " · You are " + boardGames[selectedGame][session.role];
+        codeLabel.textContent = "Code " + code + " · You are " + colors[session.role];
         begin();
       };
       const advance = move => {
@@ -130,18 +143,25 @@
         session.ply++;
         return true;
       };
+      const showWaiting = count => { status.textContent = `${count} of 3 players joined. Waiting for ${3 - count} more…`; };
+      const updateWaiting = () => {
+        showWaiting(guests.size + 1);
+        broadcast({ type: "waiting", count: guests.size + 1 });
+      };
       session.restart = () => {
+        if (guests.size !== colors.length - 1) return;
         const round = session.round + 1;
-        if (send({ type: "round", round })) startRound(round);
+        if ([...guests].every(role => send({ type: "round", round, role }, role))) startRound(round);
       };
       session.submit = move => {
         if (!canAct()) return;
         if (host) {
           const ply = session.ply;
-          if (advance(move)) send({ type: "accepted", round: session.round, ply, move });
+          if (advance(move)) broadcast({ type: "accepted", round: session.round, ply, move });
         } else {
           session.pending = true;
           if (send({ type: "move", round: session.round, ply: session.ply, move })) {
+            ruleset.refresh?.();
             session.ackTimer = setTimeout(() => fail("The host stopped responding."), 15000);
           }
         }
@@ -149,53 +169,79 @@
 
       try {
         session.room = window.makeDiscardBoardLobby({
-          game: selectedGame, code, host,
+          game, code, host, players: colors.length,
+          accepting: () => match === session && !session.round,
           ready: () => {
-            if (match !== session) return;
-            status.textContent = "Share the code. Waiting for a player…";
-            if (host) window.discardJoinFriend?.host(
-              selectedGame === "four" ? "connect-four" : selectedGame,
-              titles[selectedGame],
-              `${selectedGame}-${code}`,
-              code,
-              "hosting"
-            );
+            if (match !== session || session.round) return;
+            if (threePlayers) updateWaiting();
+            else status.textContent = "Share the code. Waiting for a player…";
+            window.discardJoinFriend?.host(friendGameId, titles[game], sessionId, code, "hosting");
           },
-          joined: () => {
+          joined: seat => {
             if (match !== session) return;
             if (host) {
-              window.discardJoinFriend?.stop(
-                selectedGame === "four" ? "connect-four" : selectedGame,
-                `${selectedGame}-${code}`
-              );
-              session.restart();
-            }
-            else if (!session.round) {
+              guests.add(seat);
+              if (guests.size === colors.length - 1) {
+                window.discardJoinFriend?.stop(friendGameId, sessionId);
+                session.restart();
+              } else {
+                updateWaiting();
+              }
+            } else if (!session.round && !session.waiting) {
               status.textContent = "Connected. Waiting for the host…";
-              session.ackTimer = setTimeout(() => fail("The host did not start the match."), 12000);
+              if (!threePlayers) session.ackTimer = setTimeout(() => fail("The host did not start the match."), 12000);
             }
           },
-          failed: fail,
-          received: message => {
+          left: threePlayers ? seat => {
             if (match !== session) return;
-            if (message.type === "left") return fail("The other player left the lobby.");
-            if (message.type === "rejected") return fail("That lobby is full or is hosting a different game.");
-            if (!host && message.type === "round" && message.round === session.round + 1) {
-              startRound(message.round);
+            guests.delete(seat);
+            if (!session.round) {
+              updateWaiting();
               return;
             }
+            reset.hidden = true;
+            if (ruleset.forfeit(seat)) {
+              broadcast({ type: "forfeit", round: session.round, ply: session.ply++, seat });
+            }
+          } : null,
+          failed: fail,
+          received: (message, seat) => {
+            if (match !== session) return;
+            if (!host) {
+              if (message.type === "rejected") return fail("That lobby is full or is hosting a different game.");
+              if (threePlayers && !session.round && message.type === "waiting" && message.count === 2) {
+                session.waiting = true;
+                showWaiting(message.count);
+                return;
+              }
+              if (message.type === "round" && message.round === session.round + 1) {
+                if (threePlayers) {
+                  if (message.role !== 1 && message.role !== 2) return fail("The host did not assign a valid color.");
+                  session.role = message.role;
+                }
+                startRound(message.round);
+                return;
+              }
+            }
             if (!ruleset || message.round !== session.round || message.ply !== session.ply) return;
-            if (host && message.type === "move") {
-              const accepted = ruleset.turn() === 1 && advance(message.move);
-              send({ type: accepted ? "accepted" : "illegal", round: session.round, ply: message.ply,
-                ...(accepted ? { move: message.move } : {}) });
+            if (host && guests.has(seat) && message.type === "move") {
+              const proposed = message.move;
+              const move = threePlayers ? { from: proposed?.from, to: proposed?.to, promotion: proposed?.promotion } : proposed;
+              if (ruleset.turn() === seat && advance(move)) {
+                broadcast({ type: "accepted", round: session.round, ply: message.ply, move });
+              } else {
+                send({ type: "illegal", round: session.round, ply: message.ply }, seat);
+              }
             } else if (!host && message.type === "accepted") {
-              clearTimeout(session.ackTimer);
-              session.pending = false;
+              clearPending();
               if (!advance(message.move)) fail("The boards lost sync. Open or join a new lobby.");
+            } else if (!host && threePlayers && message.type === "forfeit") {
+              clearPending();
+              if (ruleset.forfeit(message.seat)) session.ply++;
+              else fail("The boards lost sync. Open or join a new lobby.");
             } else if (!host && message.type === "illegal") {
-              clearTimeout(session.ackTimer);
-              session.pending = false;
+              clearPending();
+              ruleset.refresh?.();
               status.textContent = "That move was rejected. Try again.";
             }
           }
@@ -395,8 +441,8 @@
     function chess() {
       rules.textContent = "Select a piece, then choose a highlighted square. White goes first.";
       const game = new window.DiscardChess();
-      const pieces = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
-      const names = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
+      const pieces = chessSymbols;
+      const names = chessNames;
       const side = color => color === "w" ? "White" : "Black";
       let selected = null;
       let promotion = null;
@@ -541,6 +587,148 @@
         dialog.scrollTop = scroll;
         animateMove = false;
       }
+      draw();
+    }
+
+    function threePlayerChess() {
+      rules.textContent = "White goes first, then Red and Blue. Pawns advance away from their home side. Checkmate knocks a player out. Last player standing wins.";
+      const { ThreePlayerChess, WIDTH, HEIGHT, isSquare } = threeChess;
+      const engine = new ThreePlayerChess();
+      const seat = match?.role ?? 0;
+      const columns = seat === 0 ? WIDTH : HEIGHT;
+      const board = grid(columns, "arcade-three-chess", `3-player chessboard, ${colors[seat]} at the bottom`);
+      const roster = document.createElement("ul");
+      roster.className = "three-chess-roster";
+      roster.setAttribute("aria-label", "Players");
+      const badges = colors.map((color, index) => {
+        const badge = document.createElement("li");
+        badge.dataset.color = index;
+        badge.textContent = color;
+        roster.append(badge);
+        return badge;
+      });
+      play.prepend(roster);
+
+      const cells = new Map();
+      const visibleSquares = new Map();
+      let selected = null;
+      let promotion = false;
+      let focusSquare = engine.position.findIndex(piece => piece?.color === seat && piece.type === "k");
+
+      const layout = engine.position.flatMap((_, square) => {
+        if (!isSquare(square)) return [];
+        const x = square % WIDTH;
+        const y = Math.floor(square / WIDTH);
+        if (seat === 1) return [{ square, x: y, y: WIDTH - 1 - x }];
+        if (seat === 2) return [{ square, x: HEIGHT - 1 - y, y: x }];
+        return [{ square, x, y }];
+      }).sort((a, b) => a.y - b.y || a.x - b.x);
+
+      function focusCell(square) {
+        cells.get(focusSquare).node.tabIndex = -1;
+        focusSquare = square;
+        cells.get(square).node.tabIndex = 0;
+      }
+
+      function select(square) {
+        if (!canAct() || engine.result || promotion) return;
+        const options = selected === null ? [] : engine.legalMoves(selected).filter(move => move.to === square);
+        if (options.length > 1) {
+          promotion = true;
+          draw();
+          actions.replaceChildren(...options.map(move => button(`Promote to ${chessNames[move.promotion]}`, () => choose(move))));
+          actions.firstElementChild.focus();
+        } else if (options.length) {
+          choose(options[0]);
+        } else {
+          selected = engine.position[square]?.color === engine.turn && selected !== square ? square : null;
+          draw();
+        }
+      }
+
+      function choose({ from, to, promotion: piece }) {
+        if (!canAct()) return;
+        clearSelection();
+        submit({ from, to, promotion: piece });
+      }
+
+      function clearSelection() {
+        if (promotion && actions.contains(document.activeElement)) cells.get(focusSquare).node.focus();
+        selected = null;
+        promotion = false;
+        actions.replaceChildren();
+      }
+
+      for (const { square, x, y } of layout) {
+        const coordinate = "abcdefghijkl"[square % WIDTH] + (HEIGHT - Math.floor(square / WIDTH));
+        const node = cell(board, coordinate, () => select(square), (x + y) % 2 ? "arcade-dark" : "arcade-light");
+        node.dataset.square = coordinate;
+        node.style.gridArea = `${y + 1} / ${x + 1}`;
+        node.tabIndex = square === focusSquare ? 0 : -1;
+        const symbol = document.createElement("span");
+        symbol.setAttribute("aria-hidden", "true");
+        node.append(symbol);
+        node.onfocus = () => focusCell(square);
+        node.onkeydown = event => {
+          const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+          if (!direction) return;
+          event.preventDefault();
+          const next = visibleSquares.get(`${x + direction[0]},${y + direction[1]}`);
+          if (next !== undefined) cells.get(next).node.focus();
+        };
+        cells.set(square, { node, symbol, coordinate });
+        visibleSquares.set(`${x},${y}`, square);
+      }
+
+      function draw() {
+        const moving = colors[engine.turn];
+        const checked = colors.map((_, color) => engine.inCheck(color));
+        const targets = new Set(selected === null ? [] : engine.legalMoves(selected).map(move => move.to));
+        const { result, lastMove } = engine;
+        let message = match?.role === engine.turn ? `Your turn · ${moving}` : `${moving} to move`;
+        if (checked[engine.turn]) message += " · Check";
+        if (promotion) message = `${moving}: choose a promotion.`;
+        if (match?.pending) message = "Sending move…";
+        if (result) message = result.draw ? `Draw · ${result.draw}` : `${colors[result.winner]} wins!`;
+        status.textContent = message;
+
+        badges.forEach((badge, color) => {
+          const reason = engine.eliminated[color];
+          badge.textContent = reason ? `${colors[color]} · ${reason}` : colors[color];
+          badge.toggleAttribute("data-out", !!reason);
+          badge.setAttribute("aria-current", String(!result && color === engine.turn));
+        });
+        cells.forEach(({ node, symbol, coordinate }, square) => {
+          const piece = engine.position[square];
+          const glyph = piece ? chessSymbols[piece.type] + "\uFE0E" : "";
+          if (symbol.textContent !== glyph) symbol.textContent = glyph;
+          if (piece) node.dataset.color = piece.color;
+          else delete node.dataset.color;
+          node.setAttribute("aria-label", `${coordinate}, ${piece ? `${colors[piece.color]} ${chessNames[piece.type]}` : "empty"}`);
+          node.setAttribute("aria-pressed", String(selected === square));
+          node.classList.toggle("arcade-target", targets.has(square));
+          node.classList.toggle("arcade-last-move", lastMove?.from === square || lastMove?.to === square);
+          node.classList.toggle("arcade-in-check", piece?.type === "k" && checked[piece.color]);
+        });
+      }
+
+      ruleset = {
+        turn: () => engine.turn,
+        over: () => Boolean(engine.result),
+        refresh: draw,
+        apply(move) {
+          if (!engine.move(move)) return false;
+          clearSelection();
+          draw();
+          return true;
+        },
+        forfeit(seat) {
+          if (!engine.forfeit(seat)) return false;
+          clearSelection();
+          draw();
+          return true;
+        }
+      };
       draw();
     }
 
@@ -901,7 +1089,7 @@
       });
     }
 
-    const games = { chess, checkers, four: connectFour, cat: catCourtyards, toss: brickToss };
+    const games = { chess, "three-player-chess": threePlayerChess, checkers, four: connectFour, cat: catCourtyards, toss: brickToss };
     return { open, close };
   }
 

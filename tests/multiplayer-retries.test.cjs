@@ -196,6 +196,46 @@ test("board lobby reports an unavailable room instead of retrying", () => {
   lobby.close();
 });
 
+test("three-player board lobby reserves two guest seats and releases a departing seat", () => {
+  FakePeer.instances = [];
+  const context = { window: {}, Peer: FakePeer, discardPeerConfig: () => ({}), setTimeout, clearTimeout };
+  vm.runInNewContext(fs.readFileSync(require.resolve("../arcade-board-lobby.js"), "utf8"), context);
+  const joined = [];
+  const left = [];
+  const received = [];
+  const lobby = context.window.makeDiscardBoardLobby({
+    game: "three-player-chess", code: "12345", host: true, players: 3,
+    ready() {}, joined: seat => joined.push(seat), left: seat => left.push(seat),
+    received: (message, seat) => received.push([message.type, seat]), failed: assert.fail
+  });
+  const peer = FakePeer.instances[0];
+  peer.emit("open");
+  function connect() {
+    const connection = new FakeConnection();
+    connection.metadata = { game: "three-player-chess" };
+    peer.emit("connection", connection);
+    connection.open = true;
+    connection.emit("open");
+    return connection;
+  }
+  const first = connect();
+  const second = connect();
+  const overflow = connect();
+  assert.deepEqual(joined, [1, 2]);
+  assert.equal(overflow.sent[0].type, "rejected");
+  second.emit("data", { type: "move" });
+  assert.deepEqual(received, [["move", 2]]);
+  assert.equal(lobby.send({ type: "round" }, 2), true);
+  assert.equal(first.sent.length, 0);
+  assert.equal(second.sent[0].type, "round");
+  first.emit("data", { type: "left" });
+  assert.deepEqual(left, [1]);
+  connect();
+  assert.deepEqual(joined, [1, 2, 1]);
+  assert.equal(peer.destroyed, false);
+  lobby.close();
+});
+
 test("Block Mystery ends a closed connection without retrying", () => {
   FakePeer.instances = [];
   let failure = "";
