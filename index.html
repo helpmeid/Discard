@@ -1706,7 +1706,14 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
             <div class="profile-buttons"><label class="profile-btn">Upload picture<input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="profile-btn" id="avatarRemove" type="button">Remove</button><button class="profile-btn primary" id="profileSave" type="button">Save name</button></div>
           </div>
         </div>
-        <div class="setting-row"><span>Connection mode <small id="connectionModeStatus" style="display:block;opacity:.7">Peer-to-peer only</small></span><button type="button" id="connectionModeToggle">Enable server sync</button></div><label class="setting-row">Theme<select id="themePreference"><option value="meadow">Meadow</option><option value="dark">Dark</option><option value="midnight">Midnight</option><option value="rose">Rose</option><option value="ocean">Ocean</option><option value="contrast">High contrast</option><option value="custom">Custom background</option></select></label>
+        <div class="setting-row"><span>Multiplayer transport <small id="multiplayerTransportStatus" style="display:block;opacity:.7">Default · Original PeerJS behavior</small></span><select id="multiplayerTransportSelect" aria-label="Multiplayer transport"><option value="p2p">Peer-to-peer (default)</option><option value="supabase-realtime">Supabase Realtime</option><option value="supabase-polling">Supabase HTTPS polling</option><option value="websocket">WebSocket relay</option><option value="https-polling">HTTPS relay polling</option></select></div>
+        <div id="multiplayerRelaySettings" hidden style="padding:10px 12px;margin:-4px 0 10px;border:1px solid var(--line);border-radius:10px">
+          <label class="field">Relay URL<input id="multiplayerRelayUrl" type="url" autocomplete="url" placeholder="wss://your-server.example/ws or https://your-server.example"></label>
+          <label class="field">Your relay token<input id="multiplayerRelayToken" type="password" autocomplete="off" placeholder="Personal relay token"></label>
+          <button type="button" class="profile-btn primary" id="saveMultiplayerRelay">Save relay settings</button>
+          <small style="display:block;color:var(--muted);margin-top:7px">Requires a Discard relay server and a token assigned to your profile. Voice/video calls and Shifting Worlds' embedded networking still use their existing P2P implementation.</small>
+        </div>
+        <div class="setting-row"><span>Account sync <small id="connectionModeStatus" style="display:block;opacity:.7">Peer-to-peer only</small></span><button type="button" id="connectionModeToggle">Enable server sync</button></div><label class="setting-row">Theme<select id="themePreference"><option value="meadow">Meadow</option><option value="dark">Dark</option><option value="midnight">Midnight</option><option value="rose">Rose</option><option value="ocean">Ocean</option><option value="contrast">High contrast</option><option value="custom">Custom background</option></select></label>
         <div class="custom-theme-controls hidden" id="customThemeControls">
           <div class="theme-preview" id="themePreview" aria-hidden="true"><span class="tp-side"></span><span class="tp-main"><i class="tp-bubble"></i><i class="tp-bubble mine"></i></span></div>
           <div class="theme-section-title">Presets</div>
@@ -1842,13 +1849,13 @@ body.db-app-fullscreen #blockMysteryRoot .bm-header { padding-right: 174px; }
   <div id="mingaCover" aria-hidden="true"><div class="mg-stage"><img src="minga-cover.png" alt=""><div class="mg-pfp"></div></div></div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous" onerror="this.onerror=null;this.src='peerjs.min.js'"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
-  <script src="supabase-migration.js?v=7"></script>
+  <script src="supabase-migration.js?v=8"></script>
   <script src="assets.js?v=4.1.2"></script>
   <script src="emoji.js?v=4.1.2"></script>
   <script src="chem.js?v=4.1.2"></script>
   <script src="clicker.js?v=4.1.2a"></script>
   <script src="dead-zone-net.js?v=9.1.7"></script>
-  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="friend-join-presence.js?v=9.1.8"></script><script src="app.js?v=9.1.10"></script>
+  <style>@keyframes discardLoadSpin{to{transform:rotate(360deg)}}#friendLoadingScreen[hidden]{display:none!important}</style><div id="friendLoadingScreen" hidden role="status" style="position:fixed;inset:0;z-index:99999;background:#111827ed;color:#fff;display:grid;place-items:center;text-align:center"><div><div style="width:48px;height:48px;border:4px solid #ffffff30;border-top-color:#81d4aa;border-radius:50%;margin:0 auto 22px;animation:discardLoadSpin .8s linear infinite"></div><h2>Loading Discard</h2><p id="friendLoadingText">Syncing your friends and chats…</p><button type="button" id="friendLoadingContinue">Continue in background</button></div></div><script src="friend-join-presence.js?v=9.1.8"></script><script src="app.js?v=9.2.0"></script>
   <script src="arcade-chess.js?v=3"></script>
   <script src="arcade-three-player-chess.js?v=9.1.10"></script>
   <script src="arcade-board-ai.js?v=2"></script>
