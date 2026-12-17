@@ -25,8 +25,20 @@ function cleanQueue(id) {
 }
 function deliver(from, to, payload) {
   const packet = { from, payload, createdAt: Date.now() }, sockets = clients.get(to);
-  if (sockets?.size) for (const socket of sockets) if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "packet", from, payload }));
-  else { const list = cleanQueue(to); list.push(packet); queues.set(to, list.slice(-MAX_QUEUE)); }
+  let delivered = false;
+  if (sockets?.size) {
+    for (const socket of sockets) {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "packet", from, payload }));
+        delivered = true;
+      }
+    }
+  }
+  if (!delivered) {
+    const list = cleanQueue(to);
+    list.push(packet);
+    queues.set(to, list.slice(-MAX_QUEUE));
+  }
 }
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || "*";
