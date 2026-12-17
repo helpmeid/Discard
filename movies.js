@@ -1,47 +1,34 @@
 (() => {
-  "use strict";
-  const FOLDER_ID = "19uDs5DvxyLNaElsNC0gwMTtfFsRpVSu9";
-  const FOLDER_EMBED = "https://drive.google.com/embeddedfolderview?id=" + FOLDER_ID + "#grid";
-
-  const root = document.createElement("section");
-  root.id = "discardMovies";
-  root.hidden = true;
-  root.setAttribute("aria-label", "Movies");
-  root.innerHTML = `
-    <style>
-      #discardMovies{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0c1422;color:#eef4ff;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
-      #discardMovies[hidden]{display:none!important}
-      #discardMovies .dm-head{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 18px;border-bottom:1px solid #ffffff1b;background:#111d30}
-      #discardMovies .dm-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #91b7e34d;border-radius:12px;background:#203653;color:#dcecff;font-size:20px}
-      #discardMovies .dm-heading{flex:1;min-width:0}
-      #discardMovies .dm-heading strong{display:block;font-size:18px;letter-spacing:-.02em}
-      #discardMovies .dm-heading small{display:block;margin-top:2px;color:#a8bad2;font-size:11px}
-      #discardMovies button{border:1px solid #ffffff25;border-radius:9px;background:#263a56;color:#f4f8ff;padding:9px 13px;font:600 12px inherit;cursor:pointer}
-      #discardMovies button:hover{background:#345176}
-      #discardMovies .dm-frame-wrap{position:relative;flex:1;min-height:0;background:#101722}
-      #discardMovies iframe{display:block;width:100%;height:100%;border:0;background:#fff}
-      #discardMovies .dm-foot{padding:9px 14px;color:#b6c8df;background:#111d30;border-top:1px solid #ffffff15;font-size:11px;line-height:1.45;text-align:center}
-      @media(max-width:520px){#discardMovies .dm-head{padding:8px 10px;gap:8px}#discardMovies .dm-heading small{max-width:180px}}
-    </style>
-    <header class="dm-head">
-      <span class="dm-mark" aria-hidden="true">▶</span>
-      <div class="dm-heading"><strong>Movies</strong><small>Shared movie library · stays inside Discard</small></div>
-      <button class="dm-close" type="button" aria-label="Close Movies">Close</button>
-    </header>
-    <div class="dm-frame-wrap">
-      <iframe title="Movies in Google Drive" allow="storage-access; autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-    </div>
-    <footer class="dm-foot">Choose a movie to play it here. Use the player's fullscreen control for full-screen playback. If Google needs cookies, your browser may show its own access prompt; Discard allows the embedded frame to request storage access.</footer>
-  `;
-  document.body.append(root);
-  const frame = root.querySelector("iframe");
-  const close = () => { root.hidden = true; frame.src = "about:blank"; };
-  const open = () => {
-    root.hidden = false;
-    if (frame.src === "about:blank" || !frame.src) frame.src = FOLDER_EMBED;
-  };
-  root.querySelector(".dm-close").addEventListener("click", close);
-  root.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
-  window.openDiscardMovies = open;
-  window.closeDiscardMovies = close;
+"use strict";
+const FOLDER_ID="19uDs5DvxyLNaElsNC0gwMTtfFsRpVSu9", KEY="discard.movies.driveApiKey";
+const root=document.createElement("section");root.id="discardMovies";root.hidden=true;root.setAttribute("aria-label","Movies");
+root.innerHTML=`<style>
+#discardMovies{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0c1422;color:#eef4ff;font:14px system-ui,sans-serif}#discardMovies[hidden],#discardMovies [hidden]{display:none!important}#discardMovies *{box-sizing:border-box}
+#discardMovies header{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;background:#111d30;border-bottom:1px solid #ffffff1b}#discardMovies header strong{flex:1;font-size:18px}#discardMovies button{border:1px solid #ffffff25;border-radius:9px;background:#263a56;color:#fff;padding:9px 13px;font:600 12px system-ui;cursor:pointer}
+#discardMovies main{flex:1;min-height:0;overflow:auto;padding:22px}#discardMovies .status{max-width:900px;margin:0 auto 16px;color:#b6c8df}#discardMovies .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;max-width:1400px;margin:auto}
+#discardMovies .movie{padding:0;overflow:hidden;text-align:left;background:#17263a}#discardMovies .thumb{display:grid;place-items:center;aspect-ratio:16/10;background:linear-gradient(135deg,#203b5a,#111d30);font-size:38px}#discardMovies img{width:100%;height:100%;object-fit:cover}#discardMovies .name{display:block;padding:12px;overflow-wrap:anywhere;line-height:1.4}
+#discardMovies .setup{max-width:650px;margin:8vh auto;padding:24px;border:1px solid #ffffff20;border-radius:16px;background:#142238}#discardMovies .setup p{color:#b6c8df;line-height:1.55}#discardMovies input{width:100%;padding:12px;border:1px solid #526b88;border-radius:8px;background:#0b1727;color:white;font:inherit}#discardMovies .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#discardMovies .player{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;background:#05080d}#discardMovies .player[hidden]{display:none}#discardMovies .playerbar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#111d30}#discardMovies .playing{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}#discardMovies iframe{width:100%;height:100%;min-height:0;flex:1;border:0;background:#000}#discardMovies footer{padding:9px;background:#111d30;color:#b6c8df;text-align:center;font-size:11px}
+@media(max-width:520px){#discardMovies main{padding:14px}#discardMovies .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}</style>
+<header><span aria-hidden="true">▶</span><strong>Movies</strong><button class="refresh">Refresh</button><button class="close">Close</button></header>
+<main><div class="status" role="status">Loading movie library…</div><div class="grid"></div>
+<section class="setup" hidden><h2>Connect the movie library</h2><p>Google Drive requires an API key to list files in this public folder. Create a key in Google Cloud, enable the Google Drive API, and restrict the key to that API. Share the folder and its videos as “Anyone with the link”. The key is saved only in this browser.</p><input class="key" type="password" autocomplete="off" placeholder="Google Drive API key" aria-label="Google Drive API key"><div class="actions"><button class="save">Save key and load movies</button><button class="help">Google Cloud Console</button></div></section></main>
+<footer>Choose a movie to play it inside Discard. Use the player's fullscreen control for full-screen playback.</footer>
+<section class="player" hidden aria-label="Movie player"><div class="playerbar"><span class="playing"></span><button class="back">Back to movies</button></div><iframe title="Movie player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></section>`;
+document.body.append(root);
+const $=s=>root.querySelector(s), status=$(".status"),grid=$(".grid"),setup=$(".setup"),player=$(".player"),frame=$("iframe"),keyInput=$(".key");
+let opened=false,serial=0;
+function getKey(){try{return localStorage.getItem(KEY)||""}catch{return""}}
+function showSetup(message){status.textContent=message;grid.replaceChildren();setup.hidden=false;keyInput.value=getKey()}
+function closePlayer(){player.hidden=true;frame.src="about:blank"}
+function play(file){$(".playing").textContent=file.name;player.hidden=false;frame.src="https://drive.google.com/file/d/"+encodeURIComponent(file.id)+"/preview"}
+function card(file){const b=document.createElement("button");b.className="movie";b.type="button";const t=document.createElement("span");t.className="thumb";t.textContent="▶";if(file.thumbnailLink){const img=document.createElement("img");img.alt="";img.loading="lazy";img.src=file.thumbnailLink;img.onerror=()=>img.remove();t.replaceChildren(img)}const n=document.createElement("span");n.className="name";n.textContent=file.name;b.append(t,n);b.onclick=()=>play(file);return b}
+async function load(){const key=getKey(),id=++serial;if(!key){showSetup("Add a Google Drive API key once to load your movie cards.");return}setup.hidden=true;grid.replaceChildren();status.textContent="Loading movies from Google Drive…";try{let files=[],token="";do{const p=new URLSearchParams({q:"'"+FOLDER_ID+"' in parents and trashed = false and mimeType contains 'video/'",fields:"nextPageToken,files(id,name,mimeType,thumbnailLink)",pageSize:"100",orderBy:"name",key});if(token)p.set("pageToken",token);const res=await fetch("https://www.googleapis.com/drive/v3/files?"+p,{cache:"no-store"}),data=await res.json();if(!res.ok)throw Error(data?.error?.message||"Drive API request failed");files.push(...(data.files||[]));token=data.nextPageToken||""}while(token);if(id!==serial||!opened)return;if(!files.length){status.textContent="No video files were found in the shared folder.";return}files.sort((a,b)=>a.name.localeCompare(b.name));const frag=document.createDocumentFragment();files.forEach(x=>frag.append(card(x)));grid.append(frag);status.textContent=files.length+" movies available."}catch(e){if(id!==serial)return;const msg=String(e.message||e);if(/key|permission|api has not been used|accessNotConfigured|forbidden/i.test(msg))showSetup("Google Drive rejected the API key or Drive API access: "+msg);else status.textContent="Could not load movies: "+msg}}
+function open(){opened=true;root.hidden=false;if(!grid.children.length)load()}
+function close(){opened=false;serial++;closePlayer();root.hidden=true}
+$(".close").onclick=close;$(".refresh").onclick=load;$(".back").onclick=closePlayer;
+$(".save").onclick=()=>{const k=keyInput.value.trim();if(!k){keyInput.focus();return}try{localStorage.setItem(KEY,k)}catch{}load()};
+$(".help").onclick=()=>window.open("https://console.cloud.google.com/apis/credentials","_blank","noopener");
+root.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!player.hidden)closePlayer();else close()}});
+window.openDiscardMovies=open;window.closeDiscardMovies=close;
 })();
