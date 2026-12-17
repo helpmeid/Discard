@@ -2528,7 +2528,16 @@ function discardPeerConfig() {
 }
 
 function startPeer() {
-  if (!state || peerBlocked || (peer && !peer.destroyed)) return;
+  if (!state || peerBlocked) return;
+  if (peer && !peer.destroyed) {
+    if (peer.open && !peer.disconnected) return;
+    if (peer.disconnected) {
+      try { peer.reconnect(); return; } catch {}
+    }
+    try { peer.destroy(); } catch {}
+    if (peer && !peer.destroyed) return;
+    peer = null;
+  }
   if (typeof Peer === "undefined") {
     setNet("Disconnected — connection library unavailable", false);
     return;
@@ -2578,8 +2587,7 @@ function startPeer() {
 }
 
 function connectTo(id) {
-  if (multiplayerTransportMode !== "p2p") return;
-  if (!peer || !peer.open || conns.get(id)?.conn.open) return;
+  if (!peer || !peer.open || peer.disconnected || peer.destroyed || conns.get(id)?.conn.open) return;
   if (Date.now() - (lastAttempt.get(id) || 0) < 9000) return;
   lastAttempt.set(id, Date.now());
   try { attach(peer.connect(id, { reliable: true })); } catch {}
