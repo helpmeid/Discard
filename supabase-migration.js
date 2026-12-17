@@ -253,6 +253,39 @@
     return () => { void supabase.removeChannel(channel); };
   }
 
+  async function sendMultiplayerPacket(legacyId, recipientLegacyId, payload) {
+    const supabase = getClient();
+    if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server multiplayer.");
+    const { data, error } = await supabase.rpc("discard_send_multiplayer_packet", { p_recipient_legacy_id: recipientLegacyId, p_payload: payload });
+    if (error) throw new Error(`Could not send multiplayer packet: ${error.message}`);
+    return data;
+  }
+  async function pollMultiplayerPackets(legacyId) {
+    const supabase = getClient();
+    if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server multiplayer.");
+    const { data, error } = await supabase.rpc("discard_poll_multiplayer_packets");
+    if (error) throw new Error(`Could not receive multiplayer packets: ${error.message}`);
+    return Array.isArray(data) ? data : [];
+  }
+  async function subscribeMultiplayerPackets(legacyId, onChange, onError) {
+    const supabase = getClient();
+    if (!await isLiveAccount(legacyId)) throw new Error("Connect and migrate this local account before using server multiplayer.");
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error(`Could not verify the server login: ${error.message}`);
+    if (!data.session) throw new Error("Sign in to the server account linked to this local Discard profile.");
+    const userId = data.session.user.id;
+    const channel = supabase.channel(`discard-multiplayer-${userId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "discard_multiplayer_packets", filter: `recipient_id=eq.${userId}` }, onChange);
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Timed out subscribing to multiplayer updates.")), 12000);
+      channel.subscribe(status => {
+        if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(); }
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") { clearTimeout(timeout); const failure = new Error(`Multiplayer realtime subscription failed: ${status}`); onError?.(failure); reject(failure); }
+      });
+    });
+    return () => { void supabase.removeChannel(channel); };
+  }
+
   async function downloadBackup() {
     const supabase = getClient();
     const user = await requireUser(supabase);
@@ -274,5 +307,8 @@
     if (typeof legacyId === "string") localStorage.removeItem(`discard-server-account:${legacyId}`);
   }
 
-  window.discardSupabaseMigration = { signUp, signIn, migrate, downloadBackup, signOut, isLiveAccount, liveFriends, liveSnapshot, liveAction, subscribeLive };
+  window.discardSupabaseMigration = {
+    signUp, signIn, migrate, downloadBackup, signOut, isLiveAccount, liveFriends, liveSnapshot,
+    liveAction, subscribeLive, sendMultiplayerPacket, pollMultiplayerPackets, subscribeMultiplayerPackets
+  };
 })();
