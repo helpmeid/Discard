@@ -305,8 +305,12 @@ function receiveAlternatePacket(senderId, payload) {
   const known = !!state.friends[senderId] || payload.t === "friend-request" || state.requests.some(item => item.id === senderId) || state.chats.some(chat => chat.members.includes(senderId));
   if (!known) return;
   let entry = conns.get(senderId);
-  if (!entry || !entry.alternate) { entry = { conn: { open: true }, lastSeen: Date.now(), verified: true, nonce: null, alternate: true }; conns.set(senderId, entry); }
-  entry.lastSeen = Date.now();
+  if (!entry || !entry.conn?.open) {
+    entry = { conn: { open: true }, lastSeen: Date.now(), verified: true, nonce: null, alternate: true };
+    conns.set(senderId, entry);
+  } else {
+    entry.lastSeen = Date.now();
+  }
   if (payload.t === "transport-presence") { notify(); return; }
   try { handleData(senderId, payload); } catch (error) { console.warn("Discard alternate packet rejected:", error); }
 }
@@ -417,11 +421,11 @@ async function setMultiplayerTransport(mode) {
   localStorage.setItem(multiplayerStorageKey("transport"), mode); multiplayerTransportMode = mode;
   stopAlternateTransport(); alternateTransportQueue = [];
   if (mode === "p2p") {
-    const old = peer; peer = null; try { old?.destroy(); } catch {}
     setNet("Disconnected — connecting...", false); updateMultiplayerTransportUI(); startPeer(); connectAll(); return;
   }
-  const old = peer; peer = null; try { old?.destroy(); } catch {}
-  setNet("Connecting · " + multiplayerTransportNames[mode], false); updateMultiplayerTransportUI(); void startAlternateTransport();
+  setNet("Connecting · " + multiplayerTransportNames[mode], false);
+  updateMultiplayerTransportUI();
+  void startAlternateTransport();
 }
 function saveMultiplayerRelaySettings() {
   const url = document.getElementById("multiplayerRelayUrl")?.value.trim() || "";
@@ -2229,7 +2233,7 @@ const deadZoneRealtime=new window.DeadZoneNet.RealtimeTransport({
   allowed:id=>ownsAccountSession()&&officialTrusted(id)&&!!conns.get(id)?.conn.open&&!!(state?.friends?.[id]||publicDeadZonePeers.has(id)),
   receive:(id,data)=>handleData(id,data)
 });
-window.deadZoneSendRealtime=(id,data)=>deadZoneRealtime.send(id,data);
+window.deadZoneSendRealtime=(id,data)=>multiplayerTransportMode !== "p2p" ? sendTo(id,data) : deadZoneRealtime.send(id,data);
 window.deadZoneConnectPublic=id=>{if(!id||typeof id!=='string'||id.length>120)return;publicDeadZonePeers.add(id);connectTo(id);};
 window.deadZoneAuthorizePublicPeer=id=>{if(typeof id==='string'&&id.length<=120)publicDeadZonePeers.add(id);};
 window.deadZoneRevokePublicPeer=id=>{publicDeadZonePeers.delete(id);deadZoneRealtime.close(id);};
@@ -2341,7 +2345,6 @@ function discardPeerConfig() {
 }
 
 function startPeer() {
-  if (multiplayerTransportMode !== "p2p") { void startAlternateTransport(); return; }
   if (!state || peerBlocked || (peer && !peer.destroyed)) return;
   if (typeof Peer === "undefined") {
     setNet("Disconnected — connection library unavailable", false);
@@ -2391,7 +2394,6 @@ function startPeer() {
 }
 
 function connectTo(id) {
-  if (multiplayerTransportMode !== "p2p") return;
   if (!peer || !peer.open || conns.get(id)?.conn.open) return;
   if (Date.now() - (lastAttempt.get(id) || 0) < 9000) return;
   lastAttempt.set(id, Date.now());
@@ -4076,6 +4078,7 @@ async function enterApp() {
   updateMultiplayerTransportUI();
   refreshStorageLimit();
   startPeer();
+  if (multiplayerTransportMode !== "p2p") void startAlternateTransport();
   applyPreferences({ ...defaultPreferences, ...currentUser.preferences });
   await openChatView();
   if (serverMode) void startServerRealtime();
