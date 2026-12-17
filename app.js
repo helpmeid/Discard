@@ -415,19 +415,28 @@ function announceAlternatePresence() {
 }
 async function startAlternateTransport() {
   if (!state || !currentUser || multiplayerTransportMode === "p2p" || alternateTransportStarting || alternateTransportReady) return;
+  const generation = alternateTransportGeneration, accountId = currentUser.id, mode = multiplayerTransportMode;
+  const stillCurrent = () => generation === alternateTransportGeneration && currentUser?.id === accountId && multiplayerTransportMode === mode;
   alternateTransportStarting = true; transportMetrics.startedAt = Date.now(); recordTransportEvent("info", "Starting alternate transport", { mode: multiplayerTransportMode }); setAlternateTransportStatus("Connecting · " + multiplayerTransportNames[multiplayerTransportMode], false);
   try {
     if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") {
       const service = window.discardSupabaseMigration;
       if (!service?.sendMultiplayerPacket || !service?.pollMultiplayerPackets) throw new Error("Update your Supabase migration before using this transport.");
-      if (!await service.isLiveAccount(currentUser.id)) throw new Error("Connect and migrate this profile in Server Sync first.");
-      if (multiplayerTransportMode === "supabase-realtime") alternateTransportCleanup = await service.subscribeMultiplayerPackets(currentUser.id, () => void pollAlternateTransport(), error => { recordTransportEvent("error", "Supabase realtime subscription failed", { error: error?.message || String(error) }); setAlternateTransportStatus("Realtime unavailable · " + error.message, false); scheduleAlternateReconnect(); });
-      alternateTransportStarting = false; setAlternateTransportStatus("Connected · " + multiplayerTransportNames[multiplayerTransportMode], true);
+      if (!await service.isLiveAccount(accountId)) throw new Error("Connect and migrate this profile in Server Sync first.");
+      if (!stillCurrent()) return;
+      if (mode === "supabase-realtime") {
+        const cleanup = await service.subscribeMultiplayerPackets(accountId, () => { if (stillCurrent()) void pollAlternateTransport(); }, error => { if (!stillCurrent()) return; recordTransportEvent("error", "Supabase realtime subscription failed", { error: error?.message || String(error) }); setAlternateTransportStatus("Realtime unavailable · " + error.message, false); scheduleAlternateReconnect(); });
+        if (!stillCurrent()) { try { cleanup?.(); } catch {} return; }
+        alternateTransportCleanup = cleanup;
+      }
+      alternateTransportStarting = false; setAlternateTransportStatus("Connected · " + multiplayerTransportNames[mode], true);
       await pollAlternateTransport();
-      alternateTransportTimer = setInterval(() => { void pollAlternateTransport(); }, multiplayerTransportMode === "supabase-realtime" ? 12000 : 900);
+      if (!stillCurrent()) return;
+      alternateTransportTimer = setInterval(() => { if (stillCurrent()) void pollAlternateTransport(); }, mode === "supabase-realtime" ? 12000 : 900);
       alternateTransportPresenceTimer = setInterval(announceAlternatePresence, 15000);
     } else if (multiplayerTransportMode === "websocket") {
       if (!alternateTransportConfig.url.trim() || !alternateTransportConfig.token.trim()) throw new Error("Enter and save your relay URL and user token.");
+      if (!stillCurrent()) return;
       const socket = new WebSocket(relayBaseUrl()); alternateTransportSocket = socket;
       alternateTransportConnectTimer = setTimeout(() => {
         if (alternateTransportSocket === socket && !alternateTransportReady) {
@@ -436,9 +445,9 @@ async function startAlternateTransport() {
         }
       }, 12000);
       socket.addEventListener("open", () => {
-        if (alternateTransportSocket !== socket || multiplayerTransportMode !== "websocket") return;
+        if (!stillCurrent() || alternateTransportSocket !== socket) return;
         recordTransportEvent("info", "WebSocket opened; authenticating relay account");
-        try { socket.send(JSON.stringify({ type: "auth", userId: currentUser.id, token: alternateTransportConfig.token })); }
+        try { socket.send(JSON.stringify({ type: "auth", userId: accountId, token: alternateTransportConfig.token })); }
         catch (error) { recordTransportEvent("error", "WebSocket authentication send failed", { error: error?.message || String(error) }); socket.close(); }
       });
       socket.addEventListener("message", event => {
@@ -456,13 +465,13 @@ async function startAlternateTransport() {
         }
       });
       socket.addEventListener("error", () => {
-        if (alternateTransportSocket !== socket) return;
+        if (!stillCurrent() || alternateTransportSocket !== socket) return;
         clearTimeout(alternateTransportConnectTimer); alternateTransportConnectTimer = null;
         alternateTransportStarting = false; recordTransportEvent("error", "WebSocket network error");
         setAlternateTransportStatus("WebSocket relay connection failed.", false); scheduleAlternateReconnect();
       });
       socket.addEventListener("close", event => {
-        if (alternateTransportSocket === socket && multiplayerTransportMode === "websocket" && currentUser) {
+        if (stillCurrent() && alternateTransportSocket === socket) {
           clearTimeout(alternateTransportConnectTimer); alternateTransportConnectTimer = null;
           alternateTransportStarting = false; alternateTransportReady = false;
           recordTransportEvent("warn", "WebSocket relay closed", { code: event.code, reason: event.reason || "No close reason" });
@@ -473,6 +482,7 @@ async function startAlternateTransport() {
       if (!alternateTransportConfig.url.trim() || !alternateTransportConfig.token.trim()) throw new Error("Enter and save your relay URL and user token.");
       relayBaseUrl(); alternateTransportStarting = false; alternateTransportReady = true;
       await pollAlternateTransport();
+      if (!stillCurrent()) return;
       if (alternateTransportReady) {
         setAlternateTransportStatus("Connected · HTTPS relay polling", true); await flushAlternateTransportQueue(); announceAlternatePresence();
         alternateTransportTimer = setInterval(() => { void pollAlternateTransport(); }, 900);
@@ -480,8 +490,9 @@ async function startAlternateTransport() {
       }
     }
     if (alternateTransportStarting) alternateTransportStarting = false;
-    if (alternateTransportReady) { for (const id of Object.keys(state.friends)) greet(id); await flushAlternateTransportQueue(); }
+    if (alternateTransportReady && stillCurrent()) { for (const id of Object.keys(state.friends)) greet(id); await flushAlternateTransportQueue(); }
   } catch (error) {
+    if (!stillCurrent()) return;
     alternateTransportStarting = false; setAlternateTransportStatus("Unavailable · " + (error.message || "transport setup failed"), false);
   }
 }
