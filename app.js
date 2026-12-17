@@ -250,6 +250,187 @@ const themePresets = [
 
 let currentUser = null;
 let serverMode = false;
+let multiplayerTransportMode = "p2p";
+let alternateTransportReady = false, alternateTransportStarting = false;
+let alternateTransportCleanup = null, alternateTransportSocket = null;
+let alternateTransportTimer = null, alternateTransportReconnectTimer = null;
+let alternateTransportPolling = false, alternateTransportQueue = [];
+let alternateTransportConfig = { url: "", token: "" };
+const multiplayerTransportNames = {
+  p2p: "Peer-to-peer", "supabase-realtime": "Supabase Realtime",
+  "supabase-polling": "Supabase HTTPS polling", websocket: "WebSocket relay",
+  "https-polling": "HTTPS relay polling"
+};
+function multiplayerStorageKey(name) { return `discard-multiplayer-${name}:${currentUser?.id || "default"}`; }
+function loadMultiplayerTransportSettings() {
+  try {
+    multiplayerTransportMode = localStorage.getItem(multiplayerStorageKey("transport")) || "p2p";
+    if (!Object.hasOwn(multiplayerTransportNames, multiplayerTransportMode)) multiplayerTransportMode = "p2p";
+    alternateTransportConfig = { url: localStorage.getItem(multiplayerStorageKey("relay-url")) || "", token: localStorage.getItem(multiplayerStorageKey("relay-token")) || "" };
+  } catch { multiplayerTransportMode = "p2p"; alternateTransportConfig = { url: "", token: "" }; }
+}
+function updateMultiplayerTransportUI() {
+  const select = document.getElementById("multiplayerTransportSelect");
+  const status = document.getElementById("multiplayerTransportStatus");
+  const config = document.getElementById("multiplayerRelaySettings");
+  const url = document.getElementById("multiplayerRelayUrl");
+  const token = document.getElementById("multiplayerRelayToken");
+  if (select) select.value = multiplayerTransportMode;
+  if (status) status.textContent = multiplayerTransportMode === "p2p" ? "Default · Original PeerJS behavior" : (alternateTransportReady ? "Connected · " : "Selected · ") + multiplayerTransportNames[multiplayerTransportMode];
+  if (config) config.hidden = !["websocket", "https-polling"].includes(multiplayerTransportMode);
+  if (url && url.value !== alternateTransportConfig.url) url.value = alternateTransportConfig.url;
+  if (token && token.value !== alternateTransportConfig.token) token.value = alternateTransportConfig.token;
+}
+function stopAlternateTransport() {
+  alternateTransportReady = false; alternateTransportStarting = false; alternateTransportPolling = false;
+  clearInterval(alternateTransportTimer); clearTimeout(alternateTransportReconnectTimer);
+  alternateTransportTimer = alternateTransportReconnectTimer = null;
+  try { alternateTransportCleanup?.(); } catch {}
+  alternateTransportCleanup = null;
+  try { alternateTransportSocket?.close(); } catch {}
+  alternateTransportSocket = null;
+  for (const [id, entry] of conns) if (entry.alternate) conns.delete(id);
+}
+function setAlternateTransportStatus(message, ready = false) {
+  alternateTransportReady = ready; setNet(message, ready); updateMultiplayerTransportUI();
+}
+function scheduleAlternateReconnect() {
+  if (alternateTransportReconnectTimer || multiplayerTransportMode === "p2p" || !currentUser) return;
+  alternateTransportReconnectTimer = setTimeout(() => {
+    alternateTransportReconnectTimer = null; stopAlternateTransport(); void startAlternateTransport();
+  }, 5000);
+}
+function receiveAlternatePacket(senderId, payload) {
+  if (!state || !idPattern.test(senderId || "") || senderId === state.me.id || !payload || typeof payload !== "object" || typeof payload.t !== "string") return;
+  const known = !!state.friends[senderId] || payload.t === "friend-request" || state.requests.some(item => item.id === senderId) || state.chats.some(chat => chat.members.includes(senderId));
+  if (!known) return;
+  let entry = conns.get(senderId);
+  if (!entry || !entry.alternate) { entry = { conn: { open: true }, lastSeen: Date.now(), verified: true, nonce: null, alternate: true }; conns.set(senderId, entry); }
+  entry.lastSeen = Date.now();
+  if (payload.t === "transport-presence") { notify(); return; }
+  try { handleData(senderId, payload); } catch (error) { console.warn("Discard alternate packet rejected:", error); }
+}
+function relayBaseUrl() {
+  const parsed = new URL(alternateTransportConfig.url.trim()), local = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+  if (multiplayerTransportMode === "websocket") {
+    if (parsed.protocol !== "wss:" && !(local && parsed.protocol === "ws:")) throw new Error("Use a secure WSS relay URL.");
+  } else if (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:")) throw new Error("Use an HTTPS relay URL.");
+  return parsed.href.replace(/\/$/, "");
+}
+async function sendAlternatePacket(id, payload) {
+  if (!ownsAccountSession() || !idPattern.test(id || "") || id === currentUser?.id) return false;
+  let encoded; try { encoded = JSON.stringify(payload); } catch { return false; }
+  if (!encoded || encoded.length > 32768) return false;
+  if (!alternateTransportReady) { if (alternateTransportQueue.length < 300) alternateTransportQueue.push({ id, payload }); return true; }
+  try {
+    if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") {
+      await window.discardSupabaseMigration.sendMultiplayerPacket(currentUser.id, id, payload);
+    } else if (multiplayerTransportMode === "websocket") {
+      if (!alternateTransportSocket || alternateTransportSocket.readyState !== WebSocket.OPEN) throw new Error("Relay socket is not connected.");
+      alternateTransportSocket.send(JSON.stringify({ type: "send", to: id, payload }));
+    } else if (multiplayerTransportMode === "https-polling") {
+      const response = await fetch(relayBaseUrl() + "/api/send", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + alternateTransportConfig.token }, body: JSON.stringify({ userId: currentUser.id, recipientId: id, payload }) });
+      if (!response.ok) throw new Error("HTTPS relay rejected packet (" + response.status + ").");
+    }
+    return true;
+  } catch (error) {
+    console.warn("Discard alternate transport send failed:", error);
+    setAlternateTransportStatus("Disconnected · " + (error.message || "send failed"), false);
+    if (alternateTransportQueue.length < 300) alternateTransportQueue.push({ id, payload });
+    scheduleAlternateReconnect(); return false;
+  }
+}
+async function flushAlternateTransportQueue() {
+  if (!alternateTransportReady || !alternateTransportQueue.length) return;
+  const pending = alternateTransportQueue.splice(0, 300);
+  for (let i = 0; i < pending.length; i++) {
+    const sent = await sendAlternatePacket(pending[i].id, pending[i].payload);
+    if (!sent) { alternateTransportQueue.unshift(...pending.slice(i)); break; }
+  }
+}
+async function pollAlternateTransport() {
+  if (alternateTransportPolling || !alternateTransportReady || !currentUser) return;
+  alternateTransportPolling = true;
+  try {
+    let events = [];
+    if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") events = await window.discardSupabaseMigration.pollMultiplayerPackets(currentUser.id);
+    else if (multiplayerTransportMode === "https-polling") {
+      const response = await fetch(relayBaseUrl() + "/api/poll?userId=" + encodeURIComponent(currentUser.id), { headers: { "Authorization": "Bearer " + alternateTransportConfig.token }, cache: "no-store" });
+      if (!response.ok) throw new Error("HTTPS relay polling failed (" + response.status + ").");
+      const result = await response.json(); events = Array.isArray(result.events) ? result.events : [];
+    }
+    for (const event of events) receiveAlternatePacket(event.senderId || event.from, event.payload);
+  } catch (error) {
+    console.warn("Discard alternate transport poll failed:", error);
+    setAlternateTransportStatus("Disconnected · " + (error.message || "poll failed"), false); scheduleAlternateReconnect();
+  } finally { alternateTransportPolling = false; }
+}
+function announceAlternatePresence() {
+  if (!alternateTransportReady || !state) return;
+  for (const id of wantedPeers()) void sendAlternatePacket(id, { t: "transport-presence", at: Date.now() });
+}
+async function startAlternateTransport() {
+  if (!state || !currentUser || multiplayerTransportMode === "p2p" || alternateTransportStarting || alternateTransportReady) return;
+  alternateTransportStarting = true; setAlternateTransportStatus("Connecting · " + multiplayerTransportNames[multiplayerTransportMode], false);
+  try {
+    if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") {
+      const service = window.discardSupabaseMigration;
+      if (!service?.sendMultiplayerPacket || !service?.pollMultiplayerPackets) throw new Error("Update your Supabase migration before using this transport.");
+      if (!await service.isLiveAccount(currentUser.id)) throw new Error("Connect and migrate this profile in Server Sync first.");
+      if (multiplayerTransportMode === "supabase-realtime") alternateTransportCleanup = await service.subscribeMultiplayerPackets(currentUser.id, () => void pollAlternateTransport(), error => setAlternateTransportStatus("Realtime unavailable · " + error.message, false));
+      alternateTransportStarting = false; setAlternateTransportStatus("Connected · " + multiplayerTransportNames[multiplayerTransportMode], true);
+      await pollAlternateTransport();
+      alternateTransportTimer = setInterval(() => { void pollAlternateTransport(); announceAlternatePresence(); }, multiplayerTransportMode === "supabase-realtime" ? 12000 : 900);
+    } else if (multiplayerTransportMode === "websocket") {
+      if (!alternateTransportConfig.url.trim() || !alternateTransportConfig.token.trim()) throw new Error("Enter and save your relay URL and user token.");
+      const socket = new WebSocket(relayBaseUrl()); alternateTransportSocket = socket;
+      socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "auth", userId: currentUser.id, token: alternateTransportConfig.token })));
+      socket.addEventListener("message", event => {
+        let data; try { data = JSON.parse(event.data); } catch { return; }
+        if (data.type === "ready") {
+          alternateTransportStarting = false; setAlternateTransportStatus("Connected · WebSocket relay", true);
+          void flushAlternateTransportQueue(); announceAlternatePresence(); alternateTransportTimer = setInterval(announceAlternatePresence, 15000);
+        } else if (data.type === "packet") receiveAlternatePacket(data.from, data.payload);
+        else if (data.type === "error") setAlternateTransportStatus("Relay error · " + String(data.message || "rejected"), false);
+      });
+      socket.addEventListener("error", () => setAlternateTransportStatus("WebSocket relay connection failed.", false));
+      socket.addEventListener("close", () => {
+        if (multiplayerTransportMode === "websocket" && currentUser) { setAlternateTransportStatus("Relay disconnected · reconnecting…", false); scheduleAlternateReconnect(); }
+      });
+    } else if (multiplayerTransportMode === "https-polling") {
+      if (!alternateTransportConfig.url.trim() || !alternateTransportConfig.token.trim()) throw new Error("Enter and save your relay URL and user token.");
+      relayBaseUrl(); alternateTransportStarting = false; alternateTransportReady = true;
+      await pollAlternateTransport();
+      if (alternateTransportReady) {
+        setAlternateTransportStatus("Connected · HTTPS relay polling", true); await flushAlternateTransportQueue(); announceAlternatePresence();
+        alternateTransportTimer = setInterval(() => { void pollAlternateTransport(); announceAlternatePresence(); }, 900);
+      }
+    }
+    if (alternateTransportStarting) alternateTransportStarting = false;
+    if (alternateTransportReady) { for (const id of Object.keys(state.friends)) greet(id); await flushAlternateTransportQueue(); }
+  } catch (error) {
+    alternateTransportStarting = false; setAlternateTransportStatus("Unavailable · " + (error.message || "transport setup failed"), false);
+  }
+}
+async function setMultiplayerTransport(mode) {
+  if (!currentUser || !Object.hasOwn(multiplayerTransportNames, mode)) return;
+  localStorage.setItem(multiplayerStorageKey("transport"), mode); multiplayerTransportMode = mode;
+  stopAlternateTransport(); alternateTransportQueue = [];
+  if (mode === "p2p") {
+    const old = peer; peer = null; try { old?.destroy(); } catch {}
+    setNet("Disconnected — connecting...", false); updateMultiplayerTransportUI(); startPeer(); connectAll(); return;
+  }
+  const old = peer; peer = null; try { old?.destroy(); } catch {}
+  setNet("Connecting · " + multiplayerTransportNames[mode], false); updateMultiplayerTransportUI(); void startAlternateTransport();
+}
+function saveMultiplayerRelaySettings() {
+  const url = document.getElementById("multiplayerRelayUrl")?.value.trim() || "";
+  const token = document.getElementById("multiplayerRelayToken")?.value.trim() || "";
+  alternateTransportConfig = { url, token };
+  localStorage.setItem(multiplayerStorageKey("relay-url"), url); localStorage.setItem(multiplayerStorageKey("relay-token"), token);
+  if (["websocket", "https-polling"].includes(multiplayerTransportMode)) { stopAlternateTransport(); void startAlternateTransport(); }
+  updateMultiplayerTransportUI();
+}
 function updateServerAccountLabel() {
   const label = document.getElementById("serverAccountLabel");
   if (label) label.hidden = !serverMode;
@@ -532,8 +713,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.1.10";
+const APP_VERSION = "9.2.0";
 const UPDATE_LOG = [
+  { version: "9.2.0", notes: ["Added selectable multiplayer transports: Supabase Realtime, Supabase HTTPS polling, WebSocket relay and HTTPS relay polling. Peer-to-peer remains the default and its original path is preserved."] },
   { version: "9.1.10", notes: ["Steer pieces in real time in 3-Player Chess. Walk into enemy pieces to capture them and keep your king alive."] },
   { version: "9.1.9", notes: ["Move any time in 3-Player Chess, both on one device and in online rooms."] },
   { version: "9.1.8", notes: ["Added 3-Player Chess with White, Red, and Blue sets, local turns, and five-digit online rooms."] },
@@ -1649,10 +1831,11 @@ let peerSignalingReady = false;
 
 function renderNetworkStatus() {
   const online = navigator.onLine !== false;
-  const signaling = peerSignalingReady && peer?.open && !peer.disconnected && !peer.destroyed;
+  const signaling = multiplayerTransportMode === "p2p" ? peerSignalingReady && peer?.open && !peer.disconnected && !peer.destroyed : alternateTransportReady;
   networkStatusGood = Boolean(online && signaling);
   if (!online) networkStatusText = "Disconnected — device offline";
-  else if (networkStatusGood) networkStatusText = peerStatusText;
+  else if (networkStatusGood) networkStatusText = multiplayerTransportMode === "p2p" ? peerStatusText : "Connected · " + multiplayerTransportNames[multiplayerTransportMode];
+  else if (multiplayerTransportMode !== "p2p") networkStatusText = "Disconnected · " + multiplayerTransportNames[multiplayerTransportMode];
   else if (peerSignalingReady) networkStatusText = "Disconnected — reconnecting...";
   else networkStatusText = peerStatusText;
   const label = document.querySelector("#netText");
@@ -2102,6 +2285,7 @@ function receiveServerGameInvites(invites) {
 
 function sendTo(id, payload) {
   if (!ownsAccountSession()) return false;
+  if (multiplayerTransportMode !== "p2p") return sendAlternatePacket(id, payload);
   if (serverMode) {
     const invite = serverGameInvite(payload);
     if (invite) {
@@ -2157,6 +2341,7 @@ function discardPeerConfig() {
 }
 
 function startPeer() {
+  if (multiplayerTransportMode !== "p2p") { void startAlternateTransport(); return; }
   if (!state || peerBlocked || (peer && !peer.destroyed)) return;
   if (typeof Peer === "undefined") {
     setNet("Disconnected — connection library unavailable", false);
@@ -2206,6 +2391,7 @@ function startPeer() {
 }
 
 function connectTo(id) {
+  if (multiplayerTransportMode !== "p2p") return;
   if (!peer || !peer.open || conns.get(id)?.conn.open) return;
   if (Date.now() - (lastAttempt.get(id) || 0) < 9000) return;
   lastAttempt.set(id, Date.now());
@@ -2476,6 +2662,7 @@ function handleData(from, data) {
   if (entry) entry.lastSeen = Date.now();
   if (!data || typeof data !== "object" || typeof data.t !== "string") return;
   if (!officialTrusted(from) && data.t !== "proof") return;
+  if (data.t === "transport-presence") { notify(); return; }
   if (data.t === "apex-invite" && state?.friends?.[from] && /^[0-9]{5}$/.test(data.code)) {
     showToast("Slipstream", (viewPerson(from)?.displayName || from) + " invited you. Join with code " + data.code, "apex-"+from);
     return;
@@ -3828,6 +4015,7 @@ async function signOutForTakeover() {
   document.querySelector("#gamesHub")?.classList.add("hidden");
   document.querySelector("#updateLogModal")?.classList.add("hidden");
   peerBlocked = true;
+  stopAlternateTransport();
   discardCalls.end();
   const retiringPeer = peer;
   peer = null;
@@ -3882,8 +4070,10 @@ async function enterApp() {
   peerBlocked = false;
   window.discardAccountTakeoverClosing = false;
   currentUser = accountUser();
+  loadMultiplayerTransportSettings();
   serverMode = Boolean(localStorage.getItem(`discard-server-account:${currentUser.id}`)) && localStorage.getItem(`discard-p2p-only:${currentUser.id}`) !== "1";
   updateServerAccountLabel();
+  updateMultiplayerTransportUI();
   refreshStorageLimit();
   startPeer();
   applyPreferences({ ...defaultPreferences, ...currentUser.preferences });
@@ -4315,6 +4505,8 @@ document.getElementById("connectionModeToggle").addEventListener("click", async 
   for(const peerId of conns.keys()) greet(peerId);
   renderedKeys={}; await refreshSnapshot();
 });
+document.getElementById("multiplayerTransportSelect")?.addEventListener("change", event => { void setMultiplayerTransport(event.target.value); });
+document.getElementById("saveMultiplayerRelay")?.addEventListener("click", saveMultiplayerRelaySettings);
 document.getElementById("friendLoadingContinue").addEventListener("click",hideFriendLoading);
 async function openChatView() {
   previousFriendPresence = null;
@@ -7081,3 +7273,9 @@ function loadVersion() {
   select("home");
   setInterval(()=>{draw();if(view.dataset.discardPage==="friends")updateFriendsPageDetails();},1000);
 })();
+
+window.discardMultiplayerTransport = {
+  get mode() { return multiplayerTransportMode; },
+  get connected() { return alternateTransportReady || (multiplayerTransportMode === "p2p" && Boolean(peer?.open)); },
+  get diagnostics() { return { mode: multiplayerTransportMode, connected: alternateTransportReady, queued: alternateTransportQueue.length, relayConfigured: Boolean(alternateTransportConfig.url && alternateTransportConfig.token) }; }
+};
