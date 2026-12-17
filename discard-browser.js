@@ -300,7 +300,8 @@
   const more=tool("Tab settings","⋯",()=>{settingsPanel.hidden=!settingsPanel.hidden;});
   more.classList.add("db-more");
   const aiTab=tool("Discard AI","✦",()=>window.openDiscardGemini?.(),"db-new");
-  topLine.append(strip,newTab,aiTab,more);
+  const moviesTab=tool("Movies","▶",()=>window.openDiscardMovies?.(),"db-new");
+  topLine.append(strip,newTab,aiTab,moviesTab,more);
   const settingsPanel=document.createElement("section");settingsPanel.className="db-settings";settingsPanel.hidden=true;
   settingsPanel.setAttribute("aria-label","Tab settings");
   const settingsTitle=document.createElement("h3");settingsTitle.textContent="Tab settings";
