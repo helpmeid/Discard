@@ -302,7 +302,7 @@ function scheduleAlternateReconnect() {
 }
 function receiveAlternatePacket(senderId, payload) {
   if (!state || !idPattern.test(senderId || "") || senderId === state.me.id || !payload || typeof payload !== "object" || typeof payload.t !== "string") return;
-  const known = !!state.friends[senderId] || payload.t === "friend-request" || state.requests.some(item => item.id === senderId) || state.chats.some(chat => chat.members.includes(senderId));
+  const known = !!state.friends[senderId] || publicDeadZonePeers.has(senderId) || payload.t === "friend-request" || state.requests.some(item => item.id === senderId) || state.chats.some(chat => chat.members.includes(senderId));
   if (!known) return;
   let entry = conns.get(senderId);
   if (!entry || !entry.conn?.open) {
@@ -4508,8 +4508,6 @@ document.getElementById("connectionModeToggle").addEventListener("click", async 
   for(const peerId of conns.keys()) greet(peerId);
   renderedKeys={}; await refreshSnapshot();
 });
-document.getElementById("multiplayerTransportSelect")?.addEventListener("change", event => { void setMultiplayerTransport(event.target.value); });
-document.getElementById("saveMultiplayerRelay")?.addEventListener("click", saveMultiplayerRelaySettings);
 document.getElementById("friendLoadingContinue").addEventListener("click",hideFriendLoading);
 async function openChatView() {
   previousFriendPresence = null;
@@ -7260,7 +7258,7 @@ function loadVersion() {
     const presenceSig=JSON.stringify(snapshot.chats.map(c=>[c.id,chatFriendOnline(c)]));
     if(presenceSig!==chatPresenceSignature)renderChatList();
     if(home.hidden)return;
-    const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings]);
+    const play=accountPlaytime(),sig=JSON.stringify([currentUser.id,play,rows,livePeers.length,pings,multiplayerTransportMode,alternateTransportReady]);
     for(const dot of document.querySelectorAll("#chatView .status-dot[data-presence-friend]")) dot.classList.toggle("online",isOnline(dot.dataset.presenceFriend));
     if(sig===lastHomeSignature)return;lastHomeSignature=sig;
     const title=document.createElement("h2");title.textContent="Home";const intro=document.createElement("p");intro.textContent="Welcome, "+(state.me.displayName||state.me.username);const titleCopy=document.createElement("div");titleCopy.append(title,intro);const debugButton=document.createElement("button");debugButton.type="button";debugButton.className="home-debug-button";debugButton.textContent="⚙ Debug";debugButton.setAttribute("aria-label","Open detailed connection and app diagnostics");debugButton.onclick=()=>openDebugPanel(debugButton);const homeHeader=document.createElement("header");homeHeader.className="home-head";homeHeader.append(titleCopy,debugButton);
@@ -7268,8 +7266,23 @@ function loadVersion() {
     const level=accountProgressCard(play);
     const center=document.createElement("section");center.className="home-panel";const nh=document.createElement("h3");nh.textContent="Connections";center.append(nh,...rows.map(r=>networkRow(...r)));
     const count=document.createElement("p");count.textContent=livePeers.length+" active peer connections"+(pings.length?" · "+Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+" ms avg":"");center.append(count);
+    const transportBox=document.createElement("div");transportBox.style.cssText="display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--line);";
+    const transportLabel=document.createElement("label");transportLabel.textContent="Multiplayer transport";transportLabel.style.cssText="font-weight:700;font-size:13px;";
+    const transportSelect=document.createElement("select");transportSelect.id="multiplayerTransportSelect";transportSelect.setAttribute("aria-label","Multiplayer transport");
+    transportSelect.style.cssText="display:block;width:100%;max-width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font:inherit;";
+    for(const [value,label] of Object.entries(multiplayerTransportNames)){const option=document.createElement("option");option.value=value;option.textContent=label+(value==="p2p"?" (default)":"");transportSelect.append(option);}
+    transportSelect.value=multiplayerTransportMode;transportSelect.addEventListener("change",event=>void setMultiplayerTransport(event.target.value));
+    const transportStatus=document.createElement("small");transportStatus.id="multiplayerTransportStatus";transportStatus.style.cssText="color:var(--muted);";
+    transportBox.append(transportLabel,transportSelect,transportStatus);
+    const relayBox=document.createElement("div");relayBox.id="multiplayerRelaySettings";relayBox.style.cssText="display:grid;gap:7px;padding-top:6px;";
+    const relayUrl=document.createElement("input");relayUrl.id="multiplayerRelayUrl";relayUrl.type="url";relayUrl.placeholder="wss://host/ws or https://host";relayUrl.autocomplete="url";relayUrl.setAttribute("aria-label","Relay URL");
+    const relayToken=document.createElement("input");relayToken.id="multiplayerRelayToken";relayToken.type="password";relayToken.placeholder="Personal relay token";relayToken.autocomplete="off";relayToken.setAttribute("aria-label","Personal relay token");
+    for(const input of [relayUrl,relayToken])input.style.cssText="width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;";
+    const saveRelay=document.createElement("button");saveRelay.type="button";saveRelay.className="home-action";saveRelay.textContent="Save relay settings";saveRelay.addEventListener("click",saveMultiplayerRelaySettings);
+    const relayHint=document.createElement("small");relayHint.textContent="Custom relay modes need a server and personal token. Everyone joining a session must choose the same transport. Voice/video calls and Shifting Worlds keep their existing P2P networking.";relayHint.style.cssText="color:var(--muted);line-height:1.45;";
+    relayBox.append(relayUrl,relayToken,saveRelay,relayHint);transportBox.append(relayBox);center.append(transportBox);
     const games=document.createElement("button");games.type="button";games.className="home-action";games.textContent="🎮 Quick play";games.onclick=()=>select("games");center.append(games);
-    grid.append(level,center);home.replaceChildren(homeHeader,grid);
+    grid.append(level,center);home.replaceChildren(homeHeader,grid);updateMultiplayerTransportUI();
   }
   chatList.addEventListener("click",e=>{if(e.target.closest("button.chat-item"))select("messages");},true);
   document.querySelector("#hubClose").addEventListener("click",()=>select("messages"));
