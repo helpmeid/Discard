@@ -25,4 +25,4 @@ For **Supabase Realtime** or **Supabase HTTPS polling**, apply `supabase/migrati
 
 ## Scope
 
-P2P remains the default and its original PeerJS path is preserved. Alternate transports carry Discard's app-level data packets and game events. Voice/video calls and Shifting Worlds' embedded PeerJS session retain their existing P2P implementation.
+P2P remains the default and its original PeerJS path is preserved. Alternate transports carry app-level packets routed through `sendTo` and Dead Zone's fast event adapter. Dedicated PeerJS lobbies in Block Mystery, Apex and board games, voice/video calls, and Shifting Worlds' embedded session remain P2P.
