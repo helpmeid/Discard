@@ -802,8 +802,9 @@ let friendsLoadStatus = "loading";
 let renderedChatId = null;
 let preferenceSaveTimer = null;
 
-const APP_VERSION = "9.2.1";
+const APP_VERSION = "9.2.3";
 const UPDATE_LOG = [
+  { version: "9.2.3", notes: ["Added a Movies library button with a Google Drive movie selector and embedded video playback."] },
   { version: "9.2.1", notes: ["Stabilized selectable multiplayer transports, added detailed connection diagnostics and error history, and fixed Fractured multiplayer simulation."] },
   { version: "9.2.0", notes: ["Added selectable multiplayer transports: Supabase Realtime, Supabase HTTPS polling, WebSocket relay and HTTPS relay polling. Peer-to-peer remains the default and its original path is preserved."] },
   { version: "9.1.10", notes: ["Steer pieces in real time in 3-Player Chess. Walk into enemy pieces to capture them and keep your king alive."] },
