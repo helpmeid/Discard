@@ -253,7 +253,7 @@ let serverMode = false;
 let multiplayerTransportMode = "p2p";
 let alternateTransportReady = false, alternateTransportStarting = false;
 let alternateTransportCleanup = null, alternateTransportSocket = null;
-let alternateTransportTimer = null, alternateTransportPresenceTimer = null, alternateTransportReconnectTimer = null;
+let alternateTransportTimer = null, alternateTransportPresenceTimer = null, alternateTransportReconnectTimer = null, alternateTransportConnectTimer = null;
 let alternateTransportPolling = false, alternateTransportQueue = [];
 let alternateTransportConfig = { url: "", token: "" };
 const multiplayerTransportNames = {
@@ -283,8 +283,8 @@ function updateMultiplayerTransportUI() {
 }
 function stopAlternateTransport() {
   alternateTransportReady = false; alternateTransportStarting = false; alternateTransportPolling = false;
-  clearInterval(alternateTransportTimer); clearInterval(alternateTransportPresenceTimer); clearTimeout(alternateTransportReconnectTimer);
-  alternateTransportTimer = alternateTransportPresenceTimer = alternateTransportReconnectTimer = null;
+  clearInterval(alternateTransportTimer); clearInterval(alternateTransportPresenceTimer); clearTimeout(alternateTransportReconnectTimer); clearTimeout(alternateTransportConnectTimer);
+  alternateTransportTimer = alternateTransportPresenceTimer = alternateTransportReconnectTimer = alternateTransportConnectTimer = null;
   try { alternateTransportCleanup?.(); } catch {}
   alternateTransportCleanup = null;
   try { alternateTransportSocket?.close(); } catch {}
@@ -328,6 +328,18 @@ function relayBaseUrl() {
   } else if (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:")) throw new Error("Use an HTTPS relay URL.");
   return parsed.href.replace(/\/$/, "");
 }
+async function alternateTransportFetch(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: controller.signal }); }
+  catch (error) { if (controller.signal.aborted) throw new Error("Relay request timed out after " + timeoutMs + " ms."); throw error; }
+  finally { clearTimeout(timer); }
+}
+async function alternateTransportWait(promise, timeoutMs, message) {
+  let timer;
+  try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), timeoutMs); })]); }
+  finally { clearTimeout(timer); }
+}
 async function sendAlternatePacket(id, payload, fromQueue = false) {
   if (!ownsAccountSession() || !idPattern.test(id || "") || id === currentUser?.id) return false;
   let encoded; try { encoded = JSON.stringify(payload); } catch { return false; }
@@ -339,12 +351,12 @@ async function sendAlternatePacket(id, payload, fromQueue = false) {
   }
   try {
     if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") {
-      await window.discardSupabaseMigration.sendMultiplayerPacket(currentUser.id, id, payload);
+      await alternateTransportWait(window.discardSupabaseMigration.sendMultiplayerPacket(currentUser.id, id, payload), 10000, "Supabase packet send timed out.");
     } else if (multiplayerTransportMode === "websocket") {
       if (!alternateTransportSocket || alternateTransportSocket.readyState !== WebSocket.OPEN) throw new Error("Relay socket is not connected.");
       alternateTransportSocket.send(JSON.stringify({ type: "send", to: id, payload }));
     } else if (multiplayerTransportMode === "https-polling") {
-      const response = await fetch(relayBaseUrl() + "/api/send", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + alternateTransportConfig.token }, body: JSON.stringify({ userId: currentUser.id, recipientId: id, payload }) });
+      const response = await alternateTransportFetch(relayBaseUrl() + "/api/send", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + alternateTransportConfig.token }, body: JSON.stringify({ userId: currentUser.id, recipientId: id, payload }) });
       if (!response.ok) throw new Error("HTTPS relay rejected packet (" + response.status + ").");
     }
     transportMetrics.packetsSent++; transportMetrics.lastSentAt = Date.now();
@@ -372,9 +384,9 @@ async function pollAlternateTransport() {
   try {
     transportMetrics.lastPollAt = Date.now();
     let events = [];
-    if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") events = await window.discardSupabaseMigration.pollMultiplayerPackets(currentUser.id);
+    if (multiplayerTransportMode === "supabase-realtime" || multiplayerTransportMode === "supabase-polling") events = await alternateTransportWait(window.discardSupabaseMigration.pollMultiplayerPackets(currentUser.id), 10000, "Supabase packet poll timed out.");
     else if (multiplayerTransportMode === "https-polling") {
-      const response = await fetch(relayBaseUrl() + "/api/poll?userId=" + encodeURIComponent(currentUser.id), { headers: { "Authorization": "Bearer " + alternateTransportConfig.token }, cache: "no-store" });
+      const response = await alternateTransportFetch(relayBaseUrl() + "/api/poll?userId=" + encodeURIComponent(currentUser.id), { headers: { "Authorization": "Bearer " + alternateTransportConfig.token }, cache: "no-store" });
       if (!response.ok) throw new Error("HTTPS relay polling failed (" + response.status + ").");
       const result = await response.json(); events = Array.isArray(result.events) ? result.events : [];
     }
@@ -407,6 +419,12 @@ async function startAlternateTransport() {
     } else if (multiplayerTransportMode === "websocket") {
       if (!alternateTransportConfig.url.trim() || !alternateTransportConfig.token.trim()) throw new Error("Enter and save your relay URL and user token.");
       const socket = new WebSocket(relayBaseUrl()); alternateTransportSocket = socket;
+      alternateTransportConnectTimer = setTimeout(() => {
+        if (alternateTransportSocket === socket && !alternateTransportReady) {
+          alternateTransportStarting = false; recordTransportEvent("error", "WebSocket relay authentication timed out");
+          setAlternateTransportStatus("Relay authentication timed out", false); socket.close(); scheduleAlternateReconnect();
+        }
+      }, 12000);
       socket.addEventListener("open", () => {
         if (alternateTransportSocket !== socket || multiplayerTransportMode !== "websocket") return;
         recordTransportEvent("info", "WebSocket opened; authenticating relay account");
@@ -417,21 +435,25 @@ async function startAlternateTransport() {
         let data; try { data = JSON.parse(event.data); } catch { return; }
         if (alternateTransportSocket !== socket || multiplayerTransportMode !== "websocket") return;
         if (data.type === "ready") {
+          clearTimeout(alternateTransportConnectTimer); alternateTransportConnectTimer = null;
           alternateTransportStarting = false; setAlternateTransportStatus("Connected · WebSocket relay", true);
           void flushAlternateTransportQueue(); announceAlternatePresence(); alternateTransportPresenceTimer = setInterval(announceAlternatePresence, 15000);
         } else if (data.type === "packet") receiveAlternatePacket(data.from, data.payload);
         else if (data.type === "error") {
+          clearTimeout(alternateTransportConnectTimer); alternateTransportConnectTimer = null;
           alternateTransportStarting = false; recordTransportEvent("error", "Relay rejected the WebSocket session or packet", { error: String(data.message || "rejected") });
           setAlternateTransportStatus("Relay error · " + String(data.message || "rejected"), false); scheduleAlternateReconnect();
         }
       });
       socket.addEventListener("error", () => {
         if (alternateTransportSocket !== socket) return;
+        clearTimeout(alternateTransportConnectTimer); alternateTransportConnectTimer = null;
         alternateTransportStarting = false; recordTransportEvent("error", "WebSocket network error");
         setAlternateTransportStatus("WebSocket relay connection failed.", false); scheduleAlternateReconnect();
       });
       socket.addEventListener("close", event => {
         if (alternateTransportSocket === socket && multiplayerTransportMode === "websocket" && currentUser) {
+          clearTimeout(alternateTransportConnectTimer); alternateTransportConnectTimer = null;
           alternateTransportStarting = false; alternateTransportReady = false;
           recordTransportEvent("warn", "WebSocket relay closed", { code: event.code, reason: event.reason || "No close reason" });
           setAlternateTransportStatus("Relay disconnected · reconnecting…", false); scheduleAlternateReconnect();
@@ -1961,9 +1983,17 @@ function openConnectionInspector() {
   if (!connectionInspector) {
     const dialog = document.createElement("dialog"); dialog.id = "connectionInspector";
     dialog.style.cssText = "width:min(900px,calc(100vw - 24px));max-width:900px;max-height:88vh;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0009;";
-    dialog.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--line)"><div><h2 style="margin:0;font-size:20px">Connection details</h2><p style="margin:4px 0 0;color:var(--muted);font-size:13px">Live transport state and recent connection events. Tokens and packet contents are never shown.</p></div><button type="button" data-close>Close</button></div><div style="padding:14px;display:grid;gap:12px;max-height:calc(88vh - 75px);overflow:auto"><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-refresh>Refresh</button><button type="button" data-copy>Copy diagnostics</button><button type="button" data-clear>Clear event log</button></div><h3 style="margin:4px 0 0">Current connection</h3><pre data-connection-summary style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface,var(--panel));border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.5 ui-monospace,monospace"></pre><h3 style="margin:4px 0 0">Recent event log</h3><ol data-connection-log style="list-style:none;margin:0;padding:0;display:grid;gap:7px"></ol></div>';
+    dialog.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--line)"><div><h2 style="margin:0;font-size:20px">Connection details</h2><p style="margin:4px 0 0;color:var(--muted);font-size:13px">Live transport state and recent connection events. Tokens and packet contents are never shown.</p></div><button type="button" data-close>Close</button></div><div style="padding:14px;display:grid;gap:12px;max-height:calc(88vh - 75px);overflow:auto"><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-retry>Retry connection</button><button type="button" data-refresh>Refresh</button><button type="button" data-copy>Copy diagnostics</button><button type="button" data-clear>Clear event log</button></div><h3 style="margin:4px 0 0">Current connection</h3><pre data-connection-summary style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface,var(--panel));border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.5 ui-monospace,monospace"></pre><h3 style="margin:4px 0 0">Recent event log</h3><ol data-connection-log style="list-style:none;margin:0;padding:0;display:grid;gap:7px"></ol></div>';
     dialog.querySelector("[data-close]").onclick = () => dialog.close();
     dialog.querySelector("[data-refresh]").onclick = renderConnectionInspector;
+    dialog.querySelector("[data-retry]").onclick = () => {
+      recordTransportEvent("info", "Manual connection retry requested");
+      if (multiplayerTransportMode === "p2p") {
+        if (peer?.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (error) { recordTransportEvent("error", "PeerJS retry failed", { error: error?.message || String(error) }); } }
+        else if (!peer || peer.destroyed) startPeer();
+        connectAll();
+      } else { stopAlternateTransport(); setAlternateTransportStatus("Retrying · " + multiplayerTransportNames[multiplayerTransportMode], false); void startAlternateTransport(); }
+    };
     dialog.querySelector("[data-clear]").onclick = () => { transportEventLog.length = 0; renderConnectionInspector(); };
     dialog.querySelector("[data-copy]").onclick = async () => {
       try { await navigator.clipboard.writeText(JSON.stringify({ diagnostics: connectionDiagnostics(), events: transportEventLog }, null, 2)); dialog.querySelector("[data-copy]").textContent = "Copied"; }
@@ -2009,11 +2039,11 @@ async function checkNetworkConnection() {
   }
 }
 window.addEventListener("offline", () => {
-  networkProbeOk = false;
+  networkProbeOk = false; recordTransportEvent("error", "Device network went offline");
   renderNetworkStatus();
 });
 window.addEventListener("online", () => {
-  networkProbeOk = false;
+  networkProbeOk = false; recordTransportEvent("info", "Device network is online again");
   renderNetworkStatus();
   checkNetworkConnection();
 });
@@ -7385,7 +7415,7 @@ function loadVersion() {
     const internet=navigator.onLine!==false,p2p=Boolean(peer?.open&&!peer.disconnected),now=Date.now();
     const livePeers=[...conns.values()].filter(e=>e.conn?.open&&now-e.lastSeen<onlineWindow);
     const pings=livePeers.map(e=>e.pingMs).filter(Number.isFinite);
-    const rows=[["Device network",internet?"Online":"Offline",internet],["Peer signaling",p2p?"Connected":internet?"Reconnecting":"Offline",p2p],["Server sync",serverMode?(friendsLoadStatus==="ready"?"Synced":friendsLoadStatus==="error"?"Sync error":"Syncing"):"P2P only",serverMode&&friendsLoadStatus==="ready"]];
+    const rows=[["Device network",internet?"Online":"Offline",internet],["Selected multiplayer transport",multiplayerTransportMode==="p2p"?(p2p?"Connected":"Reconnecting"):alternateTransportStatusText,multiplayerTransportMode==="p2p"?p2p:alternateTransportReady],["Peer signaling (calls)",p2p?"Connected":internet?"Reconnecting":"Offline",p2p],["Server sync",serverMode?(friendsLoadStatus==="ready"?"Synced":friendsLoadStatus==="error"?"Sync error":"Syncing"):"P2P only",serverMode&&friendsLoadStatus==="ready"]];
     
     function networkRow(label,value,ok){const line=document.createElement("div");line.className="network-row";const dot=document.createElement("span");dot.textContent="●";dot.style.color=ok?"#22a866":"var(--muted)";const name=document.createElement("span");name.textContent=label;const status=document.createElement("strong");status.textContent=value;line.append(dot,name,status);return line;}
     
@@ -7399,7 +7429,7 @@ function loadVersion() {
     const grid=document.createElement("div");grid.className="home-grid";
     const level=accountProgressCard(play);
     const center=document.createElement("section");center.className="home-panel";const nh=document.createElement("h3");nh.textContent="Connections";center.append(nh,...rows.map(r=>networkRow(...r)));
-    const count=document.createElement("p");count.textContent=livePeers.length+" active peer connections"+(pings.length?" · "+Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+" ms avg":"");center.append(count);
+    const count=document.createElement("p");count.textContent=livePeers.length+(multiplayerTransportMode==="p2p"?" active peer connections":" active transport peers")+(pings.length?" · "+Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+" ms avg":"");center.append(count);
     const transportBox=document.createElement("div");transportBox.style.cssText="display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--line);";
     const transportLabel=document.createElement("label");transportLabel.textContent="Multiplayer transport";transportLabel.style.cssText="font-weight:700;font-size:13px;";
     const transportSelect=document.createElement("select");transportSelect.id="multiplayerTransportSelect";transportSelect.setAttribute("aria-label","Multiplayer transport");
