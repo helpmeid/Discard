@@ -328,17 +328,17 @@ function relayBaseUrl() {
   } else if (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:")) throw new Error("Use an HTTPS relay URL.");
   return parsed.href.replace(/\/$/, "");
 }
-async function alternateTransportFetch(url, options = {}, timeoutMs = 10000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { return await fetch(url, { ...options, signal: controller.signal }); }
-  catch (error) { if (controller.signal.aborted) throw new Error("Relay request timed out after " + timeoutMs + " ms."); throw error; }
-  finally { clearTimeout(timer); }
-}
 async function alternateTransportWait(promise, timeoutMs, message) {
-  let timer;
-  try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), timeoutMs); })]); }
-  finally { clearTimeout(timer); }
+  let slow = false;
+  const timer = setTimeout(() => { slow = true; recordTransportEvent("warn", message + " is taking longer than expected", { thresholdMs: timeoutMs }); }, timeoutMs);
+  try {
+    const result = await promise;
+    if (slow) recordTransportEvent("info", message + " eventually completed");
+    return result;
+  } finally { clearTimeout(timer); }
+}
+async function alternateTransportFetch(url, options = {}, timeoutMs = 10000) {
+  return alternateTransportWait(fetch(url, options), timeoutMs, "Relay HTTP request");
 }
 async function sendAlternatePacket(id, payload, fromQueue = false) {
   if (!ownsAccountSession() || !idPattern.test(id || "") || id === currentUser?.id) return false;
